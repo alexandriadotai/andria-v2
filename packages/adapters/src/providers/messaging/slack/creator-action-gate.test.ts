@@ -305,7 +305,7 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
 
     const ok = prepareMetaShipperLaunch({ handle: "@dr.maybakir", theme: "GLP1", hook: "Annual checkup checks 12", actor: "dq" }, store);
     expect(ok.ok).toBe(true);
-    if (ok.ok) expect(ok.record.id).toBe("SHIP-001");
+    if (ok.ok) expect(ok.record.id).toMatch(/^SHIP-[A-Z0-9]+-001$/);
   });
 
   it("infers read-only only for allowlisted first-party hosts and never for mutating or untrusted tools", () => {
