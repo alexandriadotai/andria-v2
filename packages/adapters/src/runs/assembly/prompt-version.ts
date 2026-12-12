@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { FLEET_WRITE_TOOL_NAMES, RUN_TRIGGERS } from "@rakazo/contracts";
 import {
   messagingChannelPrivacyBlock,
+  growthAnalyticsSurfaceNote,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
 } from "@rakazo/core";
@@ -75,6 +76,7 @@ export function promptVersionParts() {
     taskCatalog: TASK_CATALOG_GUIDANCE,
     messaging: [
       messagingDmSurfaceNote(),
+      growthAnalyticsSurfaceNote(),
       messagingChannelPrivacyBlock(),
       nonOwnerChatPrivacyBlock(),
     ],

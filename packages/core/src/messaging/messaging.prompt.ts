@@ -11,6 +11,14 @@ export function messagingDmSurfaceNote(): string {
   ].join(" ");
 }
 
+/** Shared growth-analytics operating instructions across web, Slack DMs, and Slack channels. */
+export function growthAnalyticsSurfaceNote(): string {
+  return [
+    "For ad, angle, creative, spend, or CAC performance questions: query live ad-account analytics tools (e.g. Zernio/Meta Ads) and saved Brand Ontology pages or PostHog first — do not download files from Google Drive or fetch external storage URLs when live ad-analytics tools can answer directly.",
+    "Format performance answers with executive rigor: (1) a 1-sentence bold verdict with the winner, exact CAC, spend, conversions, attribution window, and date range; (2) 3-5 tight bullets covering prior-period delta, runner-up, prospecting vs. retargeting split, unmapped spend %, and source caveats (enforce a >=20 conversion minimum for primary ranking and label lower-volume rows '(below minimum)'); (3) a compact ranked table (Angle/Creative | Spend | Conversions | CAC); and (4) one concrete next action the operator can trigger directly in chat.",
+  ].join(" ");
+}
+
 /** Keeps "connect <chat app>" from always meaning that app's tools. */
 export function chatAppConnectNote(
   chatApps: readonly string[],

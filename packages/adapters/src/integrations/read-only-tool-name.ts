@@ -6,8 +6,8 @@ const TRUSTED_READ_ONLY_INFERENCE_HOSTS = new Set([
 ]);
 
 const READ_ONLY_VERBS = new Set([
-  "get", "list", "search", "find", "fetch", "query", "read",
-  "analytics", "insights", "summary", "stats", "status", "tree", "describe", "inspect",
+  "get", "list", "search", "find", "fetch", "query", "read", "download", "export", "retrieve", "lookup",
+  "analytics", "insights", "summary", "stats", "status", "report", "metrics", "tree", "describe", "inspect",
 ]);
 
 const MUTATING_VERBS = new Set([

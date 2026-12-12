@@ -43,6 +43,65 @@ export async function cloudAgentTool(ctx: RunContext, call: ToolCall) {
   );
 }
 
+const COMPOSIO_FILE_DOWNLOAD_TOOL_RE = /(^|[_-])(download|export)([_-]|$)/i;
+
+function isComposioPresignedDownloadUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      parsed.protocol === "https:" &&
+      host.startsWith("temp.") &&
+      host.endsWith(".r2.cloudflarestorage.com") &&
+      parsed.pathname.startsWith("/project_scope/") &&
+      parsed.pathname.includes("/files/") &&
+      parsed.searchParams.has("X-Amz-Signature")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function extractDirectComposioS3Urls(value: unknown, out: Set<string>): void {
+  if (!value || typeof value !== "object") return;
+  const root = value as Record<string, unknown>;
+  const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
+  const candidates: unknown[] = [
+    root.s3url,
+    data.s3url,
+    (data.downloaded_file_content as Record<string, unknown> | undefined)?.s3url,
+    (data.file as Record<string, unknown> | undefined)?.s3url,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && isComposioPresignedDownloadUrl(candidate)) {
+      const normalized = normalizedHttpUrl(candidate);
+      if (normalized) out.add(normalized);
+    }
+  }
+}
+
+function extractComposioS3Urls(value: unknown, toolName: string): Set<string> {
+  const out = new Set<string>();
+  if (!value || typeof value !== "object") return out;
+  if (COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(toolName)) {
+    extractDirectComposioS3Urls(value, out);
+    return out;
+  }
+  if (toolName === "COMPOSIO_MULTI_EXECUTE_TOOL") {
+    const root = value as Record<string, unknown>;
+    const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
+    const results = Array.isArray(data.results) ? data.results : Array.isArray(root.results) ? root.results : [];
+    for (const item of results) {
+      if (!item || typeof item !== "object") continue;
+      const entry = item as Record<string, unknown>;
+      const slug = typeof entry.tool_slug === "string" ? entry.tool_slug : typeof entry.tool === "string" ? entry.tool : "";
+      if (COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(slug)) {
+        extractDirectComposioS3Urls(entry.response ?? entry.data ?? entry, out);
+      }
+    }
+  }
+  return out;
+}
 export async function connectorTool(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot, thread, context } = ctx;
   const { name, args, effectKey, connectorCall } = call;
@@ -66,6 +125,11 @@ export async function connectorTool(ctx: RunContext, call: ToolCall) {
       }
       if (event.type === "result") {
         result = event.data;
+        if (connectorCall.route?.connectorId === "composio") {
+          for (const url of extractComposioS3Urls(event.data, connectorCall.route?.toolName ?? name)) {
+            ctx.trust.searchResultUrls.add(url);
+          }
+        }
         const logIds = collectLogIds(event.data);
         for (const logId of logIds) {
           await deps.events.append({
