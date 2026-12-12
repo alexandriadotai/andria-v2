@@ -1,3 +1,4 @@
+import { buildQuickChartUrl, buildSlackChartMessageBlocks } from "./slack-charts";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -133,5 +134,19 @@ describe("M3 Slack Auto-Compliance & M4 Paid/Scorecard", () => {
     expect(card).toContain("@dr_test");
     expect(card).toContain("Graduate");
     fs.rmSync(tmp, { force: true });
+  });
+});
+
+describe("Slack inline charts", () => {
+  it("converts [CHART:{...}] tags into native Slack image blocks with crisp QuickChart URLs", () => {
+    const body = [
+      "**Couple UGC leads at $512 CAC.**",
+      '[CHART:{"type":"horizontalBar","title":"PostHog CAC by Archetype (180d)","labels":["Couple UGC","Athlete","Clinician/MD","Generic UGC"],"values":[512,665,738,1730],"unit":"$"}]',
+      "Cut the generic UGC tail next.",
+    ].join("\n");
+    const blocks = buildSlackChartMessageBlocks(body) as Array<{ type: string; image_url?: string }>;
+    expect(blocks.map((b) => b.type)).toEqual(["section", "image", "section"]);
+    expect(blocks[1]?.image_url).toContain("https://quickchart.io/chart?");
+    expect(buildQuickChartUrl({ title: "CAC", labels: ["A"], values: [100], unit: "$" })).toContain("quickchart.io");
   });
 });

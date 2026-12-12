@@ -96,14 +96,21 @@ export const slackMessaging = defineMessagingPlatform({
               typeof message === "string"
                 ? message
                 : stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "";
-            if (!bodyText.includes("[CREATOR_ACTION:")) {
+            const hasCarousel = bodyText.includes("[CREATOR_ACTION:");
+            const hasChart = bodyText.includes("[CHART:{");
+            if (!hasCarousel && !hasChart) {
               return await origPostMessage(threadId, message);
             }
             const parts = threadId.split(":");
             const channelId = parts[1];
             const threadTs = parts[2];
             if (!channelId) return await origPostMessage(threadId, message);
-            const blocks = buildCreatorActionBlocks(bodyText);
+            const blocks = hasCarousel
+              ? buildCreatorActionBlocks(bodyText)
+              : buildSlackChartMessageBlocks(bodyText);
+            const fallbackText = hasCarousel
+              ? bodyText.replace(/\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g, "$1 — $2")
+              : stripChartTags(bodyText);
             const res = await fetch("https://slack.com/api/chat.postMessage", {
               method: "POST",
               headers: {
@@ -113,7 +120,7 @@ export const slackMessaging = defineMessagingPlatform({
               body: JSON.stringify({
                 channel: channelId,
                 ...(threadTs ? { thread_ts: threadTs } : {}),
-                text: bodyText.replace(/\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g, "$1 — $2"),
+                text: fallbackText || "Chart update",
                 blocks,
               }),
               signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
