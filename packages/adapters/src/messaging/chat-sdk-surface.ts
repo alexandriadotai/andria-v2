@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, issueCreatorLinkWithMcp, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeZernioPausedLaunch, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -370,14 +370,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const quoteMatch = event.content.trim().match(/^andria[,:\s]+(?:quote|counter)\s+(@?[A-Za-z0-9._-]+)\s+\$?([0-9,]+)(?:\s+([0-9,]+)(k)?)?(?:\s+([0-9.]+)%?)?(?:\s+([0-9.]+)%?)?/i);
-          if (quoteMatch) {
-            const handle = quoteMatch[1]!;
-            const feeUsd = Number(quoteMatch[2]!.replace(/,/g, ""));
-            const rawViews = quoteMatch[3] ? Number(quoteMatch[3].replace(/,/g, "")) * (quoteMatch[4] ? 1000 : 1) : undefined;
-            const ctr = quoteMatch[5] ? Number(quoteMatch[5]) / 100 : undefined;
-            const cvr = quoteMatch[6] ? Number(quoteMatch[6]) / 100 : undefined;
-            const result = evaluateCreatorQuote({ handle, feeUsd, expectedViews: rawViews, ctr, cvr });
+          const parsedQuote = parseQuoteCommand(event.content);
+          if (parsedQuote) {
+            const result = evaluateCreatorQuote(parsedQuote);
             await platform.adapter.postMessage(thread.id, result.slackSummary).catch(() => undefined);
             return;
           }

@@ -1142,3 +1142,75 @@ export function prepareMetaShipperLaunch(
 
   return { ok: true, record, blocks, slackSummary };
 }
+
+export function parseQuoteCommand(rawText: string): QuoteCounterInput | null {
+  const m = rawText.trim().match(/^andria[,:\s]+(?:quote|counter)\s+(@?[A-Za-z0-9._-]+)\s+\$?([0-9,]+(?:\.[0-9]+)?)(?:\s+([0-9,]+(?:\.[0-9]+)?)([km])?)?(?:\s+([0-9.]+)%?)?(?:\s+([0-9.]+)%?)?$/i);
+  if (!m) return null;
+  const handle = m[1]!;
+  const feeUsd = Number(m[2]!.replace(/,/g, ""));
+  if (!Number.isFinite(feeUsd) || feeUsd <= 0) return null;
+  let expectedViews: number | undefined;
+  if (m[3]) {
+    const base = Number(m[3].replace(/,/g, ""));
+    const unit = (m[4] ?? "").toLowerCase();
+    const mult = unit === "m" ? 1_000_000 : unit === "k" ? 1_000 : 1;
+    if (Number.isFinite(base) && base > 0) expectedViews = Math.round(base * mult);
+  }
+  const ctr = m[5] ? Number(m[5]) / 100 : undefined;
+  const cvr = m[6] ? Number(m[6]) / 100 : undefined;
+  return { handle, feeUsd, expectedViews, ctr, cvr };
+}
+
+export async function executeZernioPausedLaunch(
+  record: ShippedAdRecord,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ launched: boolean; externalAdId?: string; message: string }> {
+  const apiKey = process.env.ZERNIO_API_KEY?.trim();
+  const accountId = process.env.ZERNIO_AD_ACCOUNT_ID?.trim();
+  if (!apiKey || !accountId) {
+    return {
+      launched: false,
+      message: "*Queued locally (`" + record.id + "`)* — Zernio API credentials (`ZERNIO_API_KEY` / `ZERNIO_AD_ACCOUNT_ID`) are not configured on this server, so no Meta ad was created yet. Ad name ready: `" + record.adName + "`.",
+    };
+  }
+  try {
+    const res = await fetchImpl("https://zernio.com/api/v1/ads", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + apiKey,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        accountId,
+        name: record.adName,
+        status: "PAUSED",
+        dailyBudget: record.dailyBudgetUsd * 100,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      return {
+        launched: false,
+        message: "*Zernio launch failed (HTTP " + res.status + ")* for `" + record.id + "` — draft remains queued locally with $0 spend.",
+      };
+    }
+    const body = (await res.json().catch(() => ({}))) as { id?: string; ad?: { id?: string } };
+    const externalAdId = body.id ?? body.ad?.id;
+    if (!externalAdId) {
+      return {
+        launched: false,
+        message: "*Zernio returned no ad ID* for `" + record.id + "` — draft remains queued locally.",
+      };
+    }
+    return {
+      launched: true,
+      externalAdId,
+      message: "*Launched PAUSED via Zernio:* `" + record.adName + "` ($" + record.dailyBudgetUsd + "/day · Ad ID `" + externalAdId + "` · $0 spend until unpaused).",
+    };
+  } catch {
+    return {
+      launched: false,
+      message: "*Zernio request timed out* for `" + record.id + "` — draft remains queued locally with $0 spend.",
+    };
+  }
+}
