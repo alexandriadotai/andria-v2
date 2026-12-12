@@ -861,6 +861,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     if (!actionId || !rawValue || !userId || !channelId) {
       return new Response("", { status: 200 });
     }
+    const actor = payload.user?.username ?? payload.user?.name ?? userId;
+    const actionGate = getActionGateForWorkspace(payload.team?.id);
 
     // 1. Interactive photo carousel buttons (Prev / Next / Approve / Reject)
     if (actionId.startsWith("creator_carousel_")) {
