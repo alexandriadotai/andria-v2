@@ -11,6 +11,10 @@ import {
   buildSlackDay45Scorecard,
   evaluateCreatorDueDiligence,
   checkDraftComplianceWithMcp,
+  buildEvalCompiledSummary,
+  buildEvalListSummary,
+  compileSlackCorrectionToEval,
+  evaluatePayoutEvals,
   evaluateSlackDraftCompliance,
   issueCreatorLinkWithMcp,
 } from "./creator-action-gate.js";
@@ -214,5 +218,51 @@ describe("Slack inline charts", () => {
     expect(summary).toContain("/app?integrations");
     expect(summary).toContain("/integrations/setup");
     expect(summary).toContain("encrypted vault");
+  });
+});
+
+describe("Slack Correction -> Live Eval", () => {
+  it("compiles blocked_term, required_term, and max_flat_fee rules and enforces them immediately", () => {
+    const store = new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-eval-")), "gate.json"));
+
+    const blockRule = compileSlackCorrectionToEval("never mention Whoop or Oura in creator drafts", "dq", store);
+    expect(blockRule.id).toBe("EVAL-001");
+    expect(blockRule.kind).toBe("blocked_term");
+    expect(blockRule.terms).toEqual(["Whoop", "Oura"]);
+    expect(buildEvalCompiledSummary(blockRule)).toContain("EVAL-001");
+
+    const bounced = evaluateSlackDraftCompliance("@dr.maybakir", "Better than Whoop for sleep recovery. #ad", store);
+    expect(bounced.outcome).toBe("bounce_to_creator");
+    expect(bounced.issues.some((i) => i.includes("[EVAL-001]") && i.includes("Whoop"))).toBe(true);
+
+    const reqRule = compileSlackCorrectionToEval("always include #superpowerpartner", "dq", store);
+    expect(reqRule.id).toBe("EVAL-002");
+    expect(reqRule.kind).toBe("required_term");
+    const missingReq = evaluateSlackDraftCompliance("@dr.maybakir", "Here is my biomarker routine. #ad", store);
+    expect(missingReq.outcome).toBe("bounce_to_creator");
+    expect(missingReq.issues.some((i) => i.includes("[EVAL-002]"))).toBe(true);
+
+    const clean = evaluateSlackDraftCompliance("@dr.maybakir", "Here is my biomarker routine. #ad #superpowerpartner", store);
+    expect(clean.outcome).toBe("lock_for_review");
+
+    const capRule = compileSlackCorrectionToEval("never pay over $5,000 flat without a performance kicker", "dq", store);
+    expect(capRule.id).toBe("EVAL-003");
+    expect(capRule.kind).toBe("max_flat_fee");
+    expect(capRule.maxUsd).toBe(5000);
+
+    const blockedPay = evaluatePayoutEvals(6500, store);
+    expect(blockedPay.allowed).toBe(false);
+    expect(blockedPay.violations[0]).toContain("[EVAL-003]");
+
+    const allowedPay = evaluatePayoutEvals(4500, store);
+    expect(allowedPay.allowed).toBe(true);
+
+    const summary = buildEvalListSummary(store.listEvalRules());
+    expect(summary).toContain("EVAL-001");
+    expect(summary).toContain("triggered 1x");
+    expect(summary).toContain("EVAL-003");
+
+    expect(store.removeEvalRule("EVAL-001")?.active).toBe(false);
+    expect(store.listEvalRules().map((r) => r.id)).toEqual(["EVAL-002", "EVAL-003"]);
   });
 });

@@ -23,8 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildDay0ConnectSummary,
-  buildOnboardingSwarmPrompt, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluatePayoutEvals, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -351,6 +350,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           if (paidMatch) {
             const handle = paidMatch[1]!;
             const amount = Number((paidMatch[2] ?? "2500").replace(/,/g, "")) || 2500;
+            const payoutCheck = evaluatePayoutEvals(amount);
+            if (!payoutCheck.allowed) {
+              const normHandle = handle.startsWith("@") ? handle : "@" + handle;
+              await platform.adapter
+                .postMessage(
+                  thread.id,
+                  "*Blocked payout for `" + normHandle + "`* ($" + amount.toLocaleString("en-US") + "):\n" + payoutCheck.violations.map((v) => "• " + v).join("\n"),
+                )
+                .catch(() => undefined);
+              return;
+            }
             const rec = andriaActionGate.recordPaid(handle, amount, event.fromLabel ?? event.from);
             await platform.adapter
               .postMessage(
@@ -359,6 +369,38 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               )
               .catch(() => undefined);
             return;
+          }
+          const removeEvalMatch = event.content.trim().match(/^andria[,:\s]+(?:remove|disable|delete)\s+(?:eval|rule)\s+(EVAL-\d+)/i);
+          if (removeEvalMatch) {
+            const removed = andriaActionGate.removeEvalRule(removeEvalMatch[1]!);
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                removed
+                  ? "Disabled `" + removed.id + "` (\"" + removed.sourceText + "\")."
+                  : "No active eval matching `" + removeEvalMatch[1]!.toUpperCase() + "`.",
+              )
+              .catch(() => undefined);
+            return;
+          }
+          if (/^andria[,:\s]+(?:evals|rules)\s*$/i.test(event.content.trim())) {
+            await platform.adapter
+              .postMessage(thread.id, buildEvalListSummary(andriaActionGate.listEvalRules()))
+              .catch(() => undefined);
+            return;
+          }
+          const ruleMatch = event.content.trim().match(
+            /^andria[,:\s]+(?:(?:rule|eval)[:\s]+(.+)|((?:never|always|don'?t|do\s+not|must)\s+.+))$/i,
+          );
+          if (ruleMatch) {
+            const rawRule = (ruleMatch[1] ?? ruleMatch[2] ?? "").trim();
+            if (rawRule.length >= 4) {
+              const compiled = compileSlackCorrectionToEval(rawRule, event.fromLabel ?? event.from);
+              await platform.adapter
+                .postMessage(thread.id, buildEvalCompiledSummary(compiled))
+                .catch(() => undefined);
+              return;
+            }
           }
           const connectMatch = event.content.trim().match(/^andria[,:\s]+(?:connect\s+brand|onboard\s+status)(?:\s+([A-Za-z0-9._-]+))?/i);
           if (connectMatch) {
