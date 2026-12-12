@@ -28,6 +28,7 @@ export const MCP_SOURCE_PRESETS: SourcePreset[] = [
   },
   { id: "linear", name: "Linear", url: "https://mcp.linear.app/mcp", signIn: true, featured: true },
   { id: "notion", name: "Notion", url: "https://mcp.notion.com/mcp", signIn: true, featured: true },
+  { id: "posthog", name: "PostHog", url: "https://mcp.posthog.com/mcp", signIn: true, featured: true },
   {
     id: "postiz",
     name: "Postiz",

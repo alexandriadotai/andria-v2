@@ -201,8 +201,8 @@ describe("Slack inline charts", () => {
   it("renders Day-0 read-only OAuth connect checklist for a brand", () => {
     const summary = buildDay0ConnectSummary("Superpower Health");
     expect(summary).toContain("brand-superpower-health");
-    expect(summary).toContain("https://anvilstudios.co/setup");
-    expect(summary).toContain("https://anvilstudios.co/connections");
-    expect(summary).toContain("read-only on Day 1");
+    expect(summary).toContain("/app?integrations");
+    expect(summary).toContain("/integrations/setup");
+    expect(summary).toContain("encrypted vault");
   });
 });

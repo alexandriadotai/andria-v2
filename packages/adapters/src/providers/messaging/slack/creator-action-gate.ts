@@ -604,13 +604,17 @@ export function buildDay0ConnectSummary(brandSlugRaw: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "") || "brand";
-  const origin = (process.env.ALEXANDRIA_APP_URL ?? "https://anvilstudios.co").replace(/\/+$/, "");
-  const setupUrl = origin + "/setup";
-  const connectionsUrl = origin + "/connections";
+  const origin = (
+    process.env.WEB_ORIGIN ??
+    process.env.API_URL ??
+    "https://rakazo-production-87cf361e.up.railway.app"
+  ).replace(/\/+$/, "");
+  const integrationsUrl = origin + "/app?integrations";
+  const mcpSetupUrl = origin + "/integrations/setup";
   return [
-    "*Day-0 connect for `brand-" + slug + "`* (read-only on Day 1; OAuth tokens stay in Alexandria's vault, rules compile to git):",
-    "• *Guided 6-tool onboarding (Gmail, Drive, Notion, PostHog, Dub, Meta Ads)* — <" + setupUrl + "|Open Setup>",
-    "• *Direct OAuth connections (Meta Ads, PostHog, Google Ads, Slack, Supabase)* — <" + connectionsUrl + "|Open Connections>",
-    "Sign in once, authorize read-only access, and Alexandria mints the scoped Composio OAuth links automatically.",
+    "*Connect `brand-" + slug + "` in Andria v2* (OAuth tokens stay in Andria's encrypted vault; rules & evals version in git):",
+    "• *All 3rd-party OAuth apps (Gmail, Google Drive, Slack, Notion, Meta Ads, PostHog)* — <" + integrationsUrl + "|Open Andria Integrations>",
+    "• *Custom MCP server / API URL* — <" + mcpSetupUrl + "|Add MCP Server>",
+    "Click any app inside Andria Integrations to launch OAuth directly.",
   ].join("\n");
 }
