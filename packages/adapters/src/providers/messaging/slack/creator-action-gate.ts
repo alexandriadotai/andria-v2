@@ -774,7 +774,7 @@ export async function issueCreatorLinkWithMcp(
 }
 
 function matchesEvalTerm(draftText: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^$()|[\]\\]/g, "\\export function evaluateDraftEvals(");
+  const escaped = term.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
   return new RegExp("(?<![a-z0-9])" + escaped + "(?![a-z0-9])", "i").test(draftText);
 }
 

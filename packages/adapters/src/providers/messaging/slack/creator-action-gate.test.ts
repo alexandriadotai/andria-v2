@@ -242,7 +242,7 @@ describe("Slack Correction -> Live Eval", () => {
     expect(missingReq.outcome).toBe("bounce_to_creator");
     expect(missingReq.issues.some((i) => i.includes("[EVAL-002]"))).toBe(true);
 
-    compileSlackCorrectionToEval("never mention Ro", "dq", store);
+    compileSlackCorrectionToEval("never mention Ro or example.com", "dq", store);
     const clean = evaluateSlackDraftCompliance("@dr.maybakir", "Here is my biomarker routine. #ad #superpowerpartner", store);
     expect(clean.outcome).toBe("lock_for_review");
 
