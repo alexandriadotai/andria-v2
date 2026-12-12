@@ -38,14 +38,32 @@ export const slackMessaging = defineMessagingPlatform({
       const addReaction = slack.addReaction.bind(slack);
       const origPostMessage = slack.postMessage.bind(slack);
       const activeStatusTs = new Map<string, string>();
-      const setAssistantStatus = async (channelId: string, threadTs: string, status: string) => {
+      const SHIMMER_LOADING_MESSAGES = [
+        "Reviewing your request...",
+        "Checking brand ontology & live metrics...",
+        "Running creator due-diligence checks...",
+        "Synthesizing the answer...",
+      ];
+      const setAssistantStatus = async (
+        channelId: string,
+        threadTs: string,
+        status: string,
+        loadingMessages?: string[],
+      ) => {
         await fetch("https://slack.com/api/assistant.threads.setStatus", {
           method: "POST",
           headers: {
             authorization: `Bearer ${env.slackBotToken}`,
             "content-type": "application/json; charset=utf-8",
           },
-          body: JSON.stringify({ channel_id: channelId, thread_ts: threadTs, status }),
+          body: JSON.stringify({
+            channel_id: channelId,
+            thread_ts: threadTs,
+            status,
+            ...(loadingMessages && loadingMessages.length > 0
+              ? { loading_messages: loadingMessages }
+              : {}),
+          }),
           signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
         }).catch(() => undefined);
       };
@@ -69,7 +87,7 @@ export const slackMessaging = defineMessagingPlatform({
           const threadTs = parts[2] || status;
           if (!channelId || !threadTs) return;
           activeStatusTs.set(channelId, threadTs);
-          await setAssistantStatus(channelId, threadTs, "is thinking...");
+          await setAssistantStatus(channelId, threadTs, "is thinking...", SHIMMER_LOADING_MESSAGES);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {
