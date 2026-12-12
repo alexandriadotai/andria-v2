@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { buildActionableInsightCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
+import { buildActionableInsightCard, buildAutonomyScoreboardCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { provisionBrandRepo } from "../providers/messaging/slack/brand-repo-provisioner.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
@@ -379,6 +379,15 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const slug = provisionMatch[1]!.trim();
             const prov = await provisionBrandRepo({ slug, displayName: slug, workspaceId: rawMsg?.team ?? rawMsg?.team_id });
             await platform.adapter.postMessage(thread.id, prov.slackSummary).catch(() => undefined);
+            return;
+          }
+          if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(normalized)) {
+            const card = buildAutonomyScoreboardCard(workspaceGate);
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks ? await platform.postBlocks(channelId, card.text, card.blocks, threadTs || undefined) : false;
+            if (!posted) {
+              await platform.adapter.postMessage(thread.id, card.text).catch(() => undefined);
+            }
             return;
           }
           if (/^andria[,:\s]+(?:act\s+on\s+)?insights?\b|^andria[,:\s]+insight\s+actions?\b/i.test(normalized)) {
@@ -944,6 +953,39 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       return new Response("", { status: 200 });
     }
 
+    // 1e. Earned Autonomy Ladder buttons (Promote / Demote)
+    if (actionId.startsWith("andria_autonomy_promote:") || actionId.startsWith("andria_autonomy_demote:")) {
+      const actionClass = (rawValue.trim() || actionId.split(":")[1] || "") as
+        | "vetting"
+        | "draft_compliance"
+        | "quote_counter"
+        | "metashipper_launch"
+        | "payouts";
+      let statusNote: string;
+      if (actionId.startsWith("andria_autonomy_promote:")) {
+        const res = actionGate.promoteAutonomyClass(actionClass, actor);
+        statusNote = res.ok
+          ? "Promoted *" + res.record.label + "* to " + "`" + res.record.stage + "`" + " by @" + actor + "."
+          : "Promotion blocked for *" + res.record.label + "*: " + (res.reason ?? "threshold not met");
+      } else {
+        const rec = actionGate.demoteAutonomyClass(actionClass, actor);
+        statusNote = "Kept/demoted *" + rec.label + "* at " + "`Day 1: Human Approve`" + " (confirmed by @" + actor + ").";
+      }
+      const updated = buildAutonomyScoreboardCard(actionGate, statusNote);
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            replace_original: true,
+            text: updated.text,
+            blocks: updated.blocks,
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+      return new Response("", { status: 200 });
+    }
     // 1d. Actionable Viktor Insight buttons
     if (actionId.startsWith("andria_insight_act:")) {
       const actionKey = rawValue.trim() || actionId.slice("andria_insight_act:".length);

@@ -164,6 +164,7 @@ export interface ActionGateSnapshot {
   evalSeq?: number;
   shippedAds?: ShippedAdRecord[];
   shipSeq?: number;
+  autonomy?: Partial<Record<AutonomyActionClass, AutonomyClassRecord>>;
 }
 
 function defaultStatePath(): string {
@@ -202,6 +203,7 @@ export class DurableActionGateStore {
         evalSeq: typeof parsed.evalSeq === "number" ? parsed.evalSeq : (Array.isArray(parsed.evals) ? parsed.evals.length : 0),
         shippedAds: Array.isArray(parsed.shippedAds) ? parsed.shippedAds : [],
         shipSeq: typeof parsed.shipSeq === "number" ? parsed.shipSeq : (Array.isArray(parsed.shippedAds) ? parsed.shippedAds.length : 0),
+        autonomy: parsed.autonomy && typeof parsed.autonomy === "object" ? parsed.autonomy : {},
       };
     } catch {
       return emptySnapshot();
@@ -356,6 +358,7 @@ export class DurableActionGateStore {
     };
     this.state.paid = this.state.paid ?? {};
     this.state.paid[handle] = rec;
+    this.recordAutonomyOutcome("payouts", "agreed", paidBy);
     this.persist();
     return rec;
   }
@@ -419,6 +422,96 @@ export class DurableActionGateStore {
     return rec;
   }
 
+getAutonomyScoreboard(): AutonomyClassRecord[] {
+    const map = this.state.autonomy ?? {};
+    return AUTONOMY_CLASS_DEFAULTS.map((def) => {
+      const existing = map[def.actionClass];
+      return existing ? { ...def, ...existing } : { ...def };
+    });
+  }
+
+  recordAutonomyOutcome(
+    actionClass: AutonomyActionClass,
+    outcome: "agreed" | "overridden",
+    actor?: string,
+  ): AutonomyClassRecord {
+    const def = AUTONOMY_CLASS_DEFAULTS.find((d) => d.actionClass === actionClass) ?? AUTONOMY_CLASS_DEFAULTS[0]!;
+    if (!this.state.autonomy) this.state.autonomy = {};
+    const cur: AutonomyClassRecord = this.state.autonomy[actionClass]
+      ? { ...def, ...this.state.autonomy[actionClass] }
+      : { ...def };
+    if (outcome === "agreed") {
+      cur.agreements += 1;
+    } else {
+      cur.overrides += 1;
+      cur.stage = "day1_approve";
+      cur.lastChangedAt = new Date().toISOString();
+      cur.lastChangedBy = actor ?? "override";
+    }
+    this.state.autonomy[actionClass] = cur;
+    this.persist();
+    return cur;
+  }
+
+  promoteAutonomyClass(
+    actionClass: AutonomyActionClass,
+    actor: string,
+  ): { ok: boolean; record: AutonomyClassRecord; reason?: string } {
+    const def = AUTONOMY_CLASS_DEFAULTS.find((d) => d.actionClass === actionClass);
+    if (!def) {
+      return { ok: false, record: { ...AUTONOMY_CLASS_DEFAULTS[0]! }, reason: "Unknown action class." };
+    }
+    if (!this.state.autonomy) this.state.autonomy = {};
+    const cur: AutonomyClassRecord = this.state.autonomy[actionClass]
+      ? { ...def, ...this.state.autonomy[actionClass] }
+      : { ...def };
+    if (this.state.frozen) {
+      return { ok: false, record: cur, reason: "Workspace lane is frozen — unfreeze before promoting autonomy." };
+    }
+    const total = cur.agreements + cur.overrides;
+    const rate = total > 0 ? cur.agreements / total : 0;
+    if (total < cur.minSamplesToPromote) {
+      return {
+        ok: false,
+        record: cur,
+        reason: "Needs " + cur.minSamplesToPromote + " operator decisions before promotion (currently " + total + ").",
+      };
+    }
+    if (rate < cur.minAgreementRate) {
+      return {
+        ok: false,
+        record: cur,
+        reason: "Agreement rate " + Math.round(rate * 100) + "% is below required " + Math.round(cur.minAgreementRate * 100) + "%.",
+      };
+    }
+    if (cur.stage === "day1_approve") {
+      cur.stage = "week2_hold";
+    } else if (cur.stage === "week2_hold") {
+      cur.stage = "week4_autonomous";
+    } else {
+      return { ok: false, record: cur, reason: "Already at highest autonomy stage (Week 4 Autonomous)." };
+    }
+    cur.lastChangedAt = new Date().toISOString();
+    cur.lastChangedBy = actor;
+    this.state.autonomy[actionClass] = cur;
+    this.persist();
+    return { ok: true, record: cur };
+  }
+
+  demoteAutonomyClass(actionClass: AutonomyActionClass, actor: string): AutonomyClassRecord {
+    const def = AUTONOMY_CLASS_DEFAULTS.find((d) => d.actionClass === actionClass) ?? AUTONOMY_CLASS_DEFAULTS[0]!;
+    if (!this.state.autonomy) this.state.autonomy = {};
+    const cur: AutonomyClassRecord = this.state.autonomy[actionClass]
+      ? { ...def, ...this.state.autonomy[actionClass] }
+      : { ...def };
+    cur.stage = "day1_approve";
+    cur.lastChangedAt = new Date().toISOString();
+    cur.lastChangedBy = actor;
+    this.state.autonomy[actionClass] = cur;
+    this.persist();
+    return cur;
+  }
+
   getShippedAd(idRaw: string): ShippedAdRecord | undefined {
     const target = idRaw.trim().toUpperCase();
     return (this.state.shippedAds ?? []).find((s) => s.id.toUpperCase() === target);
@@ -431,9 +524,14 @@ export class DurableActionGateStore {
   ): ShippedAdRecord | null {
     const found = this.getShippedAd(idRaw);
     if (!found) return null;
+    const previousStatus = found.status;
     found.status = status;
     if (externalAdId) found.externalAdId = externalAdId;
     found.updatedAt = new Date().toISOString();
+    if (previousStatus !== status) {
+      if (status === "approved_for_launch") this.recordAutonomyOutcome("metashipper_launch", "agreed");
+      else if (status === "cancelled") this.recordAutonomyOutcome("metashipper_launch", "overridden");
+    }
     this.persist();
     return found;
   }
@@ -497,6 +595,7 @@ async function mirrorToAlexandriaMcp(
   args: Record<string, unknown>,
 ): Promise<void> {
   await callAlexandriaMcp(toolName, args);
+
 }
 
 export const andriaActionGate = new DurableActionGateStore();
@@ -1307,4 +1406,114 @@ export function executeInsightAction(
     return { ok: true, slackSummary: buildEvalCompiledSummary(rule) };
   }
   return { ok: false, slackSummary: "Unknown insight action: `" + actionKey + "`." };
+}
+
+// Track D: Earned Autonomy Ladder
+
+export type AutonomyStage = "day1_approve" | "week2_hold" | "week4_autonomous";
+
+export type AutonomyActionClass =
+  | "vetting"
+  | "draft_compliance"
+  | "quote_counter"
+  | "metashipper_launch"
+  | "payouts";
+
+export interface AutonomyClassRecord {
+  actionClass: AutonomyActionClass;
+  label: string;
+  stage: AutonomyStage;
+  agreements: number;
+  overrides: number;
+  minSamplesToPromote: number;
+  minAgreementRate: number;
+  lastChangedAt?: string;
+  lastChangedBy?: string;
+}
+
+export const AUTONOMY_CLASS_DEFAULTS: readonly AutonomyClassRecord[] = [
+  { actionClass: "vetting", label: "Creator Vetting & Shortlist", stage: "day1_approve", agreements: 0, overrides: 0, minSamplesToPromote: 5, minAgreementRate: 0.9 },
+  { actionClass: "draft_compliance", label: "Draft Compliance Bounce", stage: "day1_approve", agreements: 0, overrides: 0, minSamplesToPromote: 5, minAgreementRate: 0.95 },
+  { actionClass: "quote_counter", label: "Projected-CAC Quote Counter", stage: "day1_approve", agreements: 0, overrides: 0, minSamplesToPromote: 5, minAgreementRate: 0.9 },
+  { actionClass: "metashipper_launch", label: "MetaShipper Paused Launch", stage: "day1_approve", agreements: 0, overrides: 0, minSamplesToPromote: 5, minAgreementRate: 0.95 },
+  { actionClass: "payouts", label: "Creator Payouts (<$5K Cap)", stage: "day1_approve", agreements: 0, overrides: 0, minSamplesToPromote: 10, minAgreementRate: 0.98 },
+];
+
+export function formatAutonomyStageLabel(stage: AutonomyStage): string {
+  if (stage === "week4_autonomous") return "Week 4: Autonomous (Daily Digest)";
+  if (stage === "week2_hold") return "Week 2: Auto-Act (10-Min Hold)";
+  return "Day 1: Human Approve";
+}
+
+export function isEligibleForAutonomyPromotion(record: AutonomyClassRecord, frozen: boolean): boolean {
+  if (frozen || record.stage === "week4_autonomous") return false;
+  const total = record.agreements + record.overrides;
+  if (total < record.minSamplesToPromote) return false;
+  return record.agreements / total >= record.minAgreementRate;
+}
+
+export function buildAutonomyScoreboardCard(store: DurableActionGateStore, statusNote?: string): ActionableInsightCard {
+  const frozen = store.isFrozen();
+  const records = store.getAutonomyScoreboard();
+  const textLines = [
+    "Earned Autonomy Scoreboard" + (frozen ? " (LANE FROZEN — promotions locked)" : ""),
+    ...records.map((r) => {
+      const total = r.agreements + r.overrides;
+      const pct = total > 0 ? Math.round((r.agreements / total) * 100) + "%" : "0 samples";
+      return "• " + r.label + " — " + formatAutonomyStageLabel(r.stage) + " (" + pct + ", " + r.agreements + "/" + total + " agreed)";
+    }),
+  ];
+  if (statusNote) textLines.push("", statusNote);
+
+  const blocks: unknown[] = [
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text:
+          "*Earned Autonomy Scoreboard*" +
+          (frozen ? "  " + "`LANE FROZEN`" : "") +
+          "\n_Each action class starts at Day 1 (Human Approve), earns promotion only after hitting its agreement threshold, and auto-demotes to Day 1 on any override._",
+      },
+    },
+    ...(statusNote ? [{ type: "context", elements: [{ type: "mrkdwn", text: statusNote }] }] : []),
+    { type: "divider" },
+    ...records.map((r) => {
+      const total = r.agreements + r.overrides;
+      const rateText =
+        total > 0
+          ? Math.round((r.agreements / total) * 100) + "% (" + r.agreements + "/" + total + " agreed)"
+          : "0/" + r.minSamplesToPromote + " samples";
+      const eligible = isEligibleForAutonomyPromotion(r, frozen);
+      const nextStageLabel = r.stage === "day1_approve" ? "Week 2" : "Week 4";
+      const accessory = eligible
+        ? {
+            type: "button",
+            style: "primary",
+            text: { type: "plain_text", text: "Promote → " + nextStageLabel },
+            action_id: "andria_autonomy_promote:" + r.actionClass,
+            value: r.actionClass,
+          }
+        : {
+            type: "button",
+            ...(r.stage !== "day1_approve" ? { style: "danger" } : {}),
+            text: { type: "plain_text", text: r.stage !== "day1_approve" ? "Demote to Day 1" : "Locked (Day 1)" },
+            action_id: "andria_autonomy_demote:" + r.actionClass,
+            value: r.actionClass,
+          };
+      return {
+        type: "section",
+        text: {
+          type: "mrkdwn",
+          text:
+            "*" + r.label + "*\n" +
+            "`" + formatAutonomyStageLabel(r.stage) + "`" + "  •  " +
+            rateText + "  •  Gate: ≥" + Math.round(r.minAgreementRate * 100) + "% over " + r.minSamplesToPromote + "+",
+        },
+        accessory,
+      };
+    }),
+  ];
+
+  return { text: textLines.join("\n"), blocks };
 }
