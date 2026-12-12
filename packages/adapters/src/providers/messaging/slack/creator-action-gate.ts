@@ -959,9 +959,10 @@ export function evaluateCreatorQuote(
   const targetCacUsd = input.targetCacUsd && input.targetCacUsd > 0 ? input.targetCacUsd : 300;
 
   const expectedClicks = Math.round(expectedViews * ctr);
-  const expectedConversions = Math.round(expectedClicks * cvr);
-  const projectedCacUsd = expectedConversions === 0 ? Number.POSITIVE_INFINITY : Math.round(feeUsd / expectedConversions);
-  const maxFlatFeeUsd = Math.round(expectedConversions * targetCacUsd);
+  const exactConversions = expectedViews * ctr * cvr;
+  const expectedConversions = Math.round(exactConversions);
+  const projectedCacUsd = exactConversions <= 0 ? Number.POSITIVE_INFINITY : Math.round(feeUsd / exactConversions);
+  const maxFlatFeeUsd = Math.round(exactConversions * targetCacUsd);
 
   const payoutEval = evaluatePayoutEvals(feeUsd, store);
   const evalViolations = payoutEval.violations;
@@ -998,7 +999,7 @@ export function evaluateCreatorQuote(
       ? "ACCEPT — beats $" + targetCacUsd + " target CAC"
       : verdict === "counter"
         ? "COUNTER at $" + counterFee.toLocaleString("en-US") + " flat + $" + kickerPerConv + "/sub kicker"
-        : expectedConversions === 0 ? "PASS — 0 projected conversions" : "PASS — " + (projectedCacUsd / targetCacUsd).toFixed(1) + "x above $" + targetCacUsd + " target CAC";
+        : exactConversions <= 0 ? "PASS — 0 projected conversions" : "PASS — " + (projectedCacUsd / targetCacUsd).toFixed(1) + "x above $" + targetCacUsd + " target CAC";
 
   const lines = [
     "*Quote check for " + hCode + ": " + verdictLabel + "*",

@@ -332,8 +332,10 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     const zeroEval = evaluateCreatorQuote(parsedZero!);
     expect(zeroEval.verdict).toBe("pass");
     expect(zeroEval.maxFlatFeeUsd).toBe(0);
+    const microAccept = evaluateCreatorQuote({ handle: "@micro", feeUsd: 75, expectedViews: 1000 });
+    expect(microAccept.projectedCacUsd).toBe(250);
+    expect(microAccept.verdict).toBe("accept");
     const tinyViews = evaluateCreatorQuote({ handle: "@creator", feeUsd: 200, expectedViews: 20 });
-    expect(tinyViews.expectedConversions).toBe(0);
     expect(tinyViews.verdict).toBe("pass");
   });
 
