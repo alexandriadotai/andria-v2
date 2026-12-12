@@ -202,6 +202,25 @@ export const slackMessaging = defineMessagingPlatform({
       outbound: slackOutbound,
       capabilities: SLACK_MESSAGING_CAPABILITIES,
       adapter,
+      postBlocks: async (channelId, text, blocks, threadTs) => {
+        const res = await fetch("https://slack.com/api/chat.postMessage", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + env.slackBotToken,
+            "content-type": "application/json; charset=utf-8",
+          },
+          body: JSON.stringify({
+            channel: channelId,
+            ...(threadTs ? { thread_ts: threadTs } : {}),
+            text,
+            blocks,
+          }),
+          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
+        }).catch(() => undefined);
+        if (!res || !res.ok) return false;
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
+        return data.ok === true;
+      },
       fetchChannelName: slackChannelNames(adapter),
       enrichTeamRoom: enrichSlackTeamRoom,
       redeliveryKeys: slackRedeliveryKeys,
