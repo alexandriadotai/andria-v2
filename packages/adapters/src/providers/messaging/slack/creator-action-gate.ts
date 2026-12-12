@@ -961,16 +961,17 @@ export function evaluateCreatorQuote(
   const expectedClicks = Math.round(expectedViews * ctr);
   const exactConversions = expectedViews * ctr * cvr;
   const expectedConversions = Math.round(exactConversions);
-  const projectedCacUsd = exactConversions <= 0 ? Number.POSITIVE_INFINITY : Math.round(feeUsd / exactConversions);
-  const maxFlatFeeUsd = Math.round(exactConversions * targetCacUsd);
+  const exactProjectedCac = exactConversions <= 0 ? Number.POSITIVE_INFINITY : feeUsd / exactConversions;
+  const projectedCacUsd = exactConversions <= 0 ? Number.POSITIVE_INFINITY : Math.round(exactProjectedCac);
+  const maxFlatFeeUsd = Math.floor(exactConversions * targetCacUsd);
 
   const payoutEval = evaluatePayoutEvals(feeUsd, store);
   const evalViolations = payoutEval.violations;
 
   let verdict: "accept" | "counter" | "pass";
-  if (evalViolations.length > 0 || projectedCacUsd > targetCacUsd * 2.5) {
-    verdict = projectedCacUsd > targetCacUsd * 2.5 ? "pass" : "counter";
-  } else if (projectedCacUsd <= targetCacUsd) {
+  if (evalViolations.length > 0 || exactProjectedCac > targetCacUsd * 2.5) {
+    verdict = exactProjectedCac > targetCacUsd * 2.5 ? "pass" : "counter";
+  } else if (exactProjectedCac <= targetCacUsd) {
     verdict = "accept";
   } else {
     verdict = "counter";
@@ -991,7 +992,7 @@ export function evaluateCreatorQuote(
         " flat + $" +
         kickerPerConv +
         " per member above " +
-        expectedConversions +
+        Math.max(1, Math.ceil(exactConversions)) +
         " conversions (90-day paid usage).";
 
   const verdictLabel =
