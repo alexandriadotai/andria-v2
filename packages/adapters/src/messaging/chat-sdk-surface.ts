@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { buildActionableInsightCard, buildAutonomyScoreboardCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildViktorGrowthAnalystPrompt, isGrowthAnalyticsQuestion, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
+import { buildActionableInsightCard, buildAutonomyScoreboardCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { provisionBrandRepo } from "../providers/messaging/slack/brand-repo-provisioner.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
@@ -472,9 +472,6 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter.postMessage(thread.id, card).catch(() => undefined);
             return;
           }
-        }
-        if (platform.provider === "slack" && isGrowthAnalyticsQuestion(event.content)) {
-          event.content = buildViktorGrowthAnalystPrompt(event.content);
         }
         try {
           await this.sink?.(event);

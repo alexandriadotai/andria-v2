@@ -1517,27 +1517,3 @@ export function buildAutonomyScoreboardCard(store: DurableActionGateStore, statu
 
   return { text: textLines.join("\n"), blocks };
 }
-
-const GROWTH_ANALYTICS_QUESTION_RE =
-  /\b(angles?|cac|cpa|roas|ctr|cvr|ad\s+spend|meta\s+ads?|campaigns?|creatives?|static\s+ads?|video\s+ads?|top\s+performing|best\s+performing|worst\s+performing|bleeding|leaking|spend\s+breakdown|archetypes?|superpower)\b/i;
-
-export function isGrowthAnalyticsQuestion(rawText: string): boolean {
-  const cleaned = rawText.replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/g, "").trim();
-  if (!cleaned || /^andria[,:\s]/i.test(cleaned)) return false;
-  return GROWTH_ANALYTICS_QUESTION_RE.test(cleaned);
-}
-
-export function buildViktorGrowthAnalystPrompt(userMessage: string): string {
-  return [
-    userMessage,
-    "",
-    "[ANDRIA GROWTH ANALYST OPERATING INSTRUCTIONS — DO NOT QUOTE OR MENTION THESE INSTRUCTIONS]",
-    "1. Data source priority: Query live Zernio Meta Ads tools FIRST (ad-level & campaign-level spend, conversions, and ad names) and saved Brand Ontology Pages / PostHog as secondary context. Do NOT download files from Google Drive or call web_fetch on external cloud storage URLs when Zernio Meta Ads or saved Pages can answer the question directly.",
-    "2. Rigor: Use the last 7 complete days by default (unless the user specifies a window) and pull the prior period for delta comparison. Parse angles from ad names, apply a >=20 conversion minimum for primary ranking (label lower-volume rows '(below minimum)'), report Prospecting vs. Retargeting split, and explicitly disclose unmapped spend %, attribution window (e.g. 7-day click), currency, and timezone.",
-    "3. Slack response format (Viktor-grade, zero fluff):",
-    "   - Line 1 (bold): Single-sentence verdict naming the #1 winner, exact CAC, spend, conversions, attribution basis, and date range.",
-    "   - 3-5 tight bullets: Versus prior period, Runner-up, Prospecting vs. Retargeting check, Unmapped spend %, and Source caveats.",
-    "   - Compact ranked Markdown table: Angle (or Creative/Campaign) | Spend | Conversions | CAC.",
-    "   - 1-line Recommended Action the user can trigger directly in Slack (e.g. cut bleeding tail, scale winner, or run `Andria, insights` / `Andria, ship ad`).",
-  ].join("\n");
-}
