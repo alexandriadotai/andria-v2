@@ -867,15 +867,21 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     // 1. Interactive photo carousel buttons (Prev / Next / Approve / Reject)
     if (actionId.startsWith("creator_carousel_")) {
       const parsed = parseJson(rawValue) as { id?: string; idx?: number; handle?: string } | null;
-      const state = parsed?.id ? creatorCarouselStore.get(parsed.id) : undefined;
+      const existingInWorkspace = parsed?.id ? actionGate.getCarousel(parsed.id) : undefined;
+      const state = existingInWorkspace ?? (parsed?.id ? creatorCarouselStore.get(parsed.id) : undefined);
       if (!state) {
         return new Response("", { status: 200 });
+      }
+      if (!existingInWorkspace) {
+        actionGate.saveCarousel(state);
       }
       const total = state.cards.length;
       if (actionId === "creator_carousel_prev") {
         state.index = (state.index - 1 + total) % total;
+        actionGate.saveCarousel(state);
       } else if (actionId === "creator_carousel_next") {
         state.index = (state.index + 1) % total;
+        actionGate.saveCarousel(state);
       } else if (actionId === "creator_carousel_approve" || actionId === "creator_carousel_reject") {
         const approved = actionId === "creator_carousel_approve";
         const targetIdx = typeof parsed?.idx === "number" ? parsed.idx : state.index;
@@ -889,10 +895,12 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             decidedBy: payload.user?.name || payload.user?.username || userId,
           });
           if (!outcome.blockedByFreeze) {
+            card.decision = approved ? "approved" : "rejected";
             const nextUndecided = state.cards.findIndex((c, i) => i > state.index && !c.decision);
             const wrapUndecided = state.cards.findIndex((c) => !c.decision);
             if (nextUndecided >= 0) state.index = nextUndecided;
             else if (wrapUndecided >= 0) state.index = wrapUndecided;
+            actionGate.saveCarousel(state);
           }
         }
       }
