@@ -203,6 +203,7 @@ export class DurableActionGateStore {
         evalSeq: typeof parsed.evalSeq === "number" ? parsed.evalSeq : (Array.isArray(parsed.evals) ? parsed.evals.length : 0),
         shippedAds: Array.isArray(parsed.shippedAds) ? parsed.shippedAds : [],
         shipSeq: typeof parsed.shipSeq === "number" ? parsed.shipSeq : (Array.isArray(parsed.shippedAds) ? parsed.shippedAds.length : 0),
+        autonomy: parsed.autonomy && typeof parsed.autonomy === "object" ? parsed.autonomy : {},
       };
     } catch {
       return emptySnapshot();

@@ -206,6 +206,10 @@ describe("Invariant 8: Earned Autonomy Monotonic Safety", () => {
 
       const promoted = gateA.promoteAutonomyClass(cls, "op");
       expect(promoted.ok).toBe(true);
+      const reloadedReg = new TenantActionGateRegistry(dir);
+      const reloadedRec = reloadedReg.forWorkspace("wsA-" + t).getAutonomyScoreboard().find((r) => r.actionClass === cls)!;
+      expect(reloadedRec.stage).toBe("week2_hold");
+      expect(reloadedRec.agreements).toBe(def.minSamplesToPromote);
       expect(promoted.record.stage).toBe("week2_hold");
       const bRec = gateB.getAutonomyScoreboard().find((r) => r.actionClass === cls)!;
       expect(bRec.stage).toBe("day1_approve");
