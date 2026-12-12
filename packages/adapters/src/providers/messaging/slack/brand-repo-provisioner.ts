@@ -225,7 +225,7 @@ export async function provisionBrandRepo(options: {
       "*Staged brand repo template for `" + fullName + "`* (ready for GitHub push)",
       "• Generated " + files.length + " credential-free files: " + files.map((f) => "`" + f.path + "`").join(", "),
       "• Autonomy policy: `day1_read_only` (10-min cancel hold · write gates locked).",
-      "• Next: reply `@Andria Pilot create private repo " + fullName + " via GitHub` to push this template through your workspace's GitHub MCP connection.",
+      "• To create the private GitHub repository directly, reply `@Andria Pilot create private repo " + fullName + " with ontology/, evals/, and policies/ via GitHub` (using this workspace's GitHub MCP connection).",
     ].join("\n"),
   };
 }

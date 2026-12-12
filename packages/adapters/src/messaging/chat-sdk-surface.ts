@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, buildZernioPausedApprovalSummary, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
+import { buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, buildZernioPausedApprovalSummary, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -364,7 +364,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
                 .catch(() => undefined);
               return;
             }
-            const rec = andriaActionGate.recordPaid(handle, amount, event.fromLabel ?? event.from);
+            const rec = workspaceGate.recordPaid(handle, amount, event.fromLabel ?? event.from);
             await platform.adapter
               .postMessage(
                 thread.id,
@@ -424,7 +424,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           if (/^andria[,:\s]+(?:evals|rules)\s*$/i.test(event.content.trim())) {
             await platform.adapter
-              .postMessage(thread.id, buildEvalListSummary(andriaActionGate.listEvalRules()))
+              .postMessage(thread.id, buildEvalListSummary(workspaceGate.listEvalRules()))
               .catch(() => undefined);
             return;
           }
@@ -434,7 +434,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           if (ruleMatch) {
             const rawRule = (ruleMatch[1] ?? ruleMatch[2] ?? "").trim();
             if (rawRule.length >= 4) {
-              const compiled = compileSlackCorrectionToEval(rawRule, event.fromLabel ?? event.from);
+              const compiled = compileSlackCorrectionToEval(rawRule, event.fromLabel ?? event.from, workspaceGate);
               await platform.adapter
                 .postMessage(thread.id, buildEvalCompiledSummary(compiled))
                 .catch(() => undefined);
@@ -456,8 +456,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           if (/^andria[,:\s]+(scorecard|graduation)\b/.test(normalized)) {
             const card = buildSlackDay45Scorecard(
-              andriaActionGate.getDecisions(),
-              andriaActionGate.getPaidRecords(),
+              workspaceGate.getDecisions(),
+              workspaceGate.getPaidRecords(),
             );
             await platform.adapter.postMessage(thread.id, card).catch(() => undefined);
             return;
@@ -878,7 +878,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         const targetIdx = typeof parsed?.idx === "number" ? parsed.idx : state.index;
         const card = state.cards[targetIdx];
         if (card) {
-          const outcome = andriaActionGate.recordDecision({
+          const outcome = actionGate.recordDecision({
             carouselId: state.id,
             cardIndex: targetIdx,
             handle: card.handle,
@@ -936,7 +936,6 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       return new Response("", { status: 200 });
     }
 
-    const actionGate = getActionGateForWorkspace(payload.team?.id);
     // 1d. Actionable Viktor Insight buttons
     if (actionId.startsWith("andria_insight_act:")) {
       const actionKey = rawValue.trim() || actionId.slice("andria_insight_act:".length);
@@ -1002,7 +1001,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       let statusLine = "";
       if (actionId.startsWith("andria_m3_approve")) {
         const handle = rawValue.startsWith("@") ? rawValue : `@${rawValue}`;
-        if (andriaActionGate.isLaneFrozen()) {
+        if (actionGate.isLaneFrozen()) {
           statusLine = `*Paused:* Cannot approve \`${handle}\` while lane is frozen. Say "Andria, resume" first.`;
           if (isTrustedSlackResponseUrl(payload.response_url)) {
             await fetch(payload.response_url, {
@@ -1014,7 +1013,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           return new Response("", { status: 200 });
         }
-        andriaActionGate.recordDecision({
+        actionGate.recordDecision({
           carouselId: "m3-draft-approval",
           cardIndex: 0,
           handle,
@@ -1040,7 +1039,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           return new Response("", { status: 200 });
         }
-        const rec = andriaActionGate.recordPaid(handle, safeAmount, actor);
+        const rec = actionGate.recordPaid(handle, safeAmount, actor);
         statusLine = `*Marked paid:* \`${rec.handle}\` (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`;
       }
       if (isTrustedSlackResponseUrl(payload.response_url)) {
