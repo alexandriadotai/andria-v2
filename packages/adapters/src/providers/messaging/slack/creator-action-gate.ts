@@ -527,6 +527,8 @@ getAutonomyScoreboard(): AutonomyClassRecord[] {
     found.status = status;
     if (externalAdId) found.externalAdId = externalAdId;
     found.updatedAt = new Date().toISOString();
+    if (status === "approved_for_launch") this.recordAutonomyOutcome("metashipper_launch", "agreed");
+    else if (status === "cancelled") this.recordAutonomyOutcome("metashipper_launch", "overridden");
     this.persist();
     return found;
   }
