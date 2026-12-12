@@ -43,23 +43,17 @@ export async function cloudAgentTool(ctx: RunContext, call: ToolCall) {
   );
 }
 
-const COMPOSIO_DOWNLOAD_URL_KEYS = new Set([
-  "s3url",
-  "s3_url",
-  "download_url",
-  "downloadUrl",
-  "file_url",
-  "fileUrl",
-  "presigned_url",
-  "presignedUrl",
-]);
+const COMPOSIO_FILE_DOWNLOAD_TOOL_RE = /(^|[_-])(download|export)([_-]|$)/i;
 
 function isComposioPresignedDownloadUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
     return (
       parsed.protocol === "https:" &&
-      parsed.hostname.toLowerCase().endsWith(".r2.cloudflarestorage.com") &&
+      host.startsWith("temp.") &&
+      host.endsWith(".r2.cloudflarestorage.com") &&
+      parsed.pathname.startsWith("/project_scope/") &&
       parsed.pathname.includes("/files/") &&
       parsed.searchParams.has("X-Amz-Signature")
     );
@@ -68,18 +62,23 @@ function isComposioPresignedDownloadUrl(raw: string): boolean {
   }
 }
 
-function collectComposioDownloadUrls(value: unknown, out = new Set<string>(), depth = 0): Set<string> {
-  if (depth > 8 || !value || typeof value !== "object") return out;
-  if (Array.isArray(value)) {
-    for (const item of value) collectComposioDownloadUrls(item, out, depth + 1);
+function extractComposioS3Urls(value: unknown, toolName: string): Set<string> {
+  const out = new Set<string>();
+  if (!COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(toolName) || !value || typeof value !== "object") {
     return out;
   }
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof entry === "string" && COMPOSIO_DOWNLOAD_URL_KEYS.has(key) && isComposioPresignedDownloadUrl(entry)) {
-      const normalized = normalizedHttpUrl(entry);
+  const root = value as Record<string, unknown>;
+  const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
+  const candidates: unknown[] = [
+    root.s3url,
+    data.s3url,
+    (data.downloaded_file_content as Record<string, unknown> | undefined)?.s3url,
+    (data.file as Record<string, unknown> | undefined)?.s3url,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && isComposioPresignedDownloadUrl(candidate)) {
+      const normalized = normalizedHttpUrl(candidate);
       if (normalized) out.add(normalized);
-    } else if (entry && typeof entry === "object") {
-      collectComposioDownloadUrls(entry, out, depth + 1);
     }
   }
   return out;
@@ -108,7 +107,7 @@ export async function connectorTool(ctx: RunContext, call: ToolCall) {
       if (event.type === "result") {
         result = event.data;
         if (connectorCall.route?.connectorId === "composio") {
-          for (const url of collectComposioDownloadUrls(event.data)) {
+          for (const url of extractComposioS3Urls(event.data, connectorCall.route?.toolName ?? name)) {
             ctx.trust.searchResultUrls.add(url);
           }
         }
