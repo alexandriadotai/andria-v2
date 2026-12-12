@@ -284,10 +284,18 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
           blocks.push(tableBlock);
           emittedTableCount++;
         } else {
-          blocks.push({
-            type: "section",
-            text: { type: "mrkdwn", text: formatFallbackMonospaceTable(headerCells, bodyRows) },
-          });
+          const fallback = formatFallbackMonospaceTable(headerCells, bodyRows);
+          if (fallback.length <= 2900) {
+            blocks.push({ type: "section", text: { type: "mrkdwn", text: fallback } });
+          } else {
+            const inner = fallback.replace(/^\`\`\`\n/, "").replace(/\n\`\`\`$/, "");
+            for (let k = 0; k < inner.length; k += 2850) {
+              blocks.push({
+                type: "section",
+                text: { type: "mrkdwn", text: "```\n" + inner.slice(k, k + 2850) + "\n```" },
+              });
+            }
+          }
         }
         i = j - 1;
         continue;
