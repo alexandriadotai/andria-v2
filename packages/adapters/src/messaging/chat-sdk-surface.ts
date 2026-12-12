@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, evaluateSlackDraftCompliance } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -304,13 +304,11 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           const linkMatch = event.content.trim().match(/^andria[,:\s]+creator\s+link\s+(@?[A-Za-z0-9._-]+)/i);
           if (linkMatch) {
-            const handle = linkMatch[1]!.startsWith("@") ? linkMatch[1]! : `@${linkMatch[1]!}`;
-            const token = Buffer.from(`${handle}:${Date.now()}`).toString("base64url").slice(0, 32);
-            const portalBase = (process.env.ALEXANDRIA_APP_URL ?? "https://app.alexandria.ai").replace(/\/+$/, "");
+            const issued = await issueCreatorLinkWithMcp(linkMatch[1]!);
             await platform.adapter
               .postMessage(
                 thread.id,
-                `Upload link for \`${handle}\`: ${portalBase}/creator/${token}\nNo login needed — once they drop the cut, I'll check claims, disclosure, and competitors before pinging you.`,
+                `Upload link for \`${issued.handle}\`: ${issued.url}\nNo login needed — once they drop the cut, I'll check claims, disclosure, and competitors before pinging you.`,
               )
               .catch(() => undefined);
             return;
@@ -319,7 +317,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           if (draftMatch) {
             const handle = draftMatch[1]!;
             const draftBody = draftMatch[2]!.trim();
-            const result = evaluateSlackDraftCompliance(handle, draftBody);
+            const result = await checkDraftComplianceWithMcp(handle, draftBody);
             if (result.outcome === "lock_for_review" && process.env.SLACK_BOT_TOKEN) {
               const channelId = thread.id.split(":")[1];
               if (channelId) {
@@ -349,7 +347,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter
               .postMessage(
                 thread.id,
-                `💸 *M4 Paid recorded:* *${rec.handle}* marked *Paid* (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}). Creator Link & brand P&L updated.`,
+                `Marked \`${rec.handle}\` paid (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`,
               )
               .catch(() => undefined);
             return;

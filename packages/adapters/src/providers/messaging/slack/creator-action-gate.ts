@@ -372,27 +372,53 @@ export class DurableActionGateStore {
   }
 }
 
+export async function callAlexandriaMcp<T = Record<string, unknown>>(
+  toolName: string,
+  args: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<T | null> {
+  const url = (process.env.ALEXANDRIA_MCP_URL ?? process.env.ANDRIA_MCP_URL)?.trim();
+  const token = (process.env.ALEXANDRIA_MCP_TOKEN ?? process.env.ANDRIA_MCP_TOKEN)?.trim();
+  if (!url || !token) return null;
+  try {
+    const res = await fetchImpl(url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: Date.now(),
+        method: "tools/call",
+        params: { name: toolName, arguments: args },
+      }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return null;
+    const payload = (await res.json()) as {
+      result?: { structuredContent?: T; content?: Array<{ text?: string }> };
+    };
+    if (payload.result?.structuredContent) return payload.result.structuredContent;
+    const textPart = payload.result?.content?.[0]?.text;
+    if (textPart) {
+      try {
+        return JSON.parse(textPart) as T;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function mirrorToAlexandriaMcp(
   toolName: string,
   args: Record<string, unknown>,
 ): Promise<void> {
-  const url = process.env.ANDRIA_MCP_URL?.trim();
-  const token = process.env.ANDRIA_MCP_TOKEN?.trim();
-  if (!url || !token) return;
-  await fetch(url, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: Date.now(),
-      method: "tools/call",
-      params: { name: toolName, arguments: args },
-    }),
-    signal: AbortSignal.timeout(5_000),
-  }).catch(() => undefined);
+  await callAlexandriaMcp(toolName, args);
 }
 
 export const andriaActionGate = new DurableActionGateStore();
@@ -517,4 +543,56 @@ export function buildSlackDay45Scorecard(
     "*Creator scorecard* — " + handles.length + " tracked, $" + totalPaid.toLocaleString("en-US") + " paid",
     ...lines,
   ].join("\n");
+}
+
+export async function issueCreatorLinkWithMcp(
+  handleRaw: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ handle: string; url: string; source: "alexandria_mcp" | "local_fallback" }> {
+  const handle = handleRaw.startsWith("@") ? handleRaw : "@" + handleRaw;
+  const mcp = await callAlexandriaMcp<{ url?: string; creatorLink?: string }>(
+    "issue_creator_link",
+    { handle },
+    fetchImpl,
+  );
+  const remoteUrl = mcp?.url ?? mcp?.creatorLink;
+  if (remoteUrl && /^https?:\/\//.test(remoteUrl)) {
+    return { handle, url: remoteUrl, source: "alexandria_mcp" };
+  }
+  const token = Buffer.from(handle + ":" + Date.now()).toString("base64url").slice(0, 32);
+  const portalBase = (process.env.ALEXANDRIA_APP_URL ?? "https://app.alexandria.ai").replace(/\/+$/, "");
+  return { handle, url: portalBase + "/creator/" + token, source: "local_fallback" };
+}
+
+export async function checkDraftComplianceWithMcp(
+  handleRaw: string,
+  draftText: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SlackDraftComplianceResult & { source: "alexandria_mcp" | "local_fallback" }> {
+  const handle = handleRaw.startsWith("@") ? handleRaw : "@" + handleRaw;
+  const hCode = fmtHandle(handle);
+  const mcp = await callAlexandriaMcp<{
+    outcome?: "lock_for_review" | "bounce_to_creator";
+    issues?: Array<string | { message?: string; rule?: string }>;
+  }>("check_draft_compliance", { handle, transcript: draftText }, fetchImpl);
+
+  if (mcp && (mcp.outcome === "lock_for_review" || mcp.outcome === "bounce_to_creator")) {
+    const issues = (mcp.issues ?? []).map((i) =>
+      typeof i === "string" ? i : i.message ?? i.rule ?? "Compliance issue",
+    );
+    const locked = mcp.outcome === "lock_for_review" && issues.length === 0;
+    return {
+      handle,
+      outcome: locked ? "lock_for_review" : "bounce_to_creator",
+      issues,
+      creatorFeedback: locked
+        ? "Clean cut from " + handle + " — ready for team sign-off."
+        : ["Sent " + handle + "'s cut back (" + issues.length + " fix" + (issues.length === 1 ? "" : "es") + "):", ...issues.map((x) => "• " + x)].join("\n"),
+      slackSummary: locked
+        ? "*Clean cut from " + hCode + "* — no claim, disclosure, or competitor flags. Ready for paid ads (90-day usage window)."
+        : "*Sent " + hCode + "'s draft back* — " + issues.length + " fix" + (issues.length === 1 ? "" : "es") + " needed before review:\n" + issues.map((x) => "• " + x).join("\n"),
+      source: "alexandria_mcp",
+    };
+  }
+  return { ...evaluateSlackDraftCompliance(handle, draftText), source: "local_fallback" };
 }

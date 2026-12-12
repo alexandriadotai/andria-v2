@@ -8,7 +8,9 @@ import {
   HOLD_WINDOW_MS,
   buildSlackDay45Scorecard,
   evaluateCreatorDueDiligence,
+  checkDraftComplianceWithMcp,
   evaluateSlackDraftCompliance,
+  issueCreatorLinkWithMcp,
 } from "./creator-action-gate.js";
 
 describe("M2 creator due-diligence gate", () => {
@@ -148,5 +150,50 @@ describe("Slack inline charts", () => {
     expect(blocks.map((b) => b.type)).toEqual(["section", "image", "section"]);
     expect(blocks[1]?.image_url).toContain("https://quickchart.io/chart?");
     expect(buildQuickChartUrl({ title: "CAC", labels: ["A"], values: [100], unit: "$" })).toContain("quickchart.io");
+  });
+
+  it("wires creator link and draft compliance to Alexandria MCP when configured and falls back offline", async () => {
+    const prevUrl = process.env.ALEXANDRIA_MCP_URL;
+    const prevTok = process.env.ALEXANDRIA_MCP_TOKEN;
+    try {
+      delete process.env.ALEXANDRIA_MCP_URL;
+      delete process.env.ALEXANDRIA_MCP_TOKEN;
+      const localLink = await issueCreatorLinkWithMcp("@dr.maybakir");
+      expect(localLink.source).toBe("local_fallback");
+      expect(localLink.url).toContain("/creator/");
+
+      process.env.ALEXANDRIA_MCP_URL = "https://example.alexandria.test/api/mcp/andria";
+      process.env.ALEXANDRIA_MCP_TOKEN = "test-token";
+      const mockFetch = (async (_url: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { params?: { name?: string } };
+        if (body.params?.name === "issue_creator_link") {
+          return new Response(
+            JSON.stringify({ result: { structuredContent: { url: "https://portal.example.test/creator/mcp-tok-1" } } }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({ result: { structuredContent: { outcome: "bounce_to_creator", issues: [{ message: "Remove unapproved claim" }] } } }),
+          { status: 200 },
+        );
+      }) as typeof fetch;
+
+      const remoteLink = await issueCreatorLinkWithMcp("@dr.maybakir", mockFetch);
+      expect(remoteLink).toEqual({
+        handle: "@dr.maybakir",
+        url: "https://portal.example.test/creator/mcp-tok-1",
+        source: "alexandria_mcp",
+      });
+
+      const remoteCompliance = await checkDraftComplianceWithMcp("@dr.maybakir", "test draft", mockFetch);
+      expect(remoteCompliance.source).toBe("alexandria_mcp");
+      expect(remoteCompliance.outcome).toBe("bounce_to_creator");
+      expect(remoteCompliance.slackSummary).toContain("Remove unapproved claim");
+    } finally {
+      if (prevUrl === undefined) delete process.env.ALEXANDRIA_MCP_URL;
+      else process.env.ALEXANDRIA_MCP_URL = prevUrl;
+      if (prevTok === undefined) delete process.env.ALEXANDRIA_MCP_TOKEN;
+      else process.env.ALEXANDRIA_MCP_TOKEN = prevTok;
+    }
   });
 });
