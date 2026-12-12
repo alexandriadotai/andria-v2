@@ -62,11 +62,8 @@ function isComposioPresignedDownloadUrl(raw: string): boolean {
   }
 }
 
-function extractComposioS3Urls(value: unknown, toolName: string): Set<string> {
-  const out = new Set<string>();
-  if (!COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(toolName) || !value || typeof value !== "object") {
-    return out;
-  }
+function extractDirectComposioS3Urls(value: unknown, out: Set<string>): void {
+  if (!value || typeof value !== "object") return;
   const root = value as Record<string, unknown>;
   const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
   const candidates: unknown[] = [
@@ -79,6 +76,28 @@ function extractComposioS3Urls(value: unknown, toolName: string): Set<string> {
     if (typeof candidate === "string" && isComposioPresignedDownloadUrl(candidate)) {
       const normalized = normalizedHttpUrl(candidate);
       if (normalized) out.add(normalized);
+    }
+  }
+}
+
+function extractComposioS3Urls(value: unknown, toolName: string): Set<string> {
+  const out = new Set<string>();
+  if (!value || typeof value !== "object") return out;
+  if (COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(toolName)) {
+    extractDirectComposioS3Urls(value, out);
+    return out;
+  }
+  if (toolName === "COMPOSIO_MULTI_EXECUTE_TOOL") {
+    const root = value as Record<string, unknown>;
+    const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
+    const results = Array.isArray(data.results) ? data.results : Array.isArray(root.results) ? root.results : [];
+    for (const item of results) {
+      if (!item || typeof item !== "object") continue;
+      const entry = item as Record<string, unknown>;
+      const slug = typeof entry.tool_slug === "string" ? entry.tool_slug : typeof entry.tool === "string" ? entry.tool : "";
+      if (COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(slug)) {
+        extractDirectComposioS3Urls(entry.response ?? entry.data ?? entry, out);
+      }
     }
   }
   return out;
