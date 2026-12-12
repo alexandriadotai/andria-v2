@@ -234,23 +234,13 @@ function slackPlatformError(error: unknown): string | undefined {
 
 const CREATOR_ACTION_RE = /^\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^|\]]*)\|?([^\]]*)\]$/;
 
-export interface CreatorCarouselCard {
-  handle: string;
-  summary: string;
-  url: string;
-  imageUrl?: string;
-  decision?: "approved" | "rejected";
-}
+export type CreatorCarouselCard = PersistedCreatorCard;
+export type CreatorCarouselState = PersistedCarouselState;
 
-export interface CreatorCarouselState {
-  id: string;
-  title: string;
-  cards: CreatorCarouselCard[];
-  index: number;
-  frozen?: boolean;
-}
-
-export const creatorCarouselStore = new Map<string, CreatorCarouselState>();
+export const creatorCarouselStore = {
+  get: (id: string) => andriaActionGate.getCarousel(id),
+  set: (_id: string, state: CreatorCarouselState) => andriaActionGate.saveCarousel(state),
+};
 
 const DEFAULT_THUMB_BASE =
   process.env.CREATOR_THUMB_BASE_URL?.trim() ||
@@ -258,7 +248,7 @@ const DEFAULT_THUMB_BASE =
 
 function defaultThumbForHandle(handle: string): string {
   const clean = handle.replace(/^@/, "").trim().toLowerCase();
-  return `${DEFAULT_THUMB_BASE}/${clean}.jpg`;
+  return DEFAULT_THUMB_BASE ? `${DEFAULT_THUMB_BASE}/${clean}.jpg` : "";
 }
 
 export function buildCreatorCarouselBlocks(state: CreatorCarouselState): unknown[] {
@@ -377,7 +367,10 @@ function buildCreatorActionBlocks(body: string): unknown[] {
       const summary = match[2]!.trim();
       const url = match[3]!.trim();
       const imageUrl = match[4]?.trim() || defaultThumbForHandle(handle);
-      cards.push({ handle, summary, url, imageUrl });
+      const dd = evaluateCreatorDueDiligence({ handle, text: `${handle} ${summary} ${url}` });
+      if (dd.verdict !== "block") {
+        cards.push({ handle, summary, url, imageUrl, dueDiligence: dd.verdict });
+      }
     } else if (trimmed && title === "GLP-1 Creator Review" && !trimmed.startsWith("Scoreboard")) {
       title = trimmed.replace(/^#+\s*/, "").replace(/\*/g, "").slice(0, 90);
     }

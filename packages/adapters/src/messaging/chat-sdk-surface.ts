@@ -22,6 +22,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
+import { andriaActionGate } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -253,6 +254,29 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           inbound.isDirect || inbound.channelName
             ? inbound
             : { ...inbound, channelName: await lookUpChannelName(platform, thread.id) };
+        if (platform.provider === "slack" && event.type === "message") {
+          const normalized = event.content.trim().toLowerCase();
+          if (/^andria[,:\s]+stop\b/.test(normalized)) {
+            const frozen = andriaActionGate.freezeLane(event.fromLabel ?? event.from);
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `🛑 *Andria stopped:* Lane frozen at ${frozen.frozenAt}. ${frozen.frozenCount} held send(s) frozen; 0 released. Reply *"Andria, resume"* to unfreeze.`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          if (/^andria[,:\s]+resume\b/.test(normalized)) {
+            const resumed = andriaActionGate.resumeLane();
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `✅ *Andria resumed:* Lane unfrozen (${resumed.resumedCount} held send(s) restarted with a fresh 10-min cancel window).`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+        }
         try {
           await this.sink?.(event);
         } catch (error) {
@@ -621,12 +645,19 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         const targetIdx = typeof parsed?.idx === "number" ? parsed.idx : state.index;
         const card = state.cards[targetIdx];
         if (card) {
-          card.decision = approved ? "approved" : "rejected";
-          // Auto-advance to the next undecided creator card if one exists
-          const nextUndecided = state.cards.findIndex((c, i) => i > state.index && !c.decision);
-          const wrapUndecided = state.cards.findIndex((c) => !c.decision);
-          if (nextUndecided >= 0) state.index = nextUndecided;
-          else if (wrapUndecided >= 0) state.index = wrapUndecided;
+          const outcome = andriaActionGate.recordDecision({
+            carouselId: state.id,
+            cardIndex: targetIdx,
+            handle: card.handle,
+            decision: approved ? "approved" : "rejected",
+            decidedBy: payload.user?.name || payload.user?.username || userId,
+          });
+          if (!outcome.blockedByFreeze) {
+            const nextUndecided = state.cards.findIndex((c, i) => i > state.index && !c.decision);
+            const wrapUndecided = state.cards.findIndex((c) => !c.decision);
+            if (nextUndecided >= 0) state.index = nextUndecided;
+            else if (wrapUndecided >= 0) state.index = wrapUndecided;
+          }
         }
       }
 
