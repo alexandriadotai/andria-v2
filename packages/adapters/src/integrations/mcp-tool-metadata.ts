@@ -13,9 +13,8 @@ export function mcpToolFields(
   options?: { peer?: string; approval?: Parameters<typeof executorApprovalFields>[2] },
 ): Pick<ConnectorTool, "inputSchema" | "readOnly" | "batch" | "outgoingDraft"> {
   const explicitReadOnly =
-    tool.annotations?.destructiveHint === true
-      ? false
-      : tool.annotations?.readOnlyHint;
+    tool.annotations?.readOnlyHint ??
+    (tool.annotations?.destructiveHint === true ? false : undefined);
   const inferredReadOnly =
     explicitReadOnly === undefined
       ? inferReadOnlyFromToolName(tool.name, endpoint)
