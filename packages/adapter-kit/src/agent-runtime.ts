@@ -139,6 +139,8 @@ export interface AgentRunModel {
   maxTokens?: number;
   /** Generic connection context window, overriding catalog limits when configured. */
   contextWindow?: number;
+  /** Live provider token pricing (USD per 1M tokens) for compatible endpoints. */
+  cost?: { input: number; output: number; cacheRead: number; cacheWrite: number };
   /** Preferred thinking effort for reasoning models; clamped to the model’s supported set. */
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | null;
   /** In-process OAuth credential from the encrypted store for this run. */
@@ -233,8 +235,8 @@ export interface AgentRunRequest {
   model: AgentRunModel;
   /** Optional explicitly authenticated vision target for same-run computer mode. */
   computerModel?: AgentRunModel;
-  /** Ordered, user-selected models eligible after provider unavailability. */
-  fallbackModels?: Array<Pick<AgentRunModel, "provider" | "id" | "connectionId">>;
+  /** Ordered backups. Thinking effort here is an explicit choice, separate from connection defaults. */
+  fallbackModels?: Array<Pick<AgentRunModel, "provider" | "id" | "connectionId" | "thinkingLevel">>;
   /** Resolve one configured backup lazily so healthy primary turns do no extra auth work. */
   resolveFallbackModel?: (
     provider: string,
@@ -399,6 +401,8 @@ export type AgentRuntimeEvent =
   | { type: "text"; text: string }
   /** Explicit provider reasoning lifecycle only; never contains reasoning text. */
   | { type: "thinking"; active: boolean }
+  /** Streamed provider reasoning text for live display; never persisted. */
+  | { type: "thinking_delta"; text: string }
   /** A new assistant message starts; its text does not continue the previous text. */
   | { type: "turn" }
   /** Messages sent while the bot worked were handed to the model before this turn. */
