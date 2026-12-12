@@ -872,9 +872,6 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       if (!state) {
         return new Response("", { status: 200 });
       }
-      if (!existingInWorkspace) {
-        actionGate.saveCarousel(state);
-      }
       const total = state.cards.length;
       if (actionId === "creator_carousel_prev") {
         state.index = (state.index - 1 + total) % total;
