@@ -19,7 +19,7 @@ import {
   buildSuperpowerMetaAdName,
   evaluateCreatorQuote,
   evaluateSlackDraftCompliance,
-  executeZernioPausedLaunch,
+  buildZernioPausedApprovalSummary,
   parseQuoteCommand,
   prepareMetaShipperLaunch,
   issueCreatorLinkWithMcp,
@@ -320,22 +320,24 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree")).toBeUndefined();
   });
 
-  it("parses decimal views (12.5k, 1.2m) and explicit CTR/CVR in quote commands", () => {
-    const parsed = parseQuoteCommand("Andria, quote @dr.maybakir $6000 12.5k 1.5% 2.0%");
+  it("parses decimal views (12.5k, 1.2m), zero views, and trailing rate-card URLs in quote commands", () => {
+    const parsed = parseQuoteCommand("Andria, quote @dr.maybakir $6000 12.5k 1.5% 2.0% <https://drive.google.com/rate-card>");
     expect(parsed).toEqual({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 12500, ctr: 0.015, cvr: 0.02 });
     const parsedM = parseQuoteCommand("Andria, counter @creator $25,000 1.2m");
     expect(parsedM?.expectedViews).toBe(1200000);
+    const parsedZero = parseQuoteCommand("Andria, quote @creator $5000 0");
+    expect(parsedZero?.expectedViews).toBe(0);
+    const zeroEval = evaluateCreatorQuote(parsedZero!);
+    expect(zeroEval.verdict).toBe("pass");
+    expect(zeroEval.maxFlatFeeUsd).toBe(0);
   });
 
-  it("never reports a false Zernio launch when credentials are absent", async () => {
-    const prevKey = process.env.ZERNIO_API_KEY;
-    delete process.env.ZERNIO_API_KEY;
-    const res = await executeZernioPausedLaunch({
+  it("hands off PAUSED launch cleanly to workspace Zernio MCP without reading process.env secrets", () => {
+    const msg = buildZernioPausedApprovalSummary({
       id: "SHIP-001", handle: "@dr.maybakir", adName: "test.mp4", theme: "GLP1", hook: "Hook",
       dailyBudgetUsd: 200, status: "queued", createdBy: "dq", createdAt: new Date().toISOString(),
     });
-    if (prevKey) process.env.ZERNIO_API_KEY = prevKey;
-    expect(res.launched).toBe(false);
-    expect(res.message).toContain("no Meta ad was created");
+    expect(msg).toContain("Approved for PAUSED Zernio launch");
+    expect(msg).toContain("encrypted Zernio MCP connection");
   });
 });

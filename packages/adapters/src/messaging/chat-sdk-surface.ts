@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeZernioPausedLaunch, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, buildZernioPausedApprovalSummary, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -949,11 +949,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           return new Response("", { status: 200 });
         } else {
-          const zernioRes = await executeZernioPausedLaunch(existing);
-          if (zernioRes.launched) {
-            andriaActionGate.updateShippedAdStatus(shipId, "launched_paused", zernioRes.externalAdId);
-          }
-          statusLine = zernioRes.message;
+          andriaActionGate.updateShippedAdStatus(shipId, "launched_paused");
+          statusLine = buildZernioPausedApprovalSummary(existing);
         }
       }
       if (isTrustedSlackResponseUrl(payload.response_url)) {

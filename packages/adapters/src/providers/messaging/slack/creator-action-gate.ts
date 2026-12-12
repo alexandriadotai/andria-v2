@@ -953,14 +953,14 @@ export function evaluateCreatorQuote(
   const handle = input.handle.startsWith("@") ? input.handle : "@" + input.handle;
   const hCode = fmtHandle(handle);
   const feeUsd = Math.max(1, Math.round(input.feeUsd));
-  const expectedViews = Math.max(1000, Math.round(input.expectedViews ?? 50_000));
+  const expectedViews = input.expectedViews === undefined ? 50_000 : Math.max(0, Math.round(input.expectedViews));
   const ctr = input.ctr && input.ctr > 0 && input.ctr < 1 ? input.ctr : 0.015;
   const cvr = input.cvr && input.cvr > 0 && input.cvr < 1 ? input.cvr : 0.02;
   const targetCacUsd = input.targetCacUsd && input.targetCacUsd > 0 ? input.targetCacUsd : 300;
 
   const expectedClicks = Math.round(expectedViews * ctr);
-  const expectedConversions = Math.max(1, Math.round(expectedClicks * cvr));
-  const projectedCacUsd = Math.round(feeUsd / expectedConversions);
+  const expectedConversions = expectedViews === 0 ? 0 : Math.max(1, Math.round(expectedClicks * cvr));
+  const projectedCacUsd = expectedConversions === 0 ? Number.POSITIVE_INFINITY : Math.round(feeUsd / expectedConversions);
   const maxFlatFeeUsd = Math.round(expectedConversions * targetCacUsd);
 
   const payoutEval = evaluatePayoutEvals(feeUsd, store);
@@ -998,12 +998,12 @@ export function evaluateCreatorQuote(
       ? "ACCEPT — beats $" + targetCacUsd + " target CAC"
       : verdict === "counter"
         ? "COUNTER at $" + counterFee.toLocaleString("en-US") + " flat + $" + kickerPerConv + "/sub kicker"
-        : "PASS — " + (projectedCacUsd / targetCacUsd).toFixed(1) + "x above $" + targetCacUsd + " target CAC";
+        : expectedConversions === 0 ? "PASS — 0 projected conversions" : "PASS — " + (projectedCacUsd / targetCacUsd).toFixed(1) + "x above $" + targetCacUsd + " target CAC";
 
   const lines = [
     "*Quote check for " + hCode + ": " + verdictLabel + "*",
     "• Quoted: $" + feeUsd.toLocaleString("en-US") + " flat · Assumed " + expectedViews.toLocaleString("en-US") + " views (" + (ctr * 100).toFixed(1) + "% CTR × " + (cvr * 100).toFixed(1) + "% CVR = " + expectedConversions + " subs)",
-    "• Projected CAC: *$" + projectedCacUsd.toLocaleString("en-US") + "* vs $" + targetCacUsd + " target · Max justified flat fee: *$" + maxFlatFeeUsd.toLocaleString("en-US") + "*",
+    "• Projected CAC: *" + (Number.isFinite(projectedCacUsd) ? "$" + projectedCacUsd.toLocaleString("en-US") : "N/A (0 conversions)") + "* vs $" + targetCacUsd + " target · Max justified flat fee: *$" + maxFlatFeeUsd.toLocaleString("en-US") + "*",
     ...evalViolations.map((v) => "• " + v),
     "",
     "*Ready-to-send reply:*",
@@ -1144,73 +1144,40 @@ export function prepareMetaShipperLaunch(
 }
 
 export function parseQuoteCommand(rawText: string): QuoteCounterInput | null {
-  const m = rawText.trim().match(/^andria[,:\s]+(?:quote|counter)\s+(@?[A-Za-z0-9._-]+)\s+\$?([0-9,]+(?:\.[0-9]+)?)(?:\s+([0-9,]+(?:\.[0-9]+)?)([km])?)?(?:\s+([0-9.]+)%?)?(?:\s+([0-9.]+)%?)?$/i);
+  const m = rawText
+    .trim()
+    .match(
+      /^andria[,:\s]+(?:quote|counter)\s+(@?[A-Za-z0-9._-]+)\s+\$?([0-9,]+(?:\.[0-9]+)?)(?:\s+([0-9,]+(?:\.[0-9]+)?)([km])?(?=[\s<]|$))?(?:\s+([0-9.]+)%?(?=[\s<]|$))?(?:\s+([0-9.]+)%?(?=[\s<]|$))?/i,
+    );
   if (!m) return null;
   const handle = m[1]!;
   const feeUsd = Number(m[2]!.replace(/,/g, ""));
   if (!Number.isFinite(feeUsd) || feeUsd <= 0) return null;
   let expectedViews: number | undefined;
-  if (m[3]) {
+  if (m[3] !== undefined) {
     const base = Number(m[3].replace(/,/g, ""));
     const unit = (m[4] ?? "").toLowerCase();
     const mult = unit === "m" ? 1_000_000 : unit === "k" ? 1_000 : 1;
-    if (Number.isFinite(base) && base > 0) expectedViews = Math.round(base * mult);
+    if (Number.isFinite(base) && base >= 0) expectedViews = Math.round(base * mult);
   }
   const ctr = m[5] ? Number(m[5]) / 100 : undefined;
   const cvr = m[6] ? Number(m[6]) / 100 : undefined;
   return { handle, feeUsd, expectedViews, ctr, cvr };
 }
 
-export async function executeZernioPausedLaunch(
-  record: ShippedAdRecord,
-  fetchImpl: typeof fetch = fetch,
-): Promise<{ launched: boolean; externalAdId?: string; message: string }> {
-  const apiKey = process.env.ZERNIO_API_KEY?.trim();
-  const accountId = process.env.ZERNIO_AD_ACCOUNT_ID?.trim();
-  if (!apiKey || !accountId) {
-    return {
-      launched: false,
-      message: "*Queued locally (`" + record.id + "`)* — Zernio API credentials (`ZERNIO_API_KEY` / `ZERNIO_AD_ACCOUNT_ID`) are not configured on this server, so no Meta ad was created yet. Ad name ready: `" + record.adName + "`.",
-    };
-  }
-  try {
-    const res = await fetchImpl("https://zernio.com/api/v1/ads", {
-      method: "POST",
-      headers: {
-        authorization: "Bearer " + apiKey,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        accountId,
-        name: record.adName,
-        status: "PAUSED",
-        dailyBudget: record.dailyBudgetUsd * 100,
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) {
-      return {
-        launched: false,
-        message: "*Zernio launch failed (HTTP " + res.status + ")* for `" + record.id + "` — draft remains queued locally with $0 spend.",
-      };
-    }
-    const body = (await res.json().catch(() => ({}))) as { id?: string; ad?: { id?: string } };
-    const externalAdId = body.id ?? body.ad?.id;
-    if (!externalAdId) {
-      return {
-        launched: false,
-        message: "*Zernio returned no ad ID* for `" + record.id + "` — draft remains queued locally.",
-      };
-    }
-    return {
-      launched: true,
-      externalAdId,
-      message: "*Launched PAUSED via Zernio:* `" + record.adName + "` ($" + record.dailyBudgetUsd + "/day · Ad ID `" + externalAdId + "` · $0 spend until unpaused).",
-    };
-  } catch {
-    return {
-      launched: false,
-      message: "*Zernio request timed out* for `" + record.id + "` — draft remains queued locally with $0 spend.",
-    };
-  }
+export function buildZernioPausedApprovalSummary(record: ShippedAdRecord): string {
+  return (
+    "*Approved for PAUSED Zernio launch (" +
+    record.id +
+    "):* `" +
+    record.adName +
+    "` ($" +
+    record.dailyBudgetUsd +
+    "/day · $0 spend until unpaused).\n" +
+    "Next: reply `@Andria Pilot create paused Meta ad " +
+    record.adName +
+    " at $" +
+    record.dailyBudgetUsd +
+    "/day via Zernio` to execute through this workspace's encrypted Zernio MCP connection."
+  );
 }
