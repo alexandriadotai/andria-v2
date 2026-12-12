@@ -524,11 +524,14 @@ getAutonomyScoreboard(): AutonomyClassRecord[] {
   ): ShippedAdRecord | null {
     const found = this.getShippedAd(idRaw);
     if (!found) return null;
+    const previousStatus = found.status;
     found.status = status;
     if (externalAdId) found.externalAdId = externalAdId;
     found.updatedAt = new Date().toISOString();
-    if (status === "approved_for_launch") this.recordAutonomyOutcome("metashipper_launch", "agreed");
-    else if (status === "cancelled") this.recordAutonomyOutcome("metashipper_launch", "overridden");
+    if (previousStatus !== status) {
+      if (status === "approved_for_launch") this.recordAutonomyOutcome("metashipper_launch", "agreed");
+      else if (status === "cancelled") this.recordAutonomyOutcome("metashipper_launch", "overridden");
+    }
     this.persist();
     return found;
   }
