@@ -149,7 +149,7 @@ export const slackMessaging = defineMessagingPlatform({
               hasCarousel && hasChart
                 ? [
                     ...buildCreatorActionBlocks(stripChartTags(bodyText)),
-                    ...buildSlackChartMessageBlocks(bodyText).filter((b) => b.type === "image"),
+                    ...buildSlackChartMessageBlocks(bodyText).filter((b) => b.type === "image" && typeof (b as { image_url?: unknown }).image_url === "string" && ((b as { image_url: string }).image_url.length <= 3000)),
                   ]
                 : hasCarousel
                   ? buildCreatorActionBlocks(bodyText)
@@ -167,6 +167,7 @@ export const slackMessaging = defineMessagingPlatform({
               body: JSON.stringify({
                 channel: channelId,
                 ...(threadTs ? { thread_ts: threadTs } : {}),
+                ...(broadcastReply.getStore() ? { reply_broadcast: true } : {}),
                 text: fallbackText || "Chart update",
                 blocks,
               }),

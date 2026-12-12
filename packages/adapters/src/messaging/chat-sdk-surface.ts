@@ -368,15 +368,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const swarmMatch = event.content.trim().match(/^andria[,:\s]+(?:onboard\s+brand|enrich\s+ontology|swarm)(?:\s+([A-Za-z0-9._-]+))?/i);
+          const swarmMatch = event.content.trim().match(/^andria[,:\s]+(?:onboard\s+brand|enrich\s+ontology|swarm)(?:\s+(.+))?$/i);
           if (swarmMatch) {
-            const slug = swarmMatch[1] ?? "superpower";
-            await platform.adapter
-              .postMessage(
-                thread.id,
-                `*Onboarding swarm started for \`brand-${slug}\`* — fanning out parallel read-only subagents across your connected Gmail, Google Drive, PostHog, and brand docs to enrich the ontology.`,
-              )
-              .catch(() => undefined);
+            const slug = (swarmMatch[1] ?? "").trim() || "superpower";
             event.content = buildOnboardingSwarmPrompt(slug);
           }
           if (/^andria[,:\s]+(scorecard|graduation)\b/.test(normalized)) {
