@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { buildSlackChartMessageBlocks, stripChartTags } from "./slack-charts";
+import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
 import type {
@@ -137,8 +137,8 @@ export const slackMessaging = defineMessagingPlatform({
                 ? message
                 : stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "";
             const hasCarousel = bodyText.includes("[CREATOR_ACTION:");
-            const hasChart = bodyText.includes("[CHART:{");
-            if (!hasCarousel && !hasChart) {
+            const hasRich = hasRichSlackFormatting(bodyText);
+            if (!hasCarousel && !hasRich) {
               return await origPostMessage(threadId, message);
             }
             const parts = threadId.split(":");
@@ -146,7 +146,7 @@ export const slackMessaging = defineMessagingPlatform({
             const threadTs = parts[2];
             if (!channelId) return await origPostMessage(threadId, message);
             const blocks =
-              hasCarousel && hasChart
+              hasCarousel && hasRich
                 ? [
                     ...buildCreatorActionBlocks(stripChartTags(bodyText)),
                     ...buildSlackChartMessageBlocks(bodyText).filter((b) => b.type === "image" && typeof (b as { image_url?: unknown }).image_url === "string" && ((b as { image_url: string }).image_url.length <= 3000)),
