@@ -276,6 +276,66 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
+          const linkMatch = event.content.trim().match(/^andria[,:\s]+creator\s+link\s+(@?[A-Za-z0-9._-]+)/i);
+          if (linkMatch) {
+            const handle = linkMatch[1]!.startsWith("@") ? linkMatch[1]! : `@${linkMatch[1]!}`;
+            const token = Buffer.from(`${handle}:${Date.now()}`).toString("base64url").slice(0, 32);
+            const portalBase = (process.env.ALEXANDRIA_APP_URL ?? "https://app.alexandria.ai").replace(/\/+$/, "");
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `🔗 *M3 Creator Link issued for ${handle}:*\n• Upload portal: ${portalBase}/creator/${token}\n• Flow: Creator uploads draft video (no login) → Auto-Compliance Gate checks FDA/brand claims & disclosure → auto-bounces fixes or locks for 1-click Slack approval.\n• Test compliance now: reply `Andria, check draft ${handle}: <transcript/caption>``,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          const draftMatch = event.content.trim().match(/^andria[,:\s]+check\s+draft\s+(@?[A-Za-z0-9._-]+)[:\s]+([\s\S]+)$/i);
+          if (draftMatch) {
+            const handle = draftMatch[1]!;
+            const draftBody = draftMatch[2]!.trim();
+            const result = evaluateSlackDraftCompliance(handle, draftBody);
+            if (result.outcome === "lock_for_review" && process.env.SLACK_BOT_TOKEN) {
+              const channelId = thread.id.split(":")[1];
+              if (channelId) {
+                await fetch("https://slack.com/api/chat.postMessage", {
+                  method: "POST",
+                  headers: {
+                    authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
+                    "content-type": "application/json; charset=utf-8",
+                  },
+                  body: JSON.stringify({
+                    channel: channelId,
+                    text: result.slackSummary,
+                    blocks: buildM3DraftApprovalBlocks(result.handle, draftBody),
+                  }),
+                }).catch(() => undefined);
+                return;
+              }
+            }
+            await platform.adapter.postMessage(thread.id, result.slackSummary).catch(() => undefined);
+            return;
+          }
+          const paidMatch = event.content.trim().match(/^andria[,:\s]+mark\s+paid\s+(@?[A-Za-z0-9._-]+)(?:\s+\$?([0-9,]+))?/i);
+          if (paidMatch) {
+            const handle = paidMatch[1]!;
+            const amount = Number((paidMatch[2] ?? "2500").replace(/,/g, "")) || 2500;
+            const rec = andriaActionGate.recordPaid(handle, amount, event.fromLabel ?? event.from);
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `💸 *M4 Paid recorded:* *${rec.handle}* marked *Paid* (${rec.amountUsd.toLocaleString("en-US")} · Ref `${rec.reference}`). Creator Link & brand P&L updated.`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          if (/^andria[,:\s]+(scorecard|graduation)\b/.test(normalized)) {
+            const card = buildSlackDay45Scorecard(
+              andriaActionGate.getDecisions(),
+              andriaActionGate.getPaidRecords(),
+            );
+            await platform.adapter.postMessage(thread.id, card).catch(() => undefined);
+            return;
+          }
         }
         try {
           await this.sink?.(event);
