@@ -347,7 +347,7 @@ export class DurableActionGateStore {
     };
     this.state.paid = this.state.paid ?? {};
     this.state.paid[handle] = rec;
-    this.save();
+    this.persist();
     return rec;
   }
 
