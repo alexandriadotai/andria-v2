@@ -193,6 +193,7 @@ export class DurableActionGateStore {
         frozenBy: parsed.frozenBy ?? null,
         carousels: parsed.carousels ?? {},
         decisions: parsed.decisions ?? {},
+        paid: parsed.paid ?? {},
       };
     } catch {
       return emptySnapshot();
