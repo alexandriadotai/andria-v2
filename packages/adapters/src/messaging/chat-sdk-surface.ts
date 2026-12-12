@@ -284,7 +284,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter
               .postMessage(
                 thread.id,
-                `🔗 *M3 Creator Link issued for ${handle}:*\n• Upload portal: ${portalBase}/creator/${token}\n• Flow: Creator uploads draft video (no login) → Auto-Compliance Gate checks FDA/brand claims & disclosure → auto-bounces fixes or locks for 1-click Slack approval.\n• Test compliance now: reply `Andria, check draft ${handle}: <transcript/caption>``,
+                `🔗 *M3 Creator Link issued for ${handle}:*\n• Upload portal: ${portalBase}/creator/${token}\n• Flow: Creator uploads draft video (no login) → Auto-Compliance Gate checks FDA/brand claims & disclosure → auto-bounces fixes or locks for 1-click Slack approval.\n• Test compliance now: reply "Andria, check draft ${handle}: <transcript/caption>"`,
               )
               .catch(() => undefined);
             return;
@@ -323,7 +323,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter
               .postMessage(
                 thread.id,
-                `💸 *M4 Paid recorded:* *${rec.handle}* marked *Paid* (${rec.amountUsd.toLocaleString("en-US")} · Ref `${rec.reference}`). Creator Link & brand P&L updated.`,
+                `💸 *M4 Paid recorded:* *${rec.handle}* marked *Paid* (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}). Creator Link & brand P&L updated.`,
               )
               .catch(() => undefined);
             return;
