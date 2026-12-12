@@ -381,7 +381,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter.postMessage(thread.id, prov.slackSummary).catch(() => undefined);
             return;
           }
-          if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?\b/i.test(normalized)) {
+          if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(normalized)) {
             const card = buildAutonomyScoreboardCard(workspaceGate);
             const posted = this.platform.postBlocks
               ? await this.platform.postBlocks(channelId, card.text, card.blocks, rawThreadTs)
