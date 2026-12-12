@@ -7,6 +7,7 @@ import {
   DurableActionGateStore,
   HOLD_WINDOW_MS,
   buildDay0ConnectSummary,
+  buildOnboardingSwarmPrompt,
   buildSlackDay45Scorecard,
   evaluateCreatorDueDiligence,
   checkDraftComplianceWithMcp,
@@ -196,6 +197,15 @@ describe("Slack inline charts", () => {
       if (prevTok === undefined) delete process.env.ALEXANDRIA_MCP_TOKEN;
       else process.env.ALEXANDRIA_MCP_TOKEN = prevTok;
     }
+  });
+
+  it("builds parallel read-only Onboarding Agent Swarm directive for a brand", () => {
+    const prompt = buildOnboardingSwarmPrompt("Superpower Health");
+    expect(prompt).toContain("run_subagent");
+    expect(prompt).toContain("gmail-creator-analyst");
+    expect(prompt).toContain("drive-tracker-analyst");
+    expect(prompt).toContain("posthog-cac-analyst");
+    expect(prompt).toContain("Read-only only");
   });
 
   it("renders Day-0 read-only OAuth connect checklist for a brand", () => {

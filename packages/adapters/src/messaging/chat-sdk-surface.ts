@@ -23,7 +23,8 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildDay0ConnectSummary, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildDay0ConnectSummary,
+  buildOnboardingSwarmPrompt, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -352,13 +353,24 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const connectMatch = event.content.trim().match(/^andria[,:\s]+(?:connect\s+brand|onboard(?:\s+status)?)(?:\s+([A-Za-z0-9._-]+))?/i);
+          const connectMatch = event.content.trim().match(/^andria[,:\s]+(?:connect\s+brand|onboard\s+status)(?:\s+([A-Za-z0-9._-]+))?/i);
           if (connectMatch) {
             const slug = connectMatch[1] ?? "superpower";
             await platform.adapter
               .postMessage(thread.id, buildDay0ConnectSummary(slug))
               .catch(() => undefined);
             return;
+          }
+          const swarmMatch = event.content.trim().match(/^andria[,:\s]+(?:onboard\s+brand|enrich\s+ontology|swarm)(?:\s+([A-Za-z0-9._-]+))?/i);
+          if (swarmMatch) {
+            const slug = swarmMatch[1] ?? "superpower";
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `*Onboarding swarm started for \`brand-${slug}\`* — fanning out parallel read-only subagents across your connected Gmail, Google Drive, PostHog, and brand docs to enrich the ontology.`,
+              )
+              .catch(() => undefined);
+            event.content = buildOnboardingSwarmPrompt(slug);
           }
           if (/^andria[,:\s]+(scorecard|graduation)\b/.test(normalized)) {
             const card = buildSlackDay45Scorecard(
@@ -804,6 +816,18 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       let statusLine = "";
       if (actionId.startsWith("andria_m3_approve")) {
         const handle = rawValue.startsWith("@") ? rawValue : `@${rawValue}`;
+        if (andriaActionGate.isLaneFrozen()) {
+          statusLine = `*Paused:* Cannot approve \`${handle}\` while lane is frozen. Say "Andria, resume" first.`;
+          if (isTrustedSlackResponseUrl(payload.response_url)) {
+            await fetch(payload.response_url, {
+              method: "POST",
+              headers: { "content-type": "application/json; charset=utf-8" },
+              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              signal: AbortSignal.timeout(5_000),
+            }).catch(() => undefined);
+          }
+          return new Response("", { status: 200 });
+        }
         andriaActionGate.recordDecision({
           carouselId: "m3-draft-approval",
           cardIndex: 0,
@@ -817,15 +841,24 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;
         const amountUsd = Number(rawAmt || 1500);
         const rec = andriaActionGate.recordPaid(handle, Number.isFinite(amountUsd) ? amountUsd : 1500, actor);
-        statusLine = `💸 *M4 Marked Paid:* ${rec.handle} — ${rec.amountUsd.toLocaleString()} (Ref ${rec.reference}) by <@${userId}>`;
+        statusLine = `*Marked paid:* \`${rec.handle}\` (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`;
       }
       if (isTrustedSlackResponseUrl(payload.response_url)) {
+        const existingBlocks = Array.isArray(payload.message?.blocks) ? payload.message.blocks : [];
+        const updatedBlocks = existingBlocks.flatMap((block: Record<string, unknown>) => {
+          if (block.type !== "actions" || !Array.isArray(block.elements)) return [block];
+          const remaining = (block.elements as Array<{ action_id?: string }>).filter(
+            (el) => el.action_id !== actionId,
+          );
+          return remaining.length > 0 ? [{ ...block, elements: remaining }] : [];
+        });
+        updatedBlocks.push({ type: "context", elements: [{ type: "mrkdwn", text: statusLine }] });
         await fetch(payload.response_url, {
           method: "POST",
           headers: { "content-type": "application/json; charset=utf-8" },
           body: JSON.stringify({
             replace_original: true,
-            blocks: [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
+            blocks: updatedBlocks.length > 0 ? updatedBlocks : [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
           }),
           signal: AbortSignal.timeout(5_000),
         }).catch(() => undefined);

@@ -106,12 +106,19 @@ export const slackMessaging = defineMessagingPlatform({
             const channelId = parts[1];
             const threadTs = parts[2];
             if (!channelId) return await origPostMessage(threadId, message);
-            const blocks = hasCarousel
-              ? buildCreatorActionBlocks(bodyText)
-              : buildSlackChartMessageBlocks(bodyText);
-            const fallbackText = hasCarousel
-              ? bodyText.replace(/\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g, "$1 — $2")
-              : stripChartTags(bodyText);
+            const blocks =
+              hasCarousel && hasChart
+                ? [
+                    ...buildCreatorActionBlocks(stripChartTags(bodyText)),
+                    ...buildSlackChartMessageBlocks(bodyText).filter((b) => b.type === "image"),
+                  ]
+                : hasCarousel
+                  ? buildCreatorActionBlocks(bodyText)
+                  : buildSlackChartMessageBlocks(bodyText);
+            const fallbackText = stripChartTags(bodyText).replace(
+              /\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g,
+              "$1 — $2",
+            );
             const res = await fetch("https://slack.com/api/chat.postMessage", {
               method: "POST",
               headers: {

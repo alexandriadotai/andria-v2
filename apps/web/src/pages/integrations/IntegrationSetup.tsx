@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
-import { OptionSelect, Spinner } from "@rakazo/ui-web";
+import { Button, OptionSelect, Spinner } from "@rakazo/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { IntegrationSetup } from "../../components/integrations/IntegrationSetup";
@@ -13,6 +13,7 @@ export function IntegrationSetupPage() {
   const [botId, setBotId] = useState("");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  const [startingSwarm, setStartingSwarm] = useState(false);
   useEffect(() => {
     setReady(false);
     setError(false);
@@ -53,6 +54,30 @@ export function IntegrationSetupPage() {
             botId={botId || undefined}
             onDone={() => navigate(bots.length ? "/app" : "/onboarding")}
           />
+          {botId ? (
+            <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
+              <div className="text-sm text-muted-foreground">
+                {t`Finished connecting apps? Run the parallel Onboarding Swarm to enrich your brand ontology.`}
+              </div>
+              <Button
+                variant="secondary"
+                disabled={startingSwarm}
+                onClick={() => {
+                  setStartingSwarm(true);
+                  void rpc.messages
+                    .send({
+                      botId,
+                      content:
+                        "Run the parallel Day-0 Onboarding Agent Swarm across all connected read-only tools (Gmail, Google Drive, PostHog, Notion) using run_subagent, enrich our brand ontology page with concrete citations, and summarize what changed.",
+                    })
+                    .catch(() => undefined)
+                    .finally(() => navigate(`/app/${botId}`));
+                }}
+              >
+                {startingSwarm ? t`Starting…` : t`Run Onboarding Swarm`}
+              </Button>
+            </div>
+          ) : null}
         ) : (
           <p>
             {error ? (

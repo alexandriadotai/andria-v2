@@ -612,9 +612,30 @@ export function buildDay0ConnectSummary(brandSlugRaw: string): string {
   const integrationsUrl = origin + "/app?integrations";
   const mcpSetupUrl = origin + "/integrations/setup";
   return [
-    "*Connect `brand-" + slug + "` in Andria v2* (OAuth tokens stay in Andria's encrypted vault; rules & evals version in git):",
-    "• *All 3rd-party OAuth apps (Gmail, Google Drive, Slack, Notion, Meta Ads, PostHog)* — <" + integrationsUrl + "|Open Andria Integrations>",
-    "• *Custom MCP server / API URL* — <" + mcpSetupUrl + "|Add MCP Server>",
-    "Click any app inside Andria Integrations to launch OAuth directly.",
+    "*Onboard `brand-" + slug + "` in Andria v2* (OAuth tokens stay in Andria's encrypted vault; rules & ontology version per brand):",
+    "1. *Connect 3rd-party OAuth apps (Gmail, Google Drive, PostHog, Slack, Notion, Meta Ads)* — <" + integrationsUrl + "|Open Andria Integrations>",
+    "   *(Custom MCP server / API URL: <" + mcpSetupUrl + "|Add MCP Server>)*",
+    "2. *Run the parallel Onboarding Agent Swarm* — reply `Andria, onboard brand " + slug + "` once connected to fan out read-only subagents across every connected source and enrich the brand ontology.",
+  ].join("\n");
+}
+
+export function buildOnboardingSwarmPrompt(brandSlugRaw: string): string {
+  const slug =
+    brandSlugRaw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "brand";
+  return [
+    "Run the parallel Day-0 Onboarding Agent Swarm for brand `" + slug + "` across ALL currently connected read-only tools (Gmail, Google Drive, PostHog, Notion, Slack — skip any source not connected).",
+    "STRICT SAFETY: Read-only only. Zero emails sent, zero files modified externally, zero ad/PostHog writes.",
+    "EXECUTION — call `run_subagent` in parallel right now for each connected source:",
+    "1. `gmail-creator-analyst`: Search connected Gmail (read-only) for creator outreach, rate quotes, agency fees/markups, Supermetrics/performance reports, and creative feedback threads. Return concrete rates, agency patterns, and recurring objections with thread dates.",
+    "2. `drive-tracker-analyst`: Search connected Google Drive (read-only) for media trackers, creative performance / hit-rate trackers, creator rosters, UGC briefs, and recent creative exports. Return top/bottom performers, hit rates, naming conventions, and winning hook patterns with file names.",
+    "3. `posthog-cac-analyst`: Query connected PostHog MCP (read-only) for live conversion funnels, attribution/UTM cohorts, and recent CAC or conversion-rate anomalies. Return exact numbers and date windows.",
+    "4. `docs-standards-analyst` (only if Notion or Slack docs are connected): Pull brand voice rules, prohibited claims, competitor blocklist, and visual standards.",
+    "SYNTHESIS (after all subagents return):",
+    "- Update/enrich the `" + slug + "` Creator Ontology Page in Andria with a timestamped 'Live Swarm Enrichment' section citing every source file/thread/query.",
+    "- Reply in Slack with Viktor-style operator copy: 1-line headline verdict, bulleted 'What the swarm added to the ontology' (grouped by Gmail / Drive / PostHog with exact numbers), concrete next actions, and explicit source gaps.",
   ].join("\n");
 }
