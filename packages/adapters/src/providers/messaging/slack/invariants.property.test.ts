@@ -17,7 +17,9 @@ import {
   evaluatePayoutEvals,
   prepareMetaShipperLaunch,
   sanitizeWorkspaceId,
+  AUTONOMY_CLASS_DEFAULTS,
   TenantActionGateRegistry,
+  buildAutonomyScoreboardCard,
 } from "./creator-action-gate.js";
 
 /** Deterministic Mulberry32 PRNG for reproducible offline property testing. */
@@ -173,5 +175,48 @@ describe("Andria v2 Formal Invariants (seeded property tests)", () => {
     expect(() =>
       assertNoSecretsInFiles([{ path: "leak.md", content: "token=ghp_1234567890abcdefghij1234567890" }]),
     ).toThrow(/Secret pattern detected/);
+  });
+});
+
+describe("Invariant 8: Earned Autonomy Monotonic Safety", () => {
+  it("never promotes below threshold or while frozen, and always auto-demotes to Day 1 on any override (100 trials)", () => {
+    const rng = createRng(808);
+    const classes = AUTONOMY_CLASS_DEFAULTS.map((d) => d.actionClass);
+    for (let t = 0; t < 100; t++) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "andria-autonomy-"));
+      const reg = new TenantActionGateRegistry(dir);
+      const gateA = reg.forWorkspace("wsA-" + t);
+      const gateB = reg.forWorkspace("wsB-" + t);
+      const cls = rng.pick(classes);
+      const def = AUTONOMY_CLASS_DEFAULTS.find((d) => d.actionClass === cls)!;
+
+      const belowCount = rng.int(0, def.minSamplesToPromote - 1);
+      for (let i = 0; i < belowCount; i++) {
+        gateA.recordAutonomyOutcome(cls, "agreed", "op");
+      }
+      expect(gateA.promoteAutonomyClass(cls, "op").ok).toBe(false);
+
+      for (let i = belowCount; i < def.minSamplesToPromote; i++) {
+        gateA.recordAutonomyOutcome(cls, "agreed", "op");
+      }
+
+      gateA.freezeLane("op");
+      expect(gateA.promoteAutonomyClass(cls, "op").ok).toBe(false);
+      gateA.resumeLane();
+
+      const promoted = gateA.promoteAutonomyClass(cls, "op");
+      expect(promoted.ok).toBe(true);
+      expect(promoted.record.stage).toBe("week2_hold");
+      const bRec = gateB.getAutonomyScoreboard().find((r) => r.actionClass === cls)!;
+      expect(bRec.stage).toBe("day1_approve");
+      expect(bRec.agreements).toBe(0);
+
+      const afterOverride = gateA.recordAutonomyOutcome(cls, "overridden", "op");
+      expect(afterOverride.stage).toBe("day1_approve");
+
+      const card = buildAutonomyScoreboardCard(gateA);
+      expect(card.blocks.length).toBeGreaterThanOrEqual(7);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
