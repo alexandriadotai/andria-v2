@@ -9,6 +9,7 @@ import {
   isCallClientNonce,
   isOwnerStartedRun,
   messagingChannelPrivacyBlock,
+  growthAnalyticsSurfaceNote,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
 } from "@rakazo/core";
@@ -516,6 +517,7 @@ export async function resolveRunCapabilities(
   const messagingContext =
     [
       hasMessagingIdentity ? messagingDmSurfaceNote() : null,
+      growthAnalyticsSurfaceNote(),
       chatApps.length > 0
         ? chatAppConnectNote(chatApps, !bot.disabledBuiltinTools?.includes("connect_app"))
         : null,
