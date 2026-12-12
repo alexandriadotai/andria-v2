@@ -353,7 +353,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           if (paidMatch) {
             const handle = paidMatch[1]!;
             const amount = Number((paidMatch[2] ?? "2500").replace(/,/g, "")) || 2500;
-            const payoutCheck = evaluatePayoutEvals(amount);
+            const payoutCheck = evaluatePayoutEvals(amount, workspaceGate);
             if (!payoutCheck.allowed) {
               const normHandle = handle.startsWith("@") ? handle : "@" + handle;
               await platform.adapter
@@ -1026,7 +1026,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;
         const amountUsd = Number(rawAmt || 1500);
         const safeAmount = Number.isFinite(amountUsd) ? amountUsd : 1500;
-        const payoutCheck = evaluatePayoutEvals(safeAmount);
+        const payoutCheck = evaluatePayoutEvals(safeAmount, actionGate);
         if (!payoutCheck.allowed) {
           statusLine = `*Blocked payout for \`${handle}\`* (${safeAmount.toLocaleString("en-US")}):\n` + payoutCheck.violations.map((v) => `• ${v}`).join("\n");
           if (isTrustedSlackResponseUrl(payload.response_url)) {
