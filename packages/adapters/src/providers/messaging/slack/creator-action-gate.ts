@@ -773,10 +773,35 @@ export async function issueCreatorLinkWithMcp(
   return { handle, url: portalBase + "/creator/" + token, source: "local_fallback" };
 }
 
+export function evaluateDraftEvals(
+  draftText: string,
+  store: DurableActionGateStore = andriaActionGate,
+): string[] {
+  const lower = draftText.toLowerCase();
+  const issues: string[] = [];
+  for (const rule of store.listEvalRules()) {
+    if (rule.kind === "blocked_term" && rule.terms?.length) {
+      const hit = rule.terms.find((t) => lower.includes(t.toLowerCase()));
+      if (hit) {
+        store.recordEvalTrigger(rule.id);
+        issues.push("[" + rule.id + "] Remove \"" + hit + "\" (live eval: \"" + rule.sourceText + "\").");
+      }
+    } else if (rule.kind === "required_term" && rule.terms?.length) {
+      const hasAny = rule.terms.some((t) => lower.includes(t.toLowerCase()));
+      if (!hasAny) {
+        store.recordEvalTrigger(rule.id);
+        issues.push("[" + rule.id + "] Missing required \"" + rule.terms.join("\" or \"") + "\" (live eval).");
+      }
+    }
+  }
+  return issues;
+}
+
 export async function checkDraftComplianceWithMcp(
   handleRaw: string,
   draftText: string,
   fetchImpl: typeof fetch = fetch,
+  store: DurableActionGateStore = andriaActionGate,
 ): Promise<SlackDraftComplianceResult & { source: "alexandria_mcp" | "local_fallback" }> {
   const handle = handleRaw.startsWith("@") ? handleRaw : "@" + handleRaw;
   const hCode = fmtHandle(handle);
@@ -786,9 +811,11 @@ export async function checkDraftComplianceWithMcp(
   }>("check_draft_compliance", { handle, transcript: draftText }, fetchImpl);
 
   if (mcp && (mcp.outcome === "lock_for_review" || mcp.outcome === "bounce_to_creator")) {
-    const issues = (mcp.issues ?? []).map((i) =>
+    const mcpIssues = (mcp.issues ?? []).map((i) =>
       typeof i === "string" ? i : i.message ?? i.rule ?? "Compliance issue",
     );
+    const evalIssues = evaluateDraftEvals(draftText, store);
+    const issues = [...mcpIssues, ...evalIssues];
     const locked = mcp.outcome === "lock_for_review" && issues.length === 0;
     return {
       handle,
@@ -803,7 +830,7 @@ export async function checkDraftComplianceWithMcp(
       source: "alexandria_mcp",
     };
   }
-  return { ...evaluateSlackDraftCompliance(handle, draftText), source: "local_fallback" };
+  return { ...evaluateSlackDraftCompliance(handle, draftText, store), source: "local_fallback" };
 }
 
 export function buildDay0ConnectSummary(brandSlugRaw: string): string {

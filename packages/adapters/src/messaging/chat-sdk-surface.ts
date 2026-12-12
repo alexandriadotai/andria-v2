@@ -927,7 +927,21 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         const [rawHandle, rawAmt] = rawValue.split(":");
         const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;
         const amountUsd = Number(rawAmt || 1500);
-        const rec = andriaActionGate.recordPaid(handle, Number.isFinite(amountUsd) ? amountUsd : 1500, actor);
+        const safeAmount = Number.isFinite(amountUsd) ? amountUsd : 1500;
+        const payoutCheck = evaluatePayoutEvals(safeAmount);
+        if (!payoutCheck.allowed) {
+          statusLine = `*Blocked payout for \`${handle}\`* (${safeAmount.toLocaleString("en-US")}):\n` + payoutCheck.violations.map((v) => `• ${v}`).join("\n");
+          if (isTrustedSlackResponseUrl(payload.response_url)) {
+            await fetch(payload.response_url, {
+              method: "POST",
+              headers: { "content-type": "application/json; charset=utf-8" },
+              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              signal: AbortSignal.timeout(5_000),
+            }).catch(() => undefined);
+          }
+          return new Response("", { status: 200 });
+        }
+        const rec = andriaActionGate.recordPaid(handle, safeAmount, actor);
         statusLine = `*Marked paid:* \`${rec.handle}\` (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`;
       }
       if (isTrustedSlackResponseUrl(payload.response_url)) {
