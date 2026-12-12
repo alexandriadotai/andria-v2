@@ -160,6 +160,8 @@ export interface ActionGateSnapshot {
   carousels: Record<string, PersistedCarouselState>;
   decisions: Record<string, CreatorDecisionRecord>;
   paid?: Record<string, PaidRecord>;
+  evals?: BrandEvalRule[];
+  evalSeq?: number;
 }
 
 function defaultStatePath(): string {
@@ -171,7 +173,7 @@ function defaultStatePath(): string {
 }
 
 function emptySnapshot(): ActionGateSnapshot {
-  return { frozen: false, frozenAt: null, frozenBy: null, carousels: {}, decisions: {} };
+  return { frozen: false, frozenAt: null, frozenBy: null, carousels: {}, decisions: {}, evals: [], evalSeq: 0 };
 }
 
 export class DurableActionGateStore {
@@ -194,6 +196,8 @@ export class DurableActionGateStore {
         carousels: parsed.carousels ?? {},
         decisions: parsed.decisions ?? {},
         paid: parsed.paid ?? {},
+        evals: Array.isArray(parsed.evals) ? parsed.evals : [],
+        evalSeq: typeof parsed.evalSeq === "number" ? parsed.evalSeq : (Array.isArray(parsed.evals) ? parsed.evals.length : 0),
       };
     } catch {
       return emptySnapshot();
@@ -360,6 +364,42 @@ export class DurableActionGateStore {
     return this.state.decisions;
   }
 
+  addEvalRule(input: Omit<BrandEvalRule, "id" | "active" | "triggeredCount">): BrandEvalRule {
+    this.state.evals = this.state.evals ?? [];
+    const nextSeq = (this.state.evalSeq ?? this.state.evals.length) + 1;
+    this.state.evalSeq = nextSeq;
+    const rule: BrandEvalRule = {
+      ...input,
+      id: "EVAL-" + String(nextSeq).padStart(3, "0"),
+      active: true,
+      triggeredCount: 0,
+    };
+    this.state.evals.push(rule);
+    this.persist();
+    return rule;
+  }
+
+  listEvalRules(includeInactive = false): BrandEvalRule[] {
+    const all = this.state.evals ?? [];
+    return includeInactive ? [...all] : all.filter((r) => r.active);
+  }
+
+  removeEvalRule(idRaw: string): BrandEvalRule | null {
+    const target = idRaw.trim().toUpperCase();
+    const found = (this.state.evals ?? []).find((r) => r.id.toUpperCase() === target && r.active);
+    if (!found) return null;
+    found.active = false;
+    this.persist();
+    return found;
+  }
+
+  recordEvalTrigger(id: string): void {
+    const found = (this.state.evals ?? []).find((r) => r.id === id);
+    if (!found) return;
+    found.triggeredCount += 1;
+    this.persist();
+  }
+
   getScoreboard() {
     const all = Object.values(this.state.decisions);
     return {
@@ -440,6 +480,159 @@ export interface PaidRecord {
   reference: string
 }
 
+export type BrandEvalKind = "max_flat_fee" | "blocked_term" | "required_term" | "custom_policy";
+
+export interface BrandEvalRule {
+  id: string;
+  kind: BrandEvalKind;
+  gate: "Payout Gate" | "Draft Compliance" | "Brand Policy";
+  sourceText: string;
+  createdBy: string;
+  createdAt: string;
+  active: boolean;
+  triggeredCount: number;
+  maxUsd?: number;
+  terms?: string[];
+}
+
+function parseEvalTerms(raw: string): string[] {
+  const stripped = raw
+    .replace(/\b(?:in|for|on)\s+(?:creator\s+)?(?:drafts?|ads?|scripts?|captions?|posts?|videos?)\b.*$/i, "")
+    .replace(/[.?]+$/, "")
+    .trim();
+  const quoted = [...stripped.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!.trim());
+  const parts = quoted.length > 0
+    ? quoted
+    : stripped.split(/(?:,|\bor\b|\band\b)/i).map((s) => s.trim());
+  const cleaned = parts
+    .map((t) => t.replace(/^["']+|["']+$/g, "").trim())
+    .filter((t) => t.length >= 2 && !/^(?:a|an|the|any)$/i.test(t));
+  return [...new Set(cleaned)];
+}
+
+export function compileSlackCorrectionToEval(
+  rawRuleText: string,
+  createdBy: string,
+  store: DurableActionGateStore = andriaActionGate,
+): BrandEvalRule {
+  const sourceText = rawRuleText.trim();
+  const createdAt = new Date().toISOString();
+
+  const feeMatch = sourceText.match(
+    /(?:never\s+(?:pay|book|approve)|cap\b|max(?:imum)?\b|limit\b|no\s+payouts?)[^$\d]*(?:over|above|more\s+than|exceeding|>|at)?\s*\$?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k)?\b/i,
+  );
+  if (feeMatch) {
+    const base = Number(feeMatch[1]!.replace(/,/g, ""));
+    const multiplier = feeMatch[2] ? 1000 : 1;
+    const maxUsd = Math.round(base * multiplier);
+    if (Number.isFinite(maxUsd) && maxUsd > 0) {
+      return store.addEvalRule({
+        kind: "max_flat_fee",
+        gate: "Payout Gate",
+        sourceText,
+        createdBy,
+        createdAt,
+        maxUsd,
+      });
+    }
+  }
+
+  const blockMatch = sourceText.match(
+    /(?:never|don'?t|do\s+not|ban|block|forbid|prohibit)\s+(?:mention|say|use|include|allow|reference|name|promote)\s+(.+)$/i,
+  );
+  if (blockMatch) {
+    const terms = parseEvalTerms(blockMatch[1]!);
+    if (terms.length > 0) {
+      return store.addEvalRule({
+        kind: "blocked_term",
+        gate: "Draft Compliance",
+        sourceText,
+        createdBy,
+        createdAt,
+        terms,
+      });
+    }
+  }
+
+  const reqMatch = sourceText.match(
+    /(?:always|must)\s+(?:include|require|mention|add|contain|have)\s+(.+)$/i,
+  );
+  if (reqMatch) {
+    const terms = parseEvalTerms(reqMatch[1]!);
+    if (terms.length > 0) {
+      return store.addEvalRule({
+        kind: "required_term",
+        gate: "Draft Compliance",
+        sourceText,
+        createdBy,
+        createdAt,
+        terms,
+      });
+    }
+  }
+
+  return store.addEvalRule({
+    kind: "custom_policy",
+    gate: "Brand Policy",
+    sourceText,
+    createdBy,
+    createdAt,
+  });
+}
+
+export function formatEvalRuleCheck(rule: BrandEvalRule): string {
+  if (rule.kind === "max_flat_fee" && typeof rule.maxUsd === "number") {
+    return "Block payouts > $" + rule.maxUsd.toLocaleString("en-US");
+  }
+  if (rule.kind === "blocked_term" && rule.terms?.length) {
+    return "Block drafts mentioning: " + rule.terms.map((t) => '"' + t + '"').join(", ");
+  }
+  if (rule.kind === "required_term" && rule.terms?.length) {
+    return "Require in drafts: " + rule.terms.map((t) => '"' + t + '"').join(", ");
+  }
+  return rule.sourceText;
+}
+
+export function buildEvalCompiledSummary(rule: BrandEvalRule): string {
+  return [
+    "*Live eval compiled: `" + rule.id + "`* (" + rule.gate + ")",
+    "• Check: " + formatEvalRuleCheck(rule),
+    "• Source: \"" + rule.sourceText + "\"",
+    "• Active immediately. Run `Andria, evals` to inspect or `Andria, remove eval " + rule.id + "` to disable.",
+  ].join("\n");
+}
+
+export function buildEvalListSummary(rules: BrandEvalRule[]): string {
+  if (rules.length === 0) {
+    return "No live brand evals compiled yet. Add one with `Andria, never mention <term>` or `Andria, never pay over $5,000 flat`.";
+  }
+  return [
+    "*Active Brand Evals (" + rules.length + ")*",
+    ...rules.map(
+      (r) =>
+        "• `" + r.id + "` (" + r.gate + ") — " + formatEvalRuleCheck(r) + " · triggered " + r.triggeredCount + "x",
+    ),
+    "",
+    "Disable any rule with `Andria, remove eval EVAL-001`.",
+  ].join("\n");
+}
+
+export function evaluatePayoutEvals(
+  amountUsd: number,
+  store: DurableActionGateStore = andriaActionGate,
+): { allowed: boolean; violations: string[] } {
+  const violations: string[] = [];
+  for (const rule of store.listEvalRules()) {
+    if (rule.kind === "max_flat_fee" && typeof rule.maxUsd === "number" && amountUsd > rule.maxUsd) {
+      store.recordEvalTrigger(rule.id);
+      violations.push(
+        "[" + rule.id + "] Payout $" + amountUsd.toLocaleString("en-US") + " exceeds $" + rule.maxUsd.toLocaleString("en-US") + " cap (\"" + rule.sourceText + "\").",
+      );
+    }
+  }
+  return { allowed: violations.length === 0, violations };
+}
+
 const PROHIBITED_DRAFT_CLAIMS = [
   "cures ",
   "cure ",
@@ -458,6 +651,7 @@ function fmtHandle(h: string): string {
 export function evaluateSlackDraftCompliance(
   handleRaw: string,
   draftText: string,
+  store: DurableActionGateStore = andriaActionGate,
 ): SlackDraftComplianceResult {
   const handle = handleRaw.startsWith("@") ? handleRaw : "@" + handleRaw;
   const hCode = fmtHandle(handle);
@@ -475,6 +669,21 @@ export function evaluateSlackDraftCompliance(
   const dd = evaluateCreatorDueDiligence({ handle, text: draftText });
   if (dd.verdict === "block") {
     issues.push("Remove the " + dd.findings.map((f) => f.match).join(", ") + " mention.");
+  }
+  for (const rule of store.listEvalRules()) {
+    if (rule.kind === "blocked_term" && rule.terms?.length) {
+      const hit = rule.terms.find((t) => matchesEvalTerm(draftText, t));
+      if (hit) {
+        store.recordEvalTrigger(rule.id);
+        issues.push("[" + rule.id + "] Remove \"" + hit + "\" (live eval: \"" + rule.sourceText + "\").");
+      }
+    } else if (rule.kind === "required_term" && rule.terms?.length) {
+      const hasAny = rule.terms.some((t) => matchesEvalTerm(draftText, t));
+      if (!hasAny) {
+        store.recordEvalTrigger(rule.id);
+        issues.push("[" + rule.id + "] Missing required \"" + rule.terms.join("\" or \"") + "\" (live eval).");
+      }
+    }
   }
 
   const locked = issues.length === 0;
@@ -564,10 +773,40 @@ export async function issueCreatorLinkWithMcp(
   return { handle, url: portalBase + "/creator/" + token, source: "local_fallback" };
 }
 
+function matchesEvalTerm(draftText: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
+  return new RegExp("(?<![a-z0-9])" + escaped + "(?![a-z0-9])", "i").test(draftText);
+}
+
+export function evaluateDraftEvals(
+  draftText: string,
+  store: DurableActionGateStore = andriaActionGate,
+): string[] {
+  const lower = draftText.toLowerCase();
+  const issues: string[] = [];
+  for (const rule of store.listEvalRules()) {
+    if (rule.kind === "blocked_term" && rule.terms?.length) {
+      const hit = rule.terms.find((t) => matchesEvalTerm(draftText, t));
+      if (hit) {
+        store.recordEvalTrigger(rule.id);
+        issues.push("[" + rule.id + "] Remove \"" + hit + "\" (live eval: \"" + rule.sourceText + "\").");
+      }
+    } else if (rule.kind === "required_term" && rule.terms?.length) {
+      const hasAny = rule.terms.some((t) => matchesEvalTerm(draftText, t));
+      if (!hasAny) {
+        store.recordEvalTrigger(rule.id);
+        issues.push("[" + rule.id + "] Missing required \"" + rule.terms.join("\" or \"") + "\" (live eval).");
+      }
+    }
+  }
+  return issues;
+}
+
 export async function checkDraftComplianceWithMcp(
   handleRaw: string,
   draftText: string,
   fetchImpl: typeof fetch = fetch,
+  store: DurableActionGateStore = andriaActionGate,
 ): Promise<SlackDraftComplianceResult & { source: "alexandria_mcp" | "local_fallback" }> {
   const handle = handleRaw.startsWith("@") ? handleRaw : "@" + handleRaw;
   const hCode = fmtHandle(handle);
@@ -577,9 +816,11 @@ export async function checkDraftComplianceWithMcp(
   }>("check_draft_compliance", { handle, transcript: draftText }, fetchImpl);
 
   if (mcp && (mcp.outcome === "lock_for_review" || mcp.outcome === "bounce_to_creator")) {
-    const issues = (mcp.issues ?? []).map((i) =>
+    const mcpIssues = (mcp.issues ?? []).map((i) =>
       typeof i === "string" ? i : i.message ?? i.rule ?? "Compliance issue",
     );
+    const evalIssues = evaluateDraftEvals(draftText, store);
+    const issues = [...mcpIssues, ...evalIssues];
     const locked = mcp.outcome === "lock_for_review" && issues.length === 0;
     return {
       handle,
@@ -594,7 +835,7 @@ export async function checkDraftComplianceWithMcp(
       source: "alexandria_mcp",
     };
   }
-  return { ...evaluateSlackDraftCompliance(handle, draftText), source: "local_fallback" };
+  return { ...evaluateSlackDraftCompliance(handle, draftText, store), source: "local_fallback" };
 }
 
 export function buildDay0ConnectSummary(brandSlugRaw: string): string {
