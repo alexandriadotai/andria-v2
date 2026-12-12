@@ -560,7 +560,7 @@ export async function issueCreatorLinkWithMcp(
     return { handle, url: remoteUrl, source: "alexandria_mcp" };
   }
   const token = Buffer.from(handle + ":" + Date.now()).toString("base64url").slice(0, 32);
-  const portalBase = (process.env.ALEXANDRIA_APP_URL ?? "https://app.alexandria.ai").replace(/\/+$/, "");
+  const portalBase = (process.env.ALEXANDRIA_APP_URL ?? "https://anvilstudios.co").replace(/\/+$/, "");
   return { handle, url: portalBase + "/creator/" + token, source: "local_fallback" };
 }
 
@@ -598,38 +598,19 @@ export async function checkDraftComplianceWithMcp(
 }
 
 export function buildDay0ConnectSummary(brandSlugRaw: string): string {
-  const slug = brandSlugRaw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "brand";
-  const origin = (process.env.ALEXANDRIA_APP_URL ?? "https://app.alexandria.ai").replace(/\/+$/, "");
-  const sources: Array<{ label: string; tool: string; required: boolean }> = [
-    { label: "Meta Ads", tool: "zernio_mcp", required: true },
-    { label: "PostHog / Attribution", tool: "posthog_mcp", required: true },
-    { label: "Slack Workspace", tool: "slack", required: true },
-    { label: "Gmail", tool: "gmail", required: false },
-    { label: "Google Drive & Docs", tool: "googledrive", required: false },
-    { label: "Notion Brand Docs", tool: "notion", required: false },
-    { label: "Dub / Attribution Links", tool: "dub", required: false },
-  ];
-  const lines = sources.map(
-    (s) =>
-      "• *" +
-      s.label +
-      "*" +
-      (s.required ? " (required)" : "") +
-      " — <" +
-      origin +
-      "/api/onboarding/connect?tool=" +
-      s.tool +
-      "&brand=" +
-      encodeURIComponent(slug) +
-      "|Connect read-only>",
-  );
+  const slug =
+    brandSlugRaw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "brand";
+  const origin = (process.env.ALEXANDRIA_APP_URL ?? "https://anvilstudios.co").replace(/\/+$/, "");
+  const setupUrl = origin + "/setup";
+  const connectionsUrl = origin + "/connections";
   return [
-    "*Day-0 connect for `brand-" + slug + "`* (read-only on Day 1; tokens stay in the brand vault, rules compile to git):",
-    ...lines,
-    "Once Meta Ads + PostHog + Slack are linked, I'll run the 180-day swarm, open `brand-" + slug + "` with starter evals, and post your CAC breakdown here.",
+    "*Day-0 connect for `brand-" + slug + "`* (read-only on Day 1; OAuth tokens stay in Alexandria's vault, rules compile to git):",
+    "• *Guided 6-tool onboarding (Gmail, Drive, Notion, PostHog, Dub, Meta Ads)* — <" + setupUrl + "|Open Setup>",
+    "• *Direct OAuth connections (Meta Ads, PostHog, Google Ads, Slack, Supabase)* — <" + connectionsUrl + "|Open Connections>",
+    "Sign in once, authorize read-only access, and Alexandria mints the scoped Composio OAuth links automatically.",
   ].join("\n");
 }
