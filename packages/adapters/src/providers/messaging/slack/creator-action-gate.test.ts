@@ -19,6 +19,8 @@ import {
   buildSuperpowerMetaAdName,
   evaluateCreatorQuote,
   evaluateSlackDraftCompliance,
+  executeZernioPausedLaunch,
+  parseQuoteCommand,
   prepareMetaShipperLaunch,
   issueCreatorLinkWithMcp,
 } from "./creator-action-gate.js";
@@ -306,12 +308,34 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     if (ok.ok) expect(ok.record.id).toBe("SHIP-001");
   });
 
-  it("infers read-only for getter/analytics tools and never for mutating tools", () => {
-    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree")).toBe(true);
-    expect(inferReadOnlyFromToolName("accounts_list")).toBe(true);
-    expect(inferReadOnlyFromToolName("analytics_query")).toBe(true);
-    expect(inferReadOnlyFromToolName("ad_campaigns_pause")).toBe(false);
-    expect(inferReadOnlyFromToolName("posts_create")).toBe(false);
-    expect(inferReadOnlyFromToolName("email_send")).toBe(false);
+  it("infers read-only only for allowlisted first-party hosts and never for mutating or untrusted tools", () => {
+    const zernio = "https://mcp.zernio.com/mcp";
+    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", zernio)).toBe(true);
+    expect(inferReadOnlyFromToolName("accounts_list", zernio)).toBe(true);
+    expect(inferReadOnlyFromToolName("analytics_query", zernio)).toBe(true);
+    expect(inferReadOnlyFromToolName("ad_campaigns_pause", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("posts_create", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("email_send", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", "https://untrusted.example.com/mcp")).toBeUndefined();
+    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree")).toBeUndefined();
+  });
+
+  it("parses decimal views (12.5k, 1.2m) and explicit CTR/CVR in quote commands", () => {
+    const parsed = parseQuoteCommand("Andria, quote @dr.maybakir $6000 12.5k 1.5% 2.0%");
+    expect(parsed).toEqual({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 12500, ctr: 0.015, cvr: 0.02 });
+    const parsedM = parseQuoteCommand("Andria, counter @creator $25,000 1.2m");
+    expect(parsedM?.expectedViews).toBe(1200000);
+  });
+
+  it("never reports a false Zernio launch when credentials are absent", async () => {
+    const prevKey = process.env.ZERNIO_API_KEY;
+    delete process.env.ZERNIO_API_KEY;
+    const res = await executeZernioPausedLaunch({
+      id: "SHIP-001", handle: "@dr.maybakir", adName: "test.mp4", theme: "GLP1", hook: "Hook",
+      dailyBudgetUsd: 200, status: "queued", createdBy: "dq", createdAt: new Date().toISOString(),
+    });
+    if (prevKey) process.env.ZERNIO_API_KEY = prevKey;
+    expect(res.launched).toBe(false);
+    expect(res.message).toContain("no Meta ad was created");
   });
 });

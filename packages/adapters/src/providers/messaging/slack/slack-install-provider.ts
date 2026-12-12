@@ -121,15 +121,19 @@ export class SlackInstallProvider implements MessagingInstallProvider {
       !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
     )
       throw new Error("Invalid webhook");
-    const payload = JSON.parse(body) as {
+    const rawJson = body.startsWith("payload=")
+      ? new URLSearchParams(body).get("payload") ?? "{}"
+      : body;
+    const payload = JSON.parse(rawJson) as {
       type?: string;
       challenge?: string;
       team_id?: string;
+      team?: { id?: string };
       event?: { type?: string };
     };
     return {
       request: new Request(request.url, { method: request.method, headers: request.headers, body }),
-      workspaceId: payload.team_id,
+      workspaceId: payload.team_id ?? payload.team?.id,
       challenge: payload.type === "url_verification" ? payload.challenge : undefined,
       uninstalled: payload.event?.type === "app_uninstalled",
     };

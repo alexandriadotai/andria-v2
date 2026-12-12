@@ -382,13 +382,15 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const theme = shipMatch[2]!.trim();
             const hook = (shipMatch[3] ?? theme).trim();
             const prep = prepareMetaShipperLaunch({ handle, theme, hook, actor: event.fromLabel ?? event.from });
-            if (prep.ok && process.env.SLACK_BOT_TOKEN) {
+            const adapterAny = platform.adapter as unknown as { botToken?: string; slackBotToken?: string };
+            const botToken = adapterAny.botToken ?? adapterAny.slackBotToken ?? process.env.SLACK_BOT_TOKEN;
+            if (prep.ok && botToken) {
               const channelId = thread.id.split(":")[1];
               if (channelId) {
                 await fetch("https://slack.com/api/chat.postMessage", {
                   method: "POST",
                   headers: {
-                    authorization: "Bearer " + process.env.SLACK_BOT_TOKEN,
+                    authorization: "Bearer " + botToken,
                     "content-type": "application/json; charset=utf-8",
                   },
                   body: JSON.stringify({ channel: channelId, text: prep.slackSummary, blocks: prep.blocks }),
