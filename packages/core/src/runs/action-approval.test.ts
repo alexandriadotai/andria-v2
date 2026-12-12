@@ -162,6 +162,12 @@ describe("connectorToolRequiresApproval", () => {
 
   it("reads words separated by hyphens", () => {
     expect(connectorToolRequiresApproval("gmail-find-email", true)).toBe(false);
+    expect(connectorToolRequiresApproval("GOOGLEDRIVE_DOWNLOAD_FILE")).toBe(false);
+    expect(connectorToolRequiresApproval("GOOGLEDRIVE_EXPORT_FILE")).toBe(false);
+    expect(connectorToolRequiresApproval("POSTHOG_QUERY_INSIGHTS")).toBe(false);
+    expect(connectorToolRequiresApproval("ZERNIO_AD_ANALYTICS")).toBe(false);
+    expect(connectorToolRequiresApproval("GOOGLEDRIVE_UPLOAD_FILE")).toBe(true);
+    expect(connectorToolRequiresApproval("GOOGLEDRIVE_DELETE_FILE")).toBe(true);
     expect(connectorToolRequiresApproval("google_calendar-list-events", true)).toBe(false);
     expect(connectorToolRequiresApproval("gmail-send-email", true)).toBe(true);
     expect(connectorToolRequiresApproval("google_sheets-get-or-create-row", true)).toBe(true);
