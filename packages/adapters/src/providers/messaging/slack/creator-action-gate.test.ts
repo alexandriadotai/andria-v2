@@ -242,17 +242,18 @@ describe("Slack Correction -> Live Eval", () => {
     expect(missingReq.outcome).toBe("bounce_to_creator");
     expect(missingReq.issues.some((i) => i.includes("[EVAL-002]"))).toBe(true);
 
+    compileSlackCorrectionToEval("never mention Ro", "dq", store);
     const clean = evaluateSlackDraftCompliance("@dr.maybakir", "Here is my biomarker routine. #ad #superpowerpartner", store);
     expect(clean.outcome).toBe("lock_for_review");
 
     const capRule = compileSlackCorrectionToEval("never pay over $5,000 flat without a performance kicker", "dq", store);
-    expect(capRule.id).toBe("EVAL-003");
+    expect(capRule.id).toBe("EVAL-004");
     expect(capRule.kind).toBe("max_flat_fee");
     expect(capRule.maxUsd).toBe(5000);
 
     const blockedPay = evaluatePayoutEvals(6500, store);
     expect(blockedPay.allowed).toBe(false);
-    expect(blockedPay.violations[0]).toContain("[EVAL-003]");
+    expect(blockedPay.violations[0]).toContain("[EVAL-004]");
 
     const allowedPay = evaluatePayoutEvals(4500, store);
     expect(allowedPay.allowed).toBe(true);
@@ -260,9 +261,9 @@ describe("Slack Correction -> Live Eval", () => {
     const summary = buildEvalListSummary(store.listEvalRules());
     expect(summary).toContain("EVAL-001");
     expect(summary).toContain("triggered 1x");
-    expect(summary).toContain("EVAL-003");
+    expect(summary).toContain("EVAL-004");
 
     expect(store.removeEvalRule("EVAL-001")?.active).toBe(false);
-    expect(store.listEvalRules().map((r) => r.id)).toEqual(["EVAL-002", "EVAL-003"]);
+    expect(store.listEvalRules().map((r) => r.id)).toEqual(["EVAL-002", "EVAL-003", "EVAL-004"]);
   });
 });

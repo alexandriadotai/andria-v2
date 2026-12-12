@@ -672,13 +672,13 @@ export function evaluateSlackDraftCompliance(
   }
   for (const rule of store.listEvalRules()) {
     if (rule.kind === "blocked_term" && rule.terms?.length) {
-      const hit = rule.terms.find((t) => lower.includes(t.toLowerCase()));
+      const hit = rule.terms.find((t) => matchesEvalTerm(draftText, t));
       if (hit) {
         store.recordEvalTrigger(rule.id);
         issues.push("[" + rule.id + "] Remove \"" + hit + "\" (live eval: \"" + rule.sourceText + "\").");
       }
     } else if (rule.kind === "required_term" && rule.terms?.length) {
-      const hasAny = rule.terms.some((t) => lower.includes(t.toLowerCase()));
+      const hasAny = rule.terms.some((t) => matchesEvalTerm(draftText, t));
       if (!hasAny) {
         store.recordEvalTrigger(rule.id);
         issues.push("[" + rule.id + "] Missing required \"" + rule.terms.join("\" or \"") + "\" (live eval).");
@@ -773,6 +773,11 @@ export async function issueCreatorLinkWithMcp(
   return { handle, url: portalBase + "/creator/" + token, source: "local_fallback" };
 }
 
+function matchesEvalTerm(draftText: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^$()|[\]\\]/g, "\\export function evaluateDraftEvals(");
+  return new RegExp("(?<![a-z0-9])" + escaped + "(?![a-z0-9])", "i").test(draftText);
+}
+
 export function evaluateDraftEvals(
   draftText: string,
   store: DurableActionGateStore = andriaActionGate,
@@ -781,13 +786,13 @@ export function evaluateDraftEvals(
   const issues: string[] = [];
   for (const rule of store.listEvalRules()) {
     if (rule.kind === "blocked_term" && rule.terms?.length) {
-      const hit = rule.terms.find((t) => lower.includes(t.toLowerCase()));
+      const hit = rule.terms.find((t) => matchesEvalTerm(draftText, t));
       if (hit) {
         store.recordEvalTrigger(rule.id);
         issues.push("[" + rule.id + "] Remove \"" + hit + "\" (live eval: \"" + rule.sourceText + "\").");
       }
     } else if (rule.kind === "required_term" && rule.terms?.length) {
-      const hasAny = rule.terms.some((t) => lower.includes(t.toLowerCase()));
+      const hasAny = rule.terms.some((t) => matchesEvalTerm(draftText, t));
       if (!hasAny) {
         store.recordEvalTrigger(rule.id);
         issues.push("[" + rule.id + "] Missing required \"" + rule.terms.join("\" or \"") + "\" (live eval).");
