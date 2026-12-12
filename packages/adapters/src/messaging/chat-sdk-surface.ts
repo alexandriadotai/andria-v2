@@ -293,7 +293,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           const workspaceGate = getActionGateForWorkspace(rawMsg?.team ?? rawMsg?.team_id);
           const normalized = event.content.trim().toLowerCase();
           if (/^andria[,:\s]+stop\b/.test(normalized)) {
-            const frozen = andriaActionGate.freezeLane(event.fromLabel ?? event.from);
+            const frozen = workspaceGate.freezeLane(event.fromLabel ?? event.from);
             await platform.adapter
               .postMessage(
                 thread.id,
@@ -303,7 +303,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             return;
           }
           if (/^andria[,:\s]+resume\b/.test(normalized)) {
-            const resumed = andriaActionGate.resumeLane();
+            const resumed = workspaceGate.resumeLane();
             await platform.adapter
               .postMessage(
                 thread.id,
@@ -327,7 +327,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           if (draftMatch) {
             const handle = draftMatch[1]!;
             const draftBody = draftMatch[2]!.trim();
-            const result = await checkDraftComplianceWithMcp(handle, draftBody);
+            const result = await checkDraftComplianceWithMcp(handle, draftBody, fetch, workspaceGate);
             if (result.outcome === "lock_for_review" && process.env.SLACK_BOT_TOKEN) {
               const channelId = thread.id.split(":")[1];
               if (channelId) {
@@ -376,7 +376,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           const provisionMatch = event.content.trim().match(/^andria[,:\s]+provision\s+brand\s+([A-Za-z0-9._ -]{2,64})$/i);
           if (provisionMatch) {
             const slug = provisionMatch[1]!.trim();
-            const prov = await provisionBrandRepo({ slug, displayName: slug });
+            const prov = await provisionBrandRepo({ slug, displayName: slug, workspaceId: rawMsg?.team ?? rawMsg?.team_id });
             await platform.adapter.postMessage(thread.id, prov.slackSummary).catch(() => undefined);
             return;
           }

@@ -410,7 +410,7 @@ export class DurableActionGateStore {
     this.state.shipSeq = nextSeq;
     const rec: ShippedAdRecord = {
       ...input,
-      id: "SHIP-" + String(nextSeq).padStart(3, "0"),
+      id: "SHIP-" + Date.now().toString(36).toUpperCase() + "-" + String(nextSeq).padStart(3, "0"),
       status: "queued",
       createdAt: new Date().toISOString(),
     };

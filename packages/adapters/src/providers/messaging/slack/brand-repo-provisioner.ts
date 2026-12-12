@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { BrandEvalRule } from "./creator-action-gate.js";
+import { sanitizeWorkspaceId, type BrandEvalRule } from "./creator-action-gate.js";
 
 export interface BrandRepoFile {
   path: string;
@@ -140,6 +140,7 @@ export function buildBrandRepoTemplateFiles(rawSlug: string, displayName?: strin
 export async function provisionBrandRepo(options: {
   slug: string;
   displayName?: string;
+  workspaceId?: string;
   org?: string;
   githubToken?: string;
   localBaseDir?: string;
@@ -201,7 +202,8 @@ export async function provisionBrandRepo(options: {
   }
 
   const baseDir = options.localBaseDir ?? "/tmp/andria-brand-repos";
-  const targetDir = path.resolve(baseDir, repoName);
+  const wsDir = sanitizeWorkspaceId(options.workspaceId);
+  const targetDir = path.resolve(baseDir, wsDir, repoName);
   if (!targetDir.startsWith(path.resolve(baseDir) + path.sep)) {
     throw new Error("Invalid brand repository target path");
   }
@@ -223,7 +225,7 @@ export async function provisionBrandRepo(options: {
       "*Staged brand repo template for `" + fullName + "`* (ready for GitHub push)",
       "• Generated " + files.length + " credential-free files: " + files.map((f) => "`" + f.path + "`").join(", "),
       "• Autonomy policy: `day1_read_only` (10-min cancel hold · write gates locked).",
-      "• Connect GitHub with repo scope in Integrations to auto-create private brand repos directly on GitHub.",
+      "• Next: reply `@Andria Pilot create private repo " + fullName + " via GitHub` to push this template through your workspace's GitHub MCP connection.",
     ].join("\n"),
   };
 }
