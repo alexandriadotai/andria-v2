@@ -947,9 +947,11 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           return new Response("", { status: 200 });
         } else {
-          const extId = "ZERNIO-PAUSED-" + Date.now().toString(36).toUpperCase();
-          andriaActionGate.updateShippedAdStatus(shipId, "launched_paused", extId);
-          statusLine = "*Launched PAUSED via Zernio:* `" + existing.adName + "` ($" + existing.dailyBudgetUsd + "/day · Ref " + extId + " · $0 spend until unpaused).";
+          const zernioRes = await executeZernioPausedLaunch(existing);
+          if (zernioRes.launched) {
+            andriaActionGate.updateShippedAdStatus(shipId, "launched_paused", zernioRes.externalAdId);
+          }
+          statusLine = zernioRes.message;
         }
       }
       if (isTrustedSlackResponseUrl(payload.response_url)) {
