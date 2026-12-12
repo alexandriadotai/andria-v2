@@ -1,0 +1,218 @@
+import { buildQuickChartUrl, buildSlackChartMessageBlocks } from "./slack-charts";
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  DurableActionGateStore,
+  HOLD_WINDOW_MS,
+  buildDay0ConnectSummary,
+  buildOnboardingSwarmPrompt,
+  buildSlackDay45Scorecard,
+  evaluateCreatorDueDiligence,
+  checkDraftComplianceWithMcp,
+  evaluateSlackDraftCompliance,
+  issueCreatorLinkWithMcp,
+} from "./creator-action-gate.js";
+
+describe("M2 creator due-diligence gate", () => {
+  it("blocks direct biomarker competitors, telehealth sponsors, and MLMs", () => {
+    expect(
+      evaluateCreatorDueDiligence({
+        handle: "@synthetic_md",
+        text: "Scientific Advisor at Hundred Health and KINSYN",
+      }).verdict,
+    ).toBe("block");
+
+    expect(
+      evaluateCreatorDueDiligence({
+        handle: "@synthetic_glp1",
+        text: "9 months on @freyameds and WeightWatchers",
+      }).verdict,
+    ).toBe("block");
+
+    expect(
+      evaluateCreatorDueDiligence({
+        handle: "@synthetic_mlm",
+        text: "Franchise partner Unicity natural GLP-1 tea + fiber",
+      }).verdict,
+    ).toBe("block");
+  });
+
+  it("flags own clinic or agency and passes clean creators", () => {
+    expect(
+      evaluateCreatorDueDiligence({
+        handle: "@synthetic_clinic",
+        text: "Cardiologist, Founder of Synthetic Heart Clinic",
+      }).verdict,
+    ).toBe("flag");
+
+    expect(
+      evaluateCreatorDueDiligence({
+        handle: "@synthetic_clean",
+        text: "Board-certified endocrinologist at Community Hospital",
+      }).verdict,
+    ).toBe("clean");
+  });
+});
+
+describe("M2 durable Action Gate (10-min hold + Andria, stop freeze)", () => {
+  it("persists carousel & decisions across restarts with 10-min cancellable hold and freeze/resume", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "andria-gate-"));
+    const stateFile = path.join(dir, "gate.json");
+    const store1 = new DurableActionGateStore(stateFile);
+
+    store1.saveCarousel({
+      id: "c1",
+      title: "Round 1 Vetted",
+      index: 0,
+      cards: [
+        { handle: "@synthetic_1", summary: "Visual 9.5/10 · 34% · 109K · MD", url: "https://example.com/1" },
+        { handle: "@synthetic_2", summary: "Visual 8.5/10 · 28% · 477K · MD", url: "https://example.com/2" },
+      ],
+    });
+
+    const t0 = new Date("2026-12-12T00:00:00.000Z");
+    const approved = store1.recordDecision({
+      carouselId: "c1",
+      cardIndex: 0,
+      handle: "@synthetic_1",
+      decision: "approved",
+      decidedBy: "operator",
+      now: t0,
+    });
+    expect(approved.blockedByFreeze).toBe(false);
+    expect(approved.record.holdStatus).toBe("holding");
+    expect(approved.record.holdEndsAt).toBe(new Date(t0.getTime() + HOLD_WINDOW_MS).toISOString());
+
+    // Reload from disk to prove durability across restarts
+    const store2 = new DurableActionGateStore(stateFile);
+    expect(store2.getCarousel("c1")?.cards[0]?.decision).toBe("approved");
+
+    // "Andria, stop" freezes every holding send and blocks new approvals
+    const frozen = store2.freezeLane("operator", t0);
+    expect(frozen.frozenCount).toBe(1);
+    expect(store2.isFrozen()).toBe(true);
+
+    const blocked = store2.recordDecision({
+      carouselId: "c1",
+      cardIndex: 1,
+      handle: "@synthetic_2",
+      decision: "approved",
+      decidedBy: "operator",
+      now: t0,
+    });
+    expect(blocked.blockedByFreeze).toBe(true);
+
+    // "Andria, resume" restarts frozen holds and allows canceling inside the 10-min window
+    const resumed = store2.resumeLane(t0);
+    expect(resumed.resumedCount).toBe(1);
+    expect(store2.isFrozen()).toBe(false);
+    expect(store2.cancelHold("@synthetic_1")?.holdStatus).toBe("cancelled");
+
+    // Scoreboard reflects cancelled hold and unfrozen lane
+    const board = store2.getScoreboard();
+    expect(board.frozen).toBe(false);
+    expect(board.holding).toBe(0);
+  });
+});
+
+describe("M3 Slack Auto-Compliance & M4 Paid/Scorecard", () => {
+  it("auto-bounces non-compliant drafts and locks clean drafts with #ad", () => {
+    const bounced = evaluateSlackDraftCompliance("@dr_test", "This protocol cures diabetes!");
+    expect(bounced.outcome).toBe("bounce_to_creator");
+    expect(bounced.issues.length).toBeGreaterThanOrEqual(2);
+
+    const locked = evaluateSlackDraftCompliance("@dr_test", "How I review labs with patients. #ad");
+    expect(locked.outcome).toBe("lock_for_review");
+    expect(locked.issues).toHaveLength(0);
+  });
+
+  it("persists M4 Paid records and builds Day-45 Graduation Scorecard", () => {
+    const tmp = path.join(os.tmpdir(), `andria-m4-${Date.now()}.json`);
+    const store = new DurableActionGateStore(tmp);
+    const paid = store.recordPaid("@dr_test", 2500, "DQ");
+    expect(paid.amountUsd).toBe(2500);
+    const reloaded = new DurableActionGateStore(tmp);
+    const card = buildSlackDay45Scorecard(reloaded.getDecisions(), reloaded.getPaidRecords());
+    expect(card).toContain("@dr_test");
+    expect(card).toContain("Graduate");
+    fs.rmSync(tmp, { force: true });
+  });
+});
+
+describe("Slack inline charts", () => {
+  it("converts [CHART:{...}] tags into native Slack image blocks with crisp QuickChart URLs", () => {
+    const body = [
+      "**Couple UGC leads at $512 CAC.**",
+      '[CHART:{"type":"horizontalBar","title":"PostHog CAC by Archetype (180d)","labels":["Couple UGC","Athlete","Clinician/MD","Generic UGC"],"values":[512,665,738,1730],"unit":"$"}]',
+      "Cut the generic UGC tail next.",
+    ].join("\n");
+    const blocks = buildSlackChartMessageBlocks(body) as Array<{ type: string; image_url?: string }>;
+    expect(blocks.map((b) => b.type)).toEqual(["section", "image", "section"]);
+    expect(blocks[1]?.image_url).toContain("https://quickchart.io/chart?");
+    expect(buildQuickChartUrl({ title: "CAC", labels: ["A"], values: [100], unit: "$" })).toContain("quickchart.io");
+  });
+
+  it("wires creator link and draft compliance to Alexandria MCP when configured and falls back offline", async () => {
+    const prevUrl = process.env.ALEXANDRIA_MCP_URL;
+    const prevTok = process.env.ALEXANDRIA_MCP_TOKEN;
+    try {
+      delete process.env.ALEXANDRIA_MCP_URL;
+      delete process.env.ALEXANDRIA_MCP_TOKEN;
+      const localLink = await issueCreatorLinkWithMcp("@dr.maybakir");
+      expect(localLink.source).toBe("local_fallback");
+      expect(localLink.url).toContain("/creator/");
+
+      process.env.ALEXANDRIA_MCP_URL = "https://example.alexandria.test/api/mcp/andria";
+      process.env.ALEXANDRIA_MCP_TOKEN = "test-token";
+      const mockFetch = (async (_url: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { params?: { name?: string } };
+        if (body.params?.name === "issue_creator_link") {
+          return new Response(
+            JSON.stringify({ result: { structuredContent: { url: "https://portal.example.test/creator/mcp-tok-1" } } }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({ result: { structuredContent: { outcome: "bounce_to_creator", issues: [{ message: "Remove unapproved claim" }] } } }),
+          { status: 200 },
+        );
+      }) as typeof fetch;
+
+      const remoteLink = await issueCreatorLinkWithMcp("@dr.maybakir", mockFetch);
+      expect(remoteLink).toEqual({
+        handle: "@dr.maybakir",
+        url: "https://portal.example.test/creator/mcp-tok-1",
+        source: "alexandria_mcp",
+      });
+
+      const remoteCompliance = await checkDraftComplianceWithMcp("@dr.maybakir", "test draft", mockFetch);
+      expect(remoteCompliance.source).toBe("alexandria_mcp");
+      expect(remoteCompliance.outcome).toBe("bounce_to_creator");
+      expect(remoteCompliance.slackSummary).toContain("Remove unapproved claim");
+    } finally {
+      if (prevUrl === undefined) delete process.env.ALEXANDRIA_MCP_URL;
+      else process.env.ALEXANDRIA_MCP_URL = prevUrl;
+      if (prevTok === undefined) delete process.env.ALEXANDRIA_MCP_TOKEN;
+      else process.env.ALEXANDRIA_MCP_TOKEN = prevTok;
+    }
+  });
+
+  it("builds parallel read-only Onboarding Agent Swarm directive for a brand", () => {
+    const prompt = buildOnboardingSwarmPrompt("Superpower Health");
+    expect(prompt).toContain("run_subagent");
+    expect(prompt).toContain("gmail-creator-analyst");
+    expect(prompt).toContain("drive-tracker-analyst");
+    expect(prompt).toContain("posthog-cac-analyst");
+    expect(prompt).toContain("Read-only only");
+  });
+
+  it("renders Day-0 read-only OAuth connect checklist for a brand", () => {
+    const summary = buildDay0ConnectSummary("Superpower Health");
+    expect(summary).toContain("brand-superpower-health");
+    expect(summary).toContain("/app?integrations");
+    expect(summary).toContain("/integrations/setup");
+    expect(summary).toContain("encrypted vault");
+  });
+});

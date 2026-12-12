@@ -366,6 +366,15 @@ const google = (id: string, name: string, app: string, description: string): Sou
 
 /** MCP services offered as one-step sources. A preset with a URL always connects there. */
 export const MCP_SOURCE_PRESETS: SourcePreset[] = [
+  {
+    id: "zernio",
+    name: "Zernio",
+    description: "Meta Ads, social accounts, creatives, inbox, and ad analytics",
+    site: "https://zernio.com",
+    url: "https://mcp.zernio.com/mcp",
+    featured: true,
+    credentialHelpUrl: "https://zernio.com/dashboard/api-keys",
+  },
   { ...google("gmail", "Gmail", "gmail", "Read, draft, and send email"), featured: true },
   {
     ...google("google-calendar", "Google Calendar", "calendar", "Read and schedule events"),

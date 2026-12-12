@@ -15,7 +15,7 @@ node_modules
 **/.astro
 coverage
 data
-artifacts
+/artifacts
 backups
 design
 PRODUCT_PLAN.md

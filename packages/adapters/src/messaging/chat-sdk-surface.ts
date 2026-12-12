@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import type {
@@ -22,6 +23,9 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
+import { andriaActionGate, buildDay0ConnectSummary,
+  buildOnboardingSwarmPrompt, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
+import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
 export function messagingAddresses(
@@ -198,6 +202,31 @@ interface MountedPlatform {
  * bots, both minting "telegram:<chatId>") cannot share one instance. The
  * surface rewrites that prefix to the platform's provider at the boundary.
  */
+
+function verifySlackWebhookSignature(request: Request, rawBody: string): boolean {
+  const signingSecret = process.env.SLACK_SIGNING_SECRET?.trim();
+  if (!signingSecret) return false;
+  const ts = request.headers.get("x-slack-request-timestamp") ?? "";
+  const sig = request.headers.get("x-slack-signature") ?? "";
+  if (!ts || !sig || !sig.startsWith("v0=")) return false;
+  const ageSec = Math.abs(Math.floor(Date.now() / 1000) - Number(ts));
+  if (!Number.isFinite(ageSec) || ageSec > 300) return false;
+  const expected = "v0=" + createHmac("sha256", signingSecret).update(`v0:${ts}:${rawBody}`).digest("hex");
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function isTrustedSlackResponseUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.hostname === "hooks.slack.com";
+  } catch {
+    return false;
+  }
+}
+
 export class ChatSdkMessagingSurface implements MessagingSurface {
   private readonly byProvider = new Map<string, MountedPlatform>();
   private sink: ((event: MessagingInboundEvent) => Promise<void>) | undefined;
@@ -259,6 +288,100 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           inbound.isDirect || inbound.channelName
             ? inbound
             : { ...inbound, channelName: await lookUpChannelName(platform, thread.id) };
+        if (platform.provider === "slack" && event.type === "message") {
+          const normalized = event.content.trim().toLowerCase();
+          if (/^andria[,:\s]+stop\b/.test(normalized)) {
+            const frozen = andriaActionGate.freezeLane(event.fromLabel ?? event.from);
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `*Paused.* Nothing goes out until you say "Andria, resume"${frozen.frozenCount > 0 ? ` (${frozen.frozenCount} queued sends held)` : ""}.`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          if (/^andria[,:\s]+resume\b/.test(normalized)) {
+            const resumed = andriaActionGate.resumeLane();
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `*Back live.*${resumed.resumedCount > 0 ? ` ${resumed.resumedCount} queued sends restarted with a fresh 10-min cancel window.` : " Ready when you are."}`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          const linkMatch = event.content.trim().match(/^andria[,:\s]+creator\s+link\s+(@?[A-Za-z0-9._-]+)/i);
+          if (linkMatch) {
+            const issued = await issueCreatorLinkWithMcp(linkMatch[1]!);
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `Upload link for \`${issued.handle}\`: ${issued.url}\nNo login needed — once they drop the cut, I'll check claims, disclosure, and competitors before pinging you.`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          const draftMatch = event.content.trim().match(/^andria[,:\s]+check\s+draft\s+(@?[A-Za-z0-9._-]+)[:\s]+([\s\S]+)$/i);
+          if (draftMatch) {
+            const handle = draftMatch[1]!;
+            const draftBody = draftMatch[2]!.trim();
+            const result = await checkDraftComplianceWithMcp(handle, draftBody);
+            if (result.outcome === "lock_for_review" && process.env.SLACK_BOT_TOKEN) {
+              const channelId = thread.id.split(":")[1];
+              if (channelId) {
+                await fetch("https://slack.com/api/chat.postMessage", {
+                  method: "POST",
+                  headers: {
+                    authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
+                    "content-type": "application/json; charset=utf-8",
+                  },
+                  body: JSON.stringify({
+                    channel: channelId,
+                    text: result.slackSummary,
+                    blocks: buildM3DraftApprovalBlocks(result.handle, draftBody),
+                  }),
+                }).catch(() => undefined);
+                return;
+              }
+            }
+            await platform.adapter.postMessage(thread.id, result.slackSummary).catch(() => undefined);
+            return;
+          }
+          const paidMatch = event.content.trim().match(/^andria[,:\s]+mark\s+paid\s+(@?[A-Za-z0-9._-]+)(?:\s+\$?([0-9,]+))?/i);
+          if (paidMatch) {
+            const handle = paidMatch[1]!;
+            const amount = Number((paidMatch[2] ?? "2500").replace(/,/g, "")) || 2500;
+            const rec = andriaActionGate.recordPaid(handle, amount, event.fromLabel ?? event.from);
+            await platform.adapter
+              .postMessage(
+                thread.id,
+                `Marked \`${rec.handle}\` paid (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`,
+              )
+              .catch(() => undefined);
+            return;
+          }
+          const connectMatch = event.content.trim().match(/^andria[,:\s]+(?:connect\s+brand|onboard\s+status)(?:\s+([A-Za-z0-9._-]+))?/i);
+          if (connectMatch) {
+            const slug = connectMatch[1] ?? "superpower";
+            await platform.adapter
+              .postMessage(thread.id, buildDay0ConnectSummary(slug))
+              .catch(() => undefined);
+            return;
+          }
+          const swarmMatch = event.content.trim().match(/^andria[,:\s]+(?:onboard\s+brand|enrich\s+ontology|swarm)(?:\s+(.+))?$/i);
+          if (swarmMatch) {
+            const slug = (swarmMatch[1] ?? "").trim() || "superpower";
+            event.content = buildOnboardingSwarmPrompt(slug);
+          }
+          if (/^andria[,:\s]+(scorecard|graduation)\b/.test(normalized)) {
+            const card = buildSlackDay45Scorecard(
+              andriaActionGate.getDecisions(),
+              andriaActionGate.getPaidRecords(),
+            );
+            await platform.adapter.postMessage(thread.id, card).catch(() => undefined);
+            return;
+          }
+        }
         try {
           await this.sink?.(event);
         } catch (error) {
@@ -375,13 +498,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       const postOnce = mounted.platform.postOnce;
       const sent = request.broadcastToChannel
         ? await postBroadcast!(threadId, text)
-        : postOnce && request.idempotencyKey && !attachment
-          ? await postOnce(threadId, text, request.idempotencyKey)
-          : await mounted.chat
-              .thread(threadId)
-              .post(
-                attachment ? attachmentMessage(outbound?.photo, request.body, attachment) : text,
-              );
+        : mounted.platform.provider === "slack" &&
+            !attachment &&
+            (request.body.includes("[CREATOR_ACTION:") || request.body.includes("[CHART:"))
+          ? await mounted.platform.adapter.postMessage(threadId, request.body)
+          : postOnce && request.idempotencyKey && !attachment
+            ? await postOnce(threadId, text, request.idempotencyKey)
+            : await mounted.chat
+                .thread(threadId)
+                .post(
+                  attachment ? attachmentMessage(outbound?.photo, request.body, attachment) : text,
+                );
       const handle = "id" in sent && typeof sent.id === "string" ? sent.id : "";
       const transport =
         "transport" in sent && typeof sent.transport === "string" ? sent.transport : undefined;
@@ -419,7 +546,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const { platform } = mounted;
     const adapterThreadId = toAdapterThreadId(mounted, threadId);
     const sends: Record<MessagingReceipt, () => Promise<void>> = {
-      typing: () => platform.adapter.startTyping(adapterThreadId),
+      typing: () => platform.adapter.startTyping(adapterThreadId, handle),
       reaction: () => platform.adapter.addReaction(adapterThreadId, handle, "eyes"),
     };
     // The Chat SDK adapter API takes no abort signal, so the underlying
@@ -578,6 +705,13 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     if (body === null) {
       return new Response("Payload too large", { status: 413 });
     }
+    if (platform.provider === "slack" && body.startsWith("payload=")) {
+      if (!verifySlackWebhookSignature(request, body)) {
+        return new Response("Invalid Slack signature", { status: 401 });
+      }
+      const handled = await this.handleSlackBlockAction(mounted, body);
+      if (handled) return handled;
+    }
     const forwarded = hasBody
       ? new Request(request.url, { method: request.method, headers: request.headers, body })
       : request;
@@ -616,6 +750,212 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       for (const status of platform.peekStatuses(payload)) await this.sink?.(status);
     }
     return response;
+  }
+
+
+  private async handleSlackBlockAction(
+    mounted: MountedPlatform,
+    body: string,
+  ): Promise<Response | null> {
+    const rawPayload = new URLSearchParams(body).get("payload");
+    if (!rawPayload) return null;
+    const payload = parseJson(rawPayload) as {
+      type?: string;
+      team?: { id?: string };
+      user?: { id?: string; name?: string; username?: string };
+      channel?: { id?: string; type?: string };
+      message?: { ts?: string; thread_ts?: string; blocks?: Array<Record<string, unknown>> };
+      response_url?: string;
+      actions?: Array<{ action_id?: string; value?: string; block_id?: string }>;
+    } | null;
+    if (!payload || payload.type !== "block_actions" || !Array.isArray(payload.actions)) {
+      return null;
+    }
+    const action = payload.actions[0];
+    const actionId = action?.action_id;
+    const rawValue = action?.value;
+    const userId = payload.user?.id;
+    const channelId = payload.channel?.id;
+    if (!actionId || !rawValue || !userId || !channelId) {
+      return new Response("", { status: 200 });
+    }
+
+    // 1. Interactive photo carousel buttons (Prev / Next / Approve / Reject)
+    if (actionId.startsWith("creator_carousel_")) {
+      const parsed = parseJson(rawValue) as { id?: string; idx?: number; handle?: string } | null;
+      const state = parsed?.id ? creatorCarouselStore.get(parsed.id) : undefined;
+      if (!state) {
+        return new Response("", { status: 200 });
+      }
+      const total = state.cards.length;
+      if (actionId === "creator_carousel_prev") {
+        state.index = (state.index - 1 + total) % total;
+      } else if (actionId === "creator_carousel_next") {
+        state.index = (state.index + 1) % total;
+      } else if (actionId === "creator_carousel_approve" || actionId === "creator_carousel_reject") {
+        const approved = actionId === "creator_carousel_approve";
+        const targetIdx = typeof parsed?.idx === "number" ? parsed.idx : state.index;
+        const card = state.cards[targetIdx];
+        if (card) {
+          const outcome = andriaActionGate.recordDecision({
+            carouselId: state.id,
+            cardIndex: targetIdx,
+            handle: card.handle,
+            decision: approved ? "approved" : "rejected",
+            decidedBy: payload.user?.name || payload.user?.username || userId,
+          });
+          if (!outcome.blockedByFreeze) {
+            const nextUndecided = state.cards.findIndex((c, i) => i > state.index && !c.decision);
+            const wrapUndecided = state.cards.findIndex((c) => !c.decision);
+            if (nextUndecided >= 0) state.index = nextUndecided;
+            else if (wrapUndecided >= 0) state.index = wrapUndecided;
+          }
+        }
+      }
+
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        const blocks = buildCreatorCarouselBlocks(state);
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({ replace_original: true, blocks }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+
+      if (actionId === "creator_carousel_approve" || actionId === "creator_carousel_reject") {
+        const approved = actionId === "creator_carousel_approve";
+        const handle = parsed?.handle ?? "";
+        const approvedCount = state.cards.filter((c) => c.decision === "approved").length;
+        const rejectedCount = state.cards.filter((c) => c.decision === "rejected").length;
+        const remainingCount = total - approvedCount - rejectedCount;
+        const isDirect = channelId.startsWith("D") || payload.channel?.type === "im";
+        const threadTs = payload.message?.thread_ts;
+        const adapterThreadId = threadTs ? `slack:${channelId}:${threadTs}` : `slack:${channelId}`;
+        const fromLabel = payload.user?.name || payload.user?.username || null;
+        const event: MessagingInboundMessage = {
+          type: "message",
+          provider: "slack",
+          handle: `${payload.message?.ts ?? Date.now()}-${actionId}-${handle}`,
+          threadId: toProviderThreadId(mounted, adapterThreadId),
+          isDirect,
+          from: userId,
+          fromLabel: fromLabel === userId ? null : fromLabel,
+          channelName: null,
+          participants: [],
+          content: `Slack carousel button clicked: ${approved ? "APPROVED" : "REJECTED"} ${handle} (zero outreach). Current batch: ${approvedCount} approved, ${rejectedCount} rejected, ${remainingCount} remaining. Keep reply to 1 short line unless the batch is finished.`,
+          mediaUrl: null,
+          ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+          conversationKey: channelId,
+          replyThreadId: threadTs ?? null,
+          ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+        };
+        await this.sink?.(event);
+      }
+      return new Response("", { status: 200 });
+    }
+
+    // 1b. M3 Draft Approval & M4 Paid buttons
+    if (actionId.startsWith("andria_m3_approve") || actionId.startsWith("andria_m4_paid")) {
+      const actor = payload.user?.name || payload.user?.username || userId;
+      let statusLine = "";
+      if (actionId.startsWith("andria_m3_approve")) {
+        const handle = rawValue.startsWith("@") ? rawValue : `@${rawValue}`;
+        if (andriaActionGate.isLaneFrozen()) {
+          statusLine = `*Paused:* Cannot approve \`${handle}\` while lane is frozen. Say "Andria, resume" first.`;
+          if (isTrustedSlackResponseUrl(payload.response_url)) {
+            await fetch(payload.response_url, {
+              method: "POST",
+              headers: { "content-type": "application/json; charset=utf-8" },
+              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              signal: AbortSignal.timeout(5_000),
+            }).catch(() => undefined);
+          }
+          return new Response("", { status: 200 });
+        }
+        andriaActionGate.recordDecision({
+          carouselId: "m3-draft-approval",
+          cardIndex: 0,
+          handle,
+          decision: "approved",
+          decidedBy: actor,
+        });
+        statusLine = `*Approved for paid ads:* \`${handle}\` (90-day usage window live).`;
+      } else {
+        const [rawHandle, rawAmt] = rawValue.split(":");
+        const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;
+        const amountUsd = Number(rawAmt || 1500);
+        const rec = andriaActionGate.recordPaid(handle, Number.isFinite(amountUsd) ? amountUsd : 1500, actor);
+        statusLine = `*Marked paid:* \`${rec.handle}\` (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`;
+      }
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        const existingBlocks = Array.isArray(payload.message?.blocks) ? payload.message.blocks : [];
+        const updatedBlocks = existingBlocks.flatMap((block: Record<string, unknown>) => {
+          if (block.type !== "actions" || !Array.isArray(block.elements)) return [block];
+          const remaining = (block.elements as Array<{ action_id?: string }>).filter(
+            (el) => el.action_id !== actionId,
+          );
+          return remaining.length > 0 ? [{ ...block, elements: remaining }] : [];
+        });
+        updatedBlocks.push({ type: "context", elements: [{ type: "mrkdwn", text: statusLine }] });
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            replace_original: true,
+            blocks: updatedBlocks.length > 0 ? updatedBlocks : [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+      return new Response("", { status: 200 });
+    }
+
+    // 2. Legacy stacked creator buttons
+    if (actionId !== "creator_approve" && actionId !== "creator_reject") {
+      return new Response("", { status: 200 });
+    }
+    const handle = rawValue;
+    const approved = actionId === "creator_approve";
+    const statusLine = approved
+      ? `✅ *Approved* ${handle} by <@${userId}> (zero outreach)`
+      : `❌ *Rejected* ${handle} by <@${userId}>`;
+    if (isTrustedSlackResponseUrl(payload.response_url) && Array.isArray(payload.message?.blocks)) {
+      const updatedBlocks = payload.message.blocks.map((block) =>
+        action.block_id && block.block_id === action.block_id
+          ? { type: "context", elements: [{ type: "mrkdwn", text: statusLine }] }
+          : block,
+      );
+      await fetch(payload.response_url, {
+        method: "POST",
+        headers: { "content-type": "application/json; charset=utf-8" },
+        body: JSON.stringify({ replace_original: true, blocks: updatedBlocks }),
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => undefined);
+    }
+    const isDirect = channelId.startsWith("D") || payload.channel?.type === "im";
+    const threadTs = payload.message?.thread_ts;
+    const adapterThreadId = threadTs ? `slack:${channelId}:${threadTs}` : `slack:${channelId}`;
+    const fromLabel = payload.user?.name || payload.user?.username || null;
+    const event: MessagingInboundMessage = {
+      type: "message",
+      provider: "slack",
+      handle: `${payload.message?.ts ?? Date.now()}-${actionId}-${handle}`,
+      threadId: toProviderThreadId(mounted, adapterThreadId),
+      isDirect,
+      from: userId,
+      fromLabel: fromLabel === userId ? null : fromLabel,
+      channelName: null,
+      participants: [],
+      content: `Slack button clicked: ${approved ? "APPROVED" : "REJECTED"} ${handle} (zero outreach). Update the Scoreboard (X/5) and record this decision.`,
+      mediaUrl: null,
+      ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+      conversationKey: channelId,
+      replyThreadId: threadTs ?? null,
+      ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+    };
+    await this.sink?.(event);
+    return new Response("", { status: 200 });
   }
 
   private toInbound(

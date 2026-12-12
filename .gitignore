@@ -31,7 +31,7 @@ infra/sandboxes/supervisor/dist
 *.log
 .vercel
 .cache
-artifacts
+/artifacts
 !apps/mobile/lib/artifacts
 !packages/contracts/src/artifacts
 backups
