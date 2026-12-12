@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
 import {
   DurableActionGateStore,
-  evaluateCreatorDueDiligence,
   HOLD_WINDOW_MS,
+  buildSlackDay45Scorecard,
+  evaluateCreatorDueDiligence,
+  evaluateSlackDraftCompliance,
 } from "./creator-action-gate.js";
 
 describe("M2 creator due-diligence gate", () => {
