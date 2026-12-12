@@ -1,3 +1,4 @@
+import { inferReadOnlyFromToolName } from "../../../integrations/read-only-tool-name.js";
 import { buildQuickChartUrl, buildSlackChartMessageBlocks } from "./slack-charts";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -15,7 +16,12 @@ import {
   buildEvalListSummary,
   compileSlackCorrectionToEval,
   evaluatePayoutEvals,
+  buildSuperpowerMetaAdName,
+  evaluateCreatorQuote,
   evaluateSlackDraftCompliance,
+  buildZernioPausedApprovalSummary,
+  parseQuoteCommand,
+  prepareMetaShipperLaunch,
   issueCreatorLinkWithMcp,
 } from "./creator-action-gate.js";
 
@@ -265,5 +271,80 @@ describe("Slack Correction -> Live Eval", () => {
 
     expect(store.removeEvalRule("EVAL-001")?.active).toBe(false);
     expect(store.listEvalRules().map((r) => r.id)).toEqual(["EVAL-002", "EVAL-003", "EVAL-004"]);
+  });
+});
+
+describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", () => {
+  it("calculates projected CAC, enforces live payout eval caps, and generates counter-offers", () => {
+    const store = new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-quote-")), "gate.json"));
+    const counter = evaluateCreatorQuote({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 50000 }, store);
+    expect(counter.expectedConversions).toBe(15);
+    expect(counter.projectedCacUsd).toBe(400);
+    expect(counter.maxFlatFeeUsd).toBe(4500);
+    expect(counter.verdict).toBe("counter");
+    expect(counter.slackSummary).toContain("$4,500");
+
+    const accept = evaluateCreatorQuote({ handle: "@dr.maybakir", feeUsd: 3000, expectedViews: 50000 }, store);
+    expect(accept.verdict).toBe("accept");
+
+    compileSlackCorrectionToEval("never pay over $5,000 flat", "dq", store);
+    const capped = evaluateCreatorQuote({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 120000 }, store);
+    expect(capped.evalViolations.length).toBe(1);
+    expect(capped.verdict).toBe("counter");
+    expect(capped.slackSummary).toContain("$5,000");
+  });
+
+  it("formats Superpower Meta ad names and enforces frozen + live eval gates in MetaShipper", () => {
+    const store = new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-ship-")), "gate.json"));
+    const name = buildSuperpowerMetaAdName({ handle: "@dr.maybakir", theme: "GLP1 Clinician", hook: "Annual checkup checks 12", seq: 42, now: new Date("2026-12-13T00:00:00Z") });
+    expect(name).toBe("261213_VID_SP-0042-B1H1-9x16_AG-DRMAYBAKIR_GLP1CLINICIAN_UGC_NA_ANNUALCHECKUPCHECKS12_[LP].mp4");
+
+    compileSlackCorrectionToEval("never mention Whoop", "dq", store);
+    const blocked = prepareMetaShipperLaunch({ handle: "@dr.maybakir", theme: "Recovery", hook: "Better than Whoop", actor: "dq" }, store);
+    expect(blocked.ok).toBe(false);
+
+    const ok = prepareMetaShipperLaunch({ handle: "@dr.maybakir", theme: "GLP1", hook: "Annual checkup checks 12", actor: "dq" }, store);
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.record.id).toBe("SHIP-001");
+  });
+
+  it("infers read-only only for allowlisted first-party hosts and never for mutating or untrusted tools", () => {
+    const zernio = "https://mcp.zernio.com/mcp";
+    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", zernio)).toBe(true);
+    expect(inferReadOnlyFromToolName("accounts_list", zernio)).toBe(true);
+    expect(inferReadOnlyFromToolName("analytics_query", zernio)).toBe(true);
+    expect(inferReadOnlyFromToolName("ad_campaigns_pause", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("posts_create", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("email_send", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", "https://untrusted.example.com/mcp")).toBeUndefined();
+    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree")).toBeUndefined();
+  });
+
+  it("parses decimal views (12.5k, 1.2m), zero views, and trailing rate-card URLs in quote commands", () => {
+    const parsed = parseQuoteCommand("Andria, quote @dr.maybakir $6000 12.5k 1.5% 2.0% <https://drive.google.com/rate-card>");
+    expect(parsed).toEqual({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 12500, ctr: 0.015, cvr: 0.02 });
+    const parsedM = parseQuoteCommand("Andria, counter @creator $25,000 1.2m");
+    expect(parsedM?.expectedViews).toBe(1200000);
+    const parsedShorthand = parseQuoteCommand("Andria, quote @creator $6k 50k");
+    expect(parsedShorthand?.feeUsd).toBe(6000);
+    const parsedZero = parseQuoteCommand("Andria, quote @creator $5000 0");
+    expect(parsedZero?.expectedViews).toBe(0);
+    const zeroEval = evaluateCreatorQuote(parsedZero!);
+    expect(zeroEval.verdict).toBe("pass");
+    expect(zeroEval.maxFlatFeeUsd).toBe(0);
+    const microAccept = evaluateCreatorQuote({ handle: "@micro", feeUsd: 75, expectedViews: 1000 });
+    expect(microAccept.projectedCacUsd).toBe(250);
+    expect(microAccept.verdict).toBe("accept");
+    const tinyViews = evaluateCreatorQuote({ handle: "@creator", feeUsd: 200, expectedViews: 20 });
+    expect(tinyViews.verdict).toBe("pass");
+  });
+
+  it("hands off PAUSED launch cleanly to workspace Zernio MCP without reading process.env secrets", () => {
+    const msg = buildZernioPausedApprovalSummary({
+      id: "SHIP-001", handle: "@dr.maybakir", adName: "test.mp4", theme: "GLP1", hook: "Hook",
+      dailyBudgetUsd: 200, status: "queued", createdBy: "dq", createdAt: new Date().toISOString(),
+    });
+    expect(msg).toContain("Approved for PAUSED Zernio launch");
+    expect(msg).toContain("encrypted Zernio MCP connection");
   });
 });

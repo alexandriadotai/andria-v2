@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluatePayoutEvals, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, buildZernioPausedApprovalSummary, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -368,6 +368,37 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
                 `Marked \`${rec.handle}\` paid (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`,
               )
               .catch(() => undefined);
+            return;
+          }
+          const parsedQuote = parseQuoteCommand(event.content);
+          if (parsedQuote) {
+            const result = evaluateCreatorQuote(parsedQuote);
+            await platform.adapter.postMessage(thread.id, result.slackSummary).catch(() => undefined);
+            return;
+          }
+          const shipMatch = event.content.trim().match(/^andria[,:\s]+ship\s+ad\s+(@?[A-Za-z0-9._-]+)\s+([^|\n]+?)(?:\s*\|\s*(.+))?$/i);
+          if (shipMatch) {
+            const handle = shipMatch[1]!;
+            const theme = shipMatch[2]!.trim();
+            const hook = (shipMatch[3] ?? theme).trim();
+            const prep = prepareMetaShipperLaunch({ handle, theme, hook, actor: event.fromLabel ?? event.from });
+            const adapterAny = platform.adapter as unknown as { botToken?: string; slackBotToken?: string };
+            const botToken = adapterAny.botToken ?? adapterAny.slackBotToken ?? process.env.SLACK_BOT_TOKEN;
+            if (prep.ok && botToken) {
+              const channelId = thread.id.split(":")[1];
+              if (channelId) {
+                await fetch("https://slack.com/api/chat.postMessage", {
+                  method: "POST",
+                  headers: {
+                    authorization: "Bearer " + botToken,
+                    "content-type": "application/json; charset=utf-8",
+                  },
+                  body: JSON.stringify({ channel: channelId, text: prep.slackSummary, blocks: prep.blocks }),
+                }).catch(() => undefined);
+                return;
+              }
+            }
+            await platform.adapter.postMessage(thread.id, prep.slackSummary).catch(() => undefined);
             return;
           }
           const removeEvalMatch = event.content.trim().match(/^andria[,:\s]+(?:remove|disable|delete)\s+(?:eval|rule)\s+(EVAL-\d+)/i);
@@ -893,6 +924,45 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
         };
         await this.sink?.(event);
+      }
+      return new Response("", { status: 200 });
+    }
+
+    // 1c. MetaShipper Launch (PAUSED) / Cancel buttons
+    if (actionId.startsWith("andria_ship_launch:") || actionId.startsWith("andria_ship_cancel:")) {
+      const shipId = rawValue.trim();
+      const existing = andriaActionGate.getShippedAd(shipId);
+      let statusLine = "No queued MetaShipper draft found for `" + shipId + "`.";
+      if (existing) {
+        if (actionId.startsWith("andria_ship_cancel:")) {
+          andriaActionGate.updateShippedAdStatus(shipId, "cancelled");
+          statusLine = "*Cancelled MetaShipper draft* `" + existing.id + "` (`" + existing.adName + "`).";
+        } else if (andriaActionGate.isFrozen()) {
+          statusLine = "*Paused:* Cannot launch `" + existing.id + "` while lane is frozen. Say \"Andria, resume\" first.";
+          if (isTrustedSlackResponseUrl(payload.response_url)) {
+            await fetch(payload.response_url, {
+              method: "POST",
+              headers: { "content-type": "application/json; charset=utf-8" },
+              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              signal: AbortSignal.timeout(5_000),
+            }).catch(() => undefined);
+          }
+          return new Response("", { status: 200 });
+        } else {
+          andriaActionGate.updateShippedAdStatus(shipId, "approved_for_launch");
+          statusLine = buildZernioPausedApprovalSummary(existing);
+        }
+      }
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            replace_original: true,
+            blocks: [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
       }
       return new Response("", { status: 200 });
     }
