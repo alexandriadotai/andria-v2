@@ -50,6 +50,7 @@ export function IntegrationSetupPage() {
           />
         ) : null}
         {ready ? (
+          <>
           <IntegrationSetup
             botId={botId || undefined}
             onDone={() => navigate(bots.length ? "/app" : "/onboarding")}
@@ -78,6 +79,7 @@ export function IntegrationSetupPage() {
               </Button>
             </div>
           ) : null}
+          </>
         ) : (
           <p>
             {error ? (
