@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import type {
@@ -193,6 +194,31 @@ interface MountedPlatform {
  * bots, both minting "telegram:<chatId>") cannot share one instance. The
  * surface rewrites that prefix to the platform's provider at the boundary.
  */
+
+function verifySlackWebhookSignature(request: Request, rawBody: string): boolean {
+  const signingSecret = process.env.SLACK_SIGNING_SECRET?.trim();
+  if (!signingSecret) return false;
+  const ts = request.headers.get("x-slack-request-timestamp") ?? "";
+  const sig = request.headers.get("x-slack-signature") ?? "";
+  if (!ts || !sig || !sig.startsWith("v0=")) return false;
+  const ageSec = Math.abs(Math.floor(Date.now() / 1000) - Number(ts));
+  if (!Number.isFinite(ageSec) || ageSec > 300) return false;
+  const expected = "v0=" + createHmac("sha256", signingSecret).update(`v0:${ts}:${rawBody}`).digest("hex");
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function isTrustedSlackResponseUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.hostname === "hooks.slack.com";
+  } catch {
+    return false;
+  }
+}
+
 export class ChatSdkMessagingSurface implements MessagingSurface {
   private readonly byProvider = new Map<string, MountedPlatform>();
   private sink: ((event: MessagingInboundEvent) => Promise<void>) | undefined;
@@ -617,6 +643,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       return new Response("Payload too large", { status: 413 });
     }
     if (platform.provider === "slack" && body.startsWith("payload=")) {
+      if (!verifySlackWebhookSignature(request, body)) {
+        return new Response("Invalid Slack signature", { status: 401 });
+      }
       const handled = await this.handleSlackBlockAction(mounted, body);
       if (handled) return handled;
     }
@@ -721,7 +750,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         }
       }
 
-      if (payload.response_url) {
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
         const blocks = buildCreatorCarouselBlocks(state);
         await fetch(payload.response_url, {
           method: "POST",
@@ -763,6 +792,41 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       return new Response("", { status: 200 });
     }
 
+    // 1b. M3 Draft Approval & M4 Paid buttons
+    if (actionId === "andria_m3_approve" || actionId === "andria_m4_paid") {
+      const actor = payload.user?.name || payload.user?.username || userId;
+      let statusLine = "";
+      if (actionId === "andria_m3_approve") {
+        const handle = rawValue.startsWith("@") ? rawValue : `@${rawValue}`;
+        andriaActionGate.recordDecision({
+          carouselId: "m3-draft-approval",
+          cardIndex: 0,
+          handle,
+          decision: "approved",
+          decidedBy: actor,
+        });
+        statusLine = `✅ *M3 Approved for Paid Ads:* ${handle} by <@${userId}> (90-day usage window active · zero outreach)`;
+      } else {
+        const [rawHandle, rawAmt] = rawValue.split(":");
+        const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;
+        const amountUsd = Number(rawAmt || 1500);
+        const rec = andriaActionGate.recordPaid(handle, Number.isFinite(amountUsd) ? amountUsd : 1500, actor);
+        statusLine = `💸 *M4 Marked Paid:* ${rec.handle} — ${rec.amountUsd.toLocaleString()} (Ref ${rec.reference}) by <@${userId}>`;
+      }
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            replace_original: true,
+            blocks: [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+      return new Response("", { status: 200 });
+    }
+
     // 2. Legacy stacked creator buttons
     if (actionId !== "creator_approve" && actionId !== "creator_reject") {
       return new Response("", { status: 200 });
@@ -772,7 +836,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const statusLine = approved
       ? `✅ *Approved* ${handle} by <@${userId}> (zero outreach)`
       : `❌ *Rejected* ${handle} by <@${userId}>`;
-    if (payload.response_url && Array.isArray(payload.message?.blocks)) {
+    if (isTrustedSlackResponseUrl(payload.response_url) && Array.isArray(payload.message?.blocks)) {
       const updatedBlocks = payload.message.blocks.map((block) =>
         action.block_id && block.block_id === action.block_id
           ? { type: "context", elements: [{ type: "mrkdwn", text: statusLine }] }
