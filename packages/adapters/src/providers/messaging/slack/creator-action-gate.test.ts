@@ -109,3 +109,27 @@ describe("M2 durable Action Gate (10-min hold + Andria, stop freeze)", () => {
     expect(board.holding).toBe(0);
   });
 });
+
+describe("M3 Slack Auto-Compliance & M4 Paid/Scorecard", () => {
+  it("auto-bounces non-compliant drafts and locks clean drafts with #ad", () => {
+    const bounced = evaluateSlackDraftCompliance("@dr_test", "This protocol cures diabetes!");
+    expect(bounced.outcome).toBe("bounce_to_creator");
+    expect(bounced.issues.length).toBeGreaterThanOrEqual(2);
+
+    const locked = evaluateSlackDraftCompliance("@dr_test", "How I review labs with patients. #ad");
+    expect(locked.outcome).toBe("lock_for_review");
+    expect(locked.issues).toHaveLength(0);
+  });
+
+  it("persists M4 Paid records and builds Day-45 Graduation Scorecard", () => {
+    const tmp = path.join(os.tmpdir(), `andria-m4-${Date.now()}.json`);
+    const store = new DurableActionGateStore(tmp);
+    const paid = store.recordPaid("@dr_test", 2500, "DQ");
+    expect(paid.amountUsd).toBe(2500);
+    const reloaded = new DurableActionGateStore(tmp);
+    const card = buildSlackDay45Scorecard(reloaded.getDecisions(), reloaded.getPaidRecords());
+    expect(card).toContain("@dr_test");
+    expect(card).toContain("GRADUATE");
+    fs.rmSync(tmp, { force: true });
+  });
+});

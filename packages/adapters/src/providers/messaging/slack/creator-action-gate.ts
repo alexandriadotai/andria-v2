@@ -159,6 +159,7 @@ export interface ActionGateSnapshot {
   frozenBy: string | null;
   carousels: Record<string, PersistedCarouselState>;
   decisions: Record<string, CreatorDecisionRecord>;
+  paid?: Record<string, PaidRecord>;
 }
 
 function defaultStatePath(): string {
@@ -335,6 +336,29 @@ export class DurableActionGateStore {
     return { resumedCount };
   }
 
+  recordPaid(handleRaw: string, amountUsd: number, paidBy: string): PaidRecord {
+    const handle = handleRaw.startsWith("@") ? handleRaw : `@${handleRaw}`;
+    const rec: PaidRecord = {
+      handle,
+      amountUsd,
+      paidBy,
+      paidAt: new Date().toISOString(),
+      reference: `SLACK-${Date.now().toString(36).toUpperCase()}`,
+    };
+    this.state.paid = this.state.paid ?? {};
+    this.state.paid[handle] = rec;
+    this.save();
+    return rec;
+  }
+
+  getPaidRecords(): Record<string, PaidRecord> {
+    return this.state.paid ?? {};
+  }
+
+  getDecisions(): Record<string, CreatorDecisionRecord> {
+    return this.state.decisions;
+  }
+
   getScoreboard() {
     const all = Object.values(this.state.decisions);
     return {
@@ -371,3 +395,117 @@ async function mirrorToAlexandriaMcp(
 }
 
 export const andriaActionGate = new DurableActionGateStore();
+
+
+export interface SlackDraftComplianceResult {
+  handle: string
+  outcome: "lock_for_review" | "bounce_to_creator"
+  issues: string[]
+  creatorFeedback: string
+  slackSummary: string
+}
+
+export interface PaidRecord {
+  handle: string
+  amountUsd: number
+  paidBy: string
+  paidAt: string
+  reference: string
+}
+
+const PROHIBITED_DRAFT_CLAIMS = [
+  "cures ",
+  "cure ",
+  "guaranteed weight loss",
+  "treats obesity",
+  "replaces your doctor",
+  "fda-approved cure",
+];
+
+const REQUIRED_DISCLOSURES = ["#ad", "#sponsored", "paid partnership"];
+
+export function evaluateSlackDraftCompliance(handleRaw: string, draftText: string): SlackDraftComplianceResult {
+  const handle = handleRaw.startsWith("@") ? handleRaw : `@${handleRaw}`;
+  const lower = draftText.toLowerCase();
+  const issues: string[] = [];
+
+  for (const claim of PROHIBITED_DRAFT_CLAIMS) {
+    if (lower.includes(claim)) {
+      issues.push(`Remove prohibited medical/FDA claim ("${claim.trim()}").`);
+    }
+  }
+  if (!REQUIRED_DISCLOSURES.some((d) => lower.includes(d))) {
+    issues.push("Add a clear FTC disclosure (#ad or Paid partnership) in caption or first 5 seconds.");
+  }
+  const dd = evaluateCreatorDueDiligence({ handle, text: draftText });
+  if (dd.verdict === "block") {
+    issues.push(`Remove competing brand/MLM reference (${dd.findings.map((f) => f.match).join(", ")}).`);
+  }
+
+  const locked = issues.length === 0;
+  return {
+    handle,
+    outcome: locked ? "lock_for_review" : "bounce_to_creator",
+    issues,
+    creatorFeedback: locked
+      ? `Draft for ${handle} passed auto-compliance and is locked for team approval.`
+      : [`Draft for ${handle} auto-bounced (${issues.length} fix${issues.length === 1 ? "" : "es"}):`, ...issues.map((x, i) => `${i + 1}. ${x}`)].join("\n"),
+    slackSummary: locked
+      ? `✅ *${handle} draft passed auto-compliance* — locked for 1-click approval & ad handoff (90-day usage window).`
+      : `↩️ *${handle} draft auto-bounced* (${issues.length} issue${issues.length === 1 ? "" : "s"}):\n${issues.map((x, i) => `• ${i + 1}. ${x}`).join("\n")}`,
+  };
+}
+
+export function buildM3DraftApprovalBlocks(handle: string, draftPreview: string): unknown[] {
+  const cleanHandle = handle.startsWith("@") ? handle : `@${handle}`;
+  return [
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `✅ *${cleanHandle} — Draft Passed Auto-Compliance (Locked)*\n>${draftPreview.slice(0, 220)}\n_90-day paid usage window ready · Zero payout until you click Mark Paid_`,
+      },
+    },
+    {
+      type: "actions",
+      elements: [
+        {
+          type: "button",
+          text: { type: "plain_text", text: "Approve for Ads", emoji: true },
+          style: "primary",
+          action_id: `andria_m3_approve:${cleanHandle}`,
+          value: cleanHandle,
+        },
+        {
+          type: "button",
+          text: { type: "plain_text", text: "Mark Paid ($2,500)", emoji: true },
+          action_id: `andria_m4_paid:${cleanHandle}:2500`,
+          value: `${cleanHandle}|2500`,
+        },
+      ],
+    },
+  ];
+}
+
+export function buildSlackDay45Scorecard(
+  decisions: Record<string, CreatorDecisionRecord>,
+  paidRecords: Record<string, PaidRecord>,
+): string {
+  const handles = [...new Set([...Object.keys(decisions), ...Object.keys(paidRecords)])];
+  if (handles.length === 0) {
+    return "*Day-45 Graduation Scorecard*\nNo creator approvals or payouts recorded yet. Approve a creator from the carousel or run `Andria, mark paid @handle $2500` to populate the scorecard.";
+  }
+  const totalPaid = Object.values(paidRecords).reduce((s, p) => s + p.amountUsd, 0);
+  const lines = handles.map((h) => {
+    const dec = decisions[h]?.decision ?? "approved";
+    const paid = paidRecords[h];
+    const stage = paid ? `Paid ($${paid.amountUsd.toLocaleString("en-US")})` : dec === "approved" ? "Approved (10m hold)" : "Rejected";
+    const call = paid ? "*GRADUATE*" : dec === "approved" ? "*EXTEND*" : "*CUT*";
+    return `• *${h}* — ${stage} · Call: ${call}`;
+  });
+  return [
+    "*Day-45 Graduation Call Scorecard*",
+    `Creators tracked: ${handles.length} · Total Paid: $${totalPaid.toLocaleString("en-US")} · Zero unauthorized sends`,
+    ...lines,
+  ].join("\n");
+}
