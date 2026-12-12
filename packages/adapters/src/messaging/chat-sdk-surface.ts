@@ -26,6 +26,7 @@ import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
 import { buildActionableInsightCard, buildAutonomyScoreboardCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { provisionBrandRepo } from "../providers/messaging/slack/brand-repo-provisioner.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
+import { hasRichSlackFormatting } from "../providers/messaging/slack/slack-charts.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
 export function messagingAddresses(
@@ -591,7 +592,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         ? await postBroadcast!(threadId, text)
         : mounted.platform.provider === "slack" &&
             !attachment &&
-            (request.body.includes("[CREATOR_ACTION:") || request.body.includes("[CHART:"))
+            hasRichSlackFormatting(request.body)
           ? await mounted.platform.adapter.postMessage(threadId, request.body)
           : postOnce && request.idempotencyKey && !attachment
             ? await postOnce(threadId, text, request.idempotencyKey)

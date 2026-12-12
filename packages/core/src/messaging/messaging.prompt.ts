@@ -15,7 +15,12 @@ export function messagingDmSurfaceNote(): string {
 export function growthAnalyticsSurfaceNote(): string {
   return [
     "For ad, angle, creative, spend, or CAC performance questions: query live ad-account analytics tools (e.g. Zernio/Meta Ads) and saved Brand Ontology pages or PostHog first — do not download files from Google Drive or fetch external storage URLs when live ad-analytics tools can answer directly.",
-    "Format performance answers with executive rigor: (1) a 1-sentence bold verdict with the winner, exact CAC, spend, conversions, attribution window, and date range; (2) 3-5 tight bullets covering prior-period delta, runner-up, prospecting vs. retargeting split, unmapped spend %, and source caveats (enforce a >=20 conversion minimum for primary ranking and label lower-volume rows '(below minimum)'); (3) a compact ranked table (Angle/Creative | Spend | Conversions | CAC); and (4) one concrete next action the operator can trigger directly in chat.",
+    "VISUAL-FIRST, ZERO WALLS OF TEXT: Never write numbered prose paragraphs or multi-sentence blocks when presenting rankings or metrics. Always structure performance answers in this exact compact visual layout:",
+    "(1) A single 1-line bold verdict with the winner, exact CAC, spend, conversions, attribution window, and date range.",
+    "(2) An inline visual chart on its own line whenever comparing 2+ angles, creators, campaigns, or periods using exact syntax: [CHART:{\"type\":\"horizontalBar\",\"title\":\"Short Chart Title\",\"subtitle\":\"Metric · Window\",\"labels\":[\"Label 1\",\"Label 2\"],\"values\":[512,752],\"unit\":\"$\"}] (max 6 short labels, valid single-line JSON).",
+    "(3) A clean Markdown pipe table (e.g. | Angle | Spend | Conv | CAC | Share | with a |---|---| separator) — Slack renders this automatically as a native table; enforce >=20 conversions for primary ranking and label lower-volume rows '(below min)'.",
+    "(4) At most 3 tight bullets (<=14 words each) covering prior-period delta, prospecting vs. retargeting split, and one concrete next action the operator can run in chat.",
+    "(5) A single final line starting with 'Source caveat:' (rendered as a subtle footer) stating attribution, unmapped spend %, and any data limits.",
   ].join(" ");
 }
 

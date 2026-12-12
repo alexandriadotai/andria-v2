@@ -1,5 +1,5 @@
 import { inferReadOnlyFromToolName } from "../../../integrations/read-only-tool-name.js";
-import { buildQuickChartUrl, buildSlackChartMessageBlocks } from "./slack-charts";
+import { buildQuickChartUrl, buildSlackChartMessageBlocks, hasRichSlackFormatting } from "./slack-charts";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -346,5 +346,49 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     });
     expect(msg).toContain("Approved for PAUSED Zernio launch");
     expect(msg).toContain("encrypted Zernio MCP connection");
+  });
+});
+
+describe("Visual Slack Block Kit renderer (tables, charts, dividers, caveats)", () => {
+  it("converts Markdown pipe tables into native Slack table blocks with right-aligned numeric columns", () => {
+    const md = [
+      "**Couple/UGC is #1 at $512 PH CAC ($157K spend, Jun–Dec).**",
+      '[CHART:{"type":"horizontalBar","title":"Superpower CAC by Angle","subtitle":"PostHog CAC · 180d","labels":["Couple UGC","Celebrity","Clinician"],"values":[512,752,784],"unit":"$"}]',
+      "| Angle | Spend | Share | CAC |",
+      "| --- | --- | --- | --- |",
+      "| Couple/Lifestyle UGC | $157K | 6% | $512 |",
+      "| Celebrity/Athlete | $1.11M | 43% | $752 |",
+      "| Clinician/MD | $564K | 22% | $784 |",
+      "Source caveat: Archetype-level CAC from 180d ontology.",
+    ].join("\n");
+
+    expect(hasRichSlackFormatting(md)).toBe(true);
+    const blocks = buildSlackChartMessageBlocks(md) as Array<Record<string, unknown>>;
+    expect(blocks.some((b) => b.type === "image")).toBe(true);
+    const table = blocks.find((b) => b.type === "table") as {
+      rows: unknown[][];
+      column_settings: Array<{ align?: string; is_wrapped?: boolean }>;
+    };
+    expect(table).toBeDefined();
+    expect(table.rows).toHaveLength(4);
+    expect(table.column_settings[0]?.is_wrapped).toBe(true);
+    expect(table.column_settings[1]?.align).toBe("right");
+    expect(table.column_settings[3]?.align).toBe("right");
+    expect(blocks.some((b) => b.type === "context")).toBe(true);
+  });
+
+  it("falls back cleanly to monospace code block for a second table in the same message", () => {
+    const md = [
+      "| A | B |",
+      "| --- | --- |",
+      "| X | 10 |",
+      "",
+      "| C | D |",
+      "| --- | --- |",
+      "| Y | 20 |",
+    ].join("\n");
+    const blocks = buildSlackChartMessageBlocks(md) as Array<Record<string, unknown>>;
+    expect(blocks.filter((b) => b.type === "table")).toHaveLength(1);
+    expect(blocks.some((b) => b.type === "section")).toBe(true);
   });
 });
