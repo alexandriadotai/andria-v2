@@ -287,7 +287,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter
               .postMessage(
                 thread.id,
-                `🛑 *Andria stopped:* Lane frozen at ${frozen.frozenAt}. ${frozen.frozenCount} held send(s) frozen; 0 released. Reply *"Andria, resume"* to unfreeze.`,
+                `*Paused.* Nothing goes out until you say "Andria, resume"${frozen.frozenCount > 0 ? ` (${frozen.frozenCount} queued sends held)` : ""}.`,
               )
               .catch(() => undefined);
             return;
@@ -297,7 +297,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter
               .postMessage(
                 thread.id,
-                `✅ *Andria resumed:* Lane unfrozen (${resumed.resumedCount} held send(s) restarted with a fresh 10-min cancel window).`,
+                `*Back live.*${resumed.resumedCount > 0 ? ` ${resumed.resumedCount} queued sends restarted with a fresh 10-min cancel window.` : " Ready when you are."}`,
               )
               .catch(() => undefined);
             return;
@@ -310,7 +310,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter
               .postMessage(
                 thread.id,
-                `🔗 *M3 Creator Link issued for ${handle}:*\n• Upload portal: ${portalBase}/creator/${token}\n• Flow: Creator uploads draft video (no login) → Auto-Compliance Gate checks FDA/brand claims & disclosure → auto-bounces fixes or locks for 1-click Slack approval.\n• Test compliance now: reply "Andria, check draft ${handle}: <transcript/caption>"`,
+                `Upload link for \`${handle}\`: ${portalBase}/creator/${token}\nNo login needed — once they drop the cut, I'll check claims, disclosure, and competitors before pinging you.`,
               )
               .catch(() => undefined);
             return;
@@ -793,10 +793,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     }
 
     // 1b. M3 Draft Approval & M4 Paid buttons
-    if (actionId === "andria_m3_approve" || actionId === "andria_m4_paid") {
+    if (actionId.startsWith("andria_m3_approve") || actionId.startsWith("andria_m4_paid")) {
       const actor = payload.user?.name || payload.user?.username || userId;
       let statusLine = "";
-      if (actionId === "andria_m3_approve") {
+      if (actionId.startsWith("andria_m3_approve")) {
         const handle = rawValue.startsWith("@") ? rawValue : `@${rawValue}`;
         andriaActionGate.recordDecision({
           carouselId: "m3-draft-approval",
@@ -805,7 +805,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           decision: "approved",
           decidedBy: actor,
         });
-        statusLine = `✅ *M3 Approved for Paid Ads:* ${handle} by <@${userId}> (90-day usage window active · zero outreach)`;
+        statusLine = `*Approved for paid ads:* \`${handle}\` (90-day usage window live).`;
       } else {
         const [rawHandle, rawAmt] = rawValue.split(":");
         const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;

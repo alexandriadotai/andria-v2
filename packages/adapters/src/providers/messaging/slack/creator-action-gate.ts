@@ -425,22 +425,30 @@ const PROHIBITED_DRAFT_CLAIMS = [
 
 const REQUIRED_DISCLOSURES = ["#ad", "#sponsored", "paid partnership"];
 
-export function evaluateSlackDraftCompliance(handleRaw: string, draftText: string): SlackDraftComplianceResult {
-  const handle = handleRaw.startsWith("@") ? handleRaw : `@${handleRaw}`;
+function fmtHandle(h: string): string {
+  return "`" + (h.startsWith("@") ? h : "@" + h) + "`";
+}
+
+export function evaluateSlackDraftCompliance(
+  handleRaw: string,
+  draftText: string,
+): SlackDraftComplianceResult {
+  const handle = handleRaw.startsWith("@") ? handleRaw : "@" + handleRaw;
+  const hCode = fmtHandle(handle);
   const lower = draftText.toLowerCase();
   const issues: string[] = [];
 
   for (const claim of PROHIBITED_DRAFT_CLAIMS) {
     if (lower.includes(claim)) {
-      issues.push(`Remove prohibited medical/FDA claim ("${claim.trim()}").`);
+      issues.push('Cut the "' + claim.trim() + '" medical claim.');
     }
   }
   if (!REQUIRED_DISCLOSURES.some((d) => lower.includes(d))) {
-    issues.push("Add a clear FTC disclosure (#ad or Paid partnership) in caption or first 5 seconds.");
+    issues.push("Add #ad or Paid partnership in the caption or first 5 seconds.");
   }
   const dd = evaluateCreatorDueDiligence({ handle, text: draftText });
   if (dd.verdict === "block") {
-    issues.push(`Remove competing brand/MLM reference (${dd.findings.map((f) => f.match).join(", ")}).`);
+    issues.push("Remove the " + dd.findings.map((f) => f.match).join(", ") + " mention.");
   }
 
   const locked = issues.length === 0;
@@ -449,22 +457,23 @@ export function evaluateSlackDraftCompliance(handleRaw: string, draftText: strin
     outcome: locked ? "lock_for_review" : "bounce_to_creator",
     issues,
     creatorFeedback: locked
-      ? `Draft for ${handle} passed auto-compliance and is locked for team approval.`
-      : [`Draft for ${handle} auto-bounced (${issues.length} fix${issues.length === 1 ? "" : "es"}):`, ...issues.map((x, i) => `${i + 1}. ${x}`)].join("\n"),
+      ? "Clean cut from " + handle + " — ready for team sign-off."
+      : ["Sent " + handle + "'s cut back (" + issues.length + " fix" + (issues.length === 1 ? "" : "es") + "):", ...issues.map((x) => "• " + x)].join("\n"),
     slackSummary: locked
-      ? `✅ *${handle} draft passed auto-compliance* — locked for 1-click approval & ad handoff (90-day usage window).`
-      : `↩️ *${handle} draft auto-bounced* (${issues.length} issue${issues.length === 1 ? "" : "s"}):\n${issues.map((x, i) => `• ${i + 1}. ${x}`).join("\n")}`,
+      ? "*Clean cut from " + hCode + "* — no claim, disclosure, or competitor flags. Ready for paid ads (90-day usage window)."
+      : "*Sent " + hCode + "'s draft back* — " + issues.length + " fix" + (issues.length === 1 ? "" : "es") + " needed before review:\n" + issues.map((x) => "• " + x).join("\n"),
   };
 }
 
 export function buildM3DraftApprovalBlocks(handle: string, draftPreview: string): unknown[] {
-  const cleanHandle = handle.startsWith("@") ? handle : `@${handle}`;
+  const cleanHandle = handle.startsWith("@") ? handle : "@" + handle;
+  const hCode = fmtHandle(cleanHandle);
   return [
     {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `✅ *${cleanHandle} — Draft Passed Auto-Compliance (Locked)*\n>${draftPreview.slice(0, 220)}\n_90-day paid usage window ready · Zero payout until you click Mark Paid_`,
+        text: "*Clean cut from " + hCode + "* — ready for paid ads (90-day usage window).\n>" + draftPreview.slice(0, 220),
       },
     },
     {
@@ -472,16 +481,16 @@ export function buildM3DraftApprovalBlocks(handle: string, draftPreview: string)
       elements: [
         {
           type: "button",
-          text: { type: "plain_text", text: "Approve for Ads", emoji: true },
+          text: { type: "plain_text", text: "Approve for ads" },
           style: "primary",
-          action_id: `andria_m3_approve:${cleanHandle}`,
+          action_id: "andria_m3_approve:" + cleanHandle,
           value: cleanHandle,
         },
         {
           type: "button",
-          text: { type: "plain_text", text: "Mark Paid ($2,500)", emoji: true },
-          action_id: `andria_m4_paid:${cleanHandle}:2500`,
-          value: `${cleanHandle}|2500`,
+          text: { type: "plain_text", text: "Mark paid ($2,500)" },
+          action_id: "andria_m4_paid:" + cleanHandle + ":2500",
+          value: cleanHandle + ":2500",
         },
       ],
     },
@@ -494,19 +503,18 @@ export function buildSlackDay45Scorecard(
 ): string {
   const handles = [...new Set([...Object.keys(decisions), ...Object.keys(paidRecords)])];
   if (handles.length === 0) {
-    return "*Day-45 Graduation Scorecard*\nNo creator approvals or payouts recorded yet. Approve a creator from the carousel or run `Andria, mark paid @handle $2500` to populate the scorecard.";
+    return "*Creator scorecard* — nothing logged yet. Approve a creator or record a payout to start tracking.";
   }
   const totalPaid = Object.values(paidRecords).reduce((s, p) => s + p.amountUsd, 0);
   const lines = handles.map((h) => {
     const dec = decisions[h]?.decision ?? "approved";
     const paid = paidRecords[h];
-    const stage = paid ? `Paid ($${paid.amountUsd.toLocaleString("en-US")})` : dec === "approved" ? "Approved (10m hold)" : "Rejected";
-    const call = paid ? "*GRADUATE*" : dec === "approved" ? "*EXTEND*" : "*CUT*";
-    return `• *${h}* — ${stage} · Call: ${call}`;
+    const stage = paid ? "Paid ($" + paid.amountUsd.toLocaleString("en-US") + ")" : dec === "approved" ? "Approved" : "Passed";
+    const call = paid ? "Graduate" : dec === "approved" ? "Extend" : "Cut";
+    return "• " + fmtHandle(h) + " — " + stage + " · *" + call + "*";
   });
   return [
-    "*Day-45 Graduation Call Scorecard*",
-    `Creators tracked: ${handles.length} · Total Paid: $${totalPaid.toLocaleString("en-US")} · Zero unauthorized sends`,
+    "*Creator scorecard* — " + handles.length + " tracked, $" + totalPaid.toLocaleString("en-US") + " paid",
     ...lines,
   ].join("\n");
 }

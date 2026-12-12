@@ -131,7 +131,7 @@ describe("M3 Slack Auto-Compliance & M4 Paid/Scorecard", () => {
     const reloaded = new DurableActionGateStore(tmp);
     const card = buildSlackDay45Scorecard(reloaded.getDecisions(), reloaded.getPaidRecords());
     expect(card).toContain("@dr_test");
-    expect(card).toContain("GRADUATE");
+    expect(card).toContain("Graduate");
     fs.rmSync(tmp, { force: true });
   });
 });
