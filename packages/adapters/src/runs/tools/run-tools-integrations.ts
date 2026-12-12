@@ -43,6 +43,47 @@ export async function cloudAgentTool(ctx: RunContext, call: ToolCall) {
   );
 }
 
+const COMPOSIO_DOWNLOAD_URL_KEYS = new Set([
+  "s3url",
+  "s3_url",
+  "download_url",
+  "downloadUrl",
+  "file_url",
+  "fileUrl",
+  "presigned_url",
+  "presignedUrl",
+]);
+
+function isComposioPresignedDownloadUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase().endsWith(".r2.cloudflarestorage.com") &&
+      parsed.pathname.includes("/files/") &&
+      parsed.searchParams.has("X-Amz-Signature")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function collectComposioDownloadUrls(value: unknown, out = new Set<string>(), depth = 0): Set<string> {
+  if (depth > 8 || !value || typeof value !== "object") return out;
+  if (Array.isArray(value)) {
+    for (const item of value) collectComposioDownloadUrls(item, out, depth + 1);
+    return out;
+  }
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === "string" && COMPOSIO_DOWNLOAD_URL_KEYS.has(key) && isComposioPresignedDownloadUrl(entry)) {
+      const normalized = normalizedHttpUrl(entry);
+      if (normalized) out.add(normalized);
+    } else if (entry && typeof entry === "object") {
+      collectComposioDownloadUrls(entry, out, depth + 1);
+    }
+  }
+  return out;
+}
 export async function connectorTool(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot, thread, context } = ctx;
   const { name, args, effectKey, connectorCall } = call;
@@ -66,6 +107,11 @@ export async function connectorTool(ctx: RunContext, call: ToolCall) {
       }
       if (event.type === "result") {
         result = event.data;
+        if (connectorCall.route?.connectorId === "composio") {
+          for (const url of collectComposioDownloadUrls(event.data)) {
+            ctx.trust.searchResultUrls.add(url);
+          }
+        }
         const logIds = collectLogIds(event.data);
         for (const logId of logIds) {
           await deps.events.append({
