@@ -9,6 +9,8 @@ import {
   HOLD_WINDOW_MS,
   buildDay0ConnectSummary,
   buildOnboardingSwarmPrompt,
+  buildViktorGrowthAnalystPrompt,
+  isGrowthAnalyticsQuestion,
   buildSlackDay45Scorecard,
   evaluateCreatorDueDiligence,
   checkDraftComplianceWithMcp,
@@ -346,5 +348,17 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     });
     expect(msg).toContain("Approved for PAUSED Zernio launch");
     expect(msg).toContain("encrypted Zernio MCP connection");
+  });
+});
+
+describe("Viktor-grade growth analyst routing", () => {
+  it("routes natural-language angle/CAC questions to Zernio-first growth analyst format without touching commands", () => {
+    expect(isGrowthAnalyticsQuestion("<@U0CRSBCBCP7> whats my best performing angles in superpower")).toBe(true);
+    expect(isGrowthAnalyticsQuestion("Andria, autonomy")).toBe(false);
+    expect(isGrowthAnalyticsQuestion("hello there")).toBe(false);
+    const prompt = buildViktorGrowthAnalystPrompt("whats my best performing angles in superpower");
+    expect(prompt).toContain("Zernio Meta Ads");
+    expect(prompt).toContain("Do NOT download files from Google Drive");
+    expect(prompt).toContain(">=20 conversion minimum");
   });
 });
