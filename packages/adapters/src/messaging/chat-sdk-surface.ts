@@ -22,6 +22,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
+import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
 export function messagingAddresses(
@@ -361,13 +362,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       const threadId = toAdapterThreadId(mounted, request.threadId);
       const postOnce = mounted.platform.postOnce;
       const sent =
-        postOnce && request.idempotencyKey && !attachment
-          ? await postOnce(threadId, text, request.idempotencyKey)
-          : await mounted.chat
-              .thread(threadId)
-              .post(
-                attachment ? attachmentMessage(outbound?.photo, request.body, attachment) : text,
-              );
+        mounted.platform.provider === "slack" &&
+        !attachment &&
+        request.body.includes("[CREATOR_ACTION:")
+          ? await mounted.platform.adapter.postMessage(threadId, request.body)
+          : postOnce && request.idempotencyKey && !attachment
+            ? await postOnce(threadId, text, request.idempotencyKey)
+            : await mounted.chat
+                .thread(threadId)
+                .post(
+                  attachment ? attachmentMessage(outbound?.photo, request.body, attachment) : text,
+                );
       const handle = "id" in sent && typeof sent.id === "string" ? sent.id : "";
       const transport =
         "transport" in sent && typeof sent.transport === "string" ? sent.transport : undefined;
@@ -405,7 +410,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const { platform } = mounted;
     const adapterThreadId = toAdapterThreadId(mounted, threadId);
     const sends: Record<MessagingReceipt, () => Promise<void>> = {
-      typing: () => platform.adapter.startTyping(adapterThreadId),
+      typing: () => platform.adapter.startTyping(adapterThreadId, handle),
       reaction: () => platform.adapter.addReaction(adapterThreadId, handle, "eyes"),
     };
     // The Chat SDK adapter API takes no abort signal, so the underlying
@@ -527,6 +532,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     if (body === null) {
       return new Response("Payload too large", { status: 413 });
     }
+    if (platform.provider === "slack" && body.startsWith("payload=")) {
+      const handled = await this.handleSlackBlockAction(mounted, body);
+      if (handled) return handled;
+    }
     const forwarded = hasBody
       ? new Request(request.url, { method: request.method, headers: request.headers, body })
       : request;
@@ -565,6 +574,149 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       for (const status of platform.peekStatuses(payload)) await this.sink?.(status);
     }
     return response;
+  }
+
+
+  private async handleSlackBlockAction(
+    mounted: MountedPlatform,
+    body: string,
+  ): Promise<Response | null> {
+    const rawPayload = new URLSearchParams(body).get("payload");
+    if (!rawPayload) return null;
+    const payload = parseJson(rawPayload) as {
+      type?: string;
+      team?: { id?: string };
+      user?: { id?: string; name?: string; username?: string };
+      channel?: { id?: string; type?: string };
+      message?: { ts?: string; thread_ts?: string; blocks?: Array<Record<string, unknown>> };
+      response_url?: string;
+      actions?: Array<{ action_id?: string; value?: string; block_id?: string }>;
+    } | null;
+    if (!payload || payload.type !== "block_actions" || !Array.isArray(payload.actions)) {
+      return null;
+    }
+    const action = payload.actions[0];
+    const actionId = action?.action_id;
+    const rawValue = action?.value;
+    const userId = payload.user?.id;
+    const channelId = payload.channel?.id;
+    if (!actionId || !rawValue || !userId || !channelId) {
+      return new Response("", { status: 200 });
+    }
+
+    // 1. Interactive photo carousel buttons (Prev / Next / Approve / Reject)
+    if (actionId.startsWith("creator_carousel_")) {
+      const parsed = parseJson(rawValue) as { id?: string; idx?: number; handle?: string } | null;
+      const state = parsed?.id ? creatorCarouselStore.get(parsed.id) : undefined;
+      if (!state) {
+        return new Response("", { status: 200 });
+      }
+      const total = state.cards.length;
+      if (actionId === "creator_carousel_prev") {
+        state.index = (state.index - 1 + total) % total;
+      } else if (actionId === "creator_carousel_next") {
+        state.index = (state.index + 1) % total;
+      } else if (actionId === "creator_carousel_approve" || actionId === "creator_carousel_reject") {
+        const approved = actionId === "creator_carousel_approve";
+        const targetIdx = typeof parsed?.idx === "number" ? parsed.idx : state.index;
+        const card = state.cards[targetIdx];
+        if (card) {
+          card.decision = approved ? "approved" : "rejected";
+          // Auto-advance to the next undecided creator card if one exists
+          const nextUndecided = state.cards.findIndex((c, i) => i > state.index && !c.decision);
+          const wrapUndecided = state.cards.findIndex((c) => !c.decision);
+          if (nextUndecided >= 0) state.index = nextUndecided;
+          else if (wrapUndecided >= 0) state.index = wrapUndecided;
+        }
+      }
+
+      if (payload.response_url) {
+        const blocks = buildCreatorCarouselBlocks(state);
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({ replace_original: true, blocks }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+
+      if (actionId === "creator_carousel_approve" || actionId === "creator_carousel_reject") {
+        const approved = actionId === "creator_carousel_approve";
+        const handle = parsed?.handle ?? "";
+        const approvedCount = state.cards.filter((c) => c.decision === "approved").length;
+        const rejectedCount = state.cards.filter((c) => c.decision === "rejected").length;
+        const remainingCount = total - approvedCount - rejectedCount;
+        const isDirect = channelId.startsWith("D") || payload.channel?.type === "im";
+        const threadTs = payload.message?.thread_ts;
+        const adapterThreadId = threadTs ? `slack:${channelId}:${threadTs}` : `slack:${channelId}`;
+        const fromLabel = payload.user?.name || payload.user?.username || null;
+        const event: MessagingInboundMessage = {
+          type: "message",
+          provider: "slack",
+          handle: `${payload.message?.ts ?? Date.now()}-${actionId}-${handle}`,
+          threadId: toProviderThreadId(mounted, adapterThreadId),
+          isDirect,
+          from: userId,
+          fromLabel: fromLabel === userId ? null : fromLabel,
+          channelName: null,
+          participants: [],
+          content: `Slack carousel button clicked: ${approved ? "APPROVED" : "REJECTED"} ${handle} (zero outreach). Current batch: ${approvedCount} approved, ${rejectedCount} rejected, ${remainingCount} remaining. Keep reply to 1 short line unless the batch is finished.`,
+          mediaUrl: null,
+          ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+          conversationKey: channelId,
+          replyThreadId: threadTs ?? null,
+          ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+        };
+        await this.sink?.(event);
+      }
+      return new Response("", { status: 200 });
+    }
+
+    // 2. Legacy stacked creator buttons
+    if (actionId !== "creator_approve" && actionId !== "creator_reject") {
+      return new Response("", { status: 200 });
+    }
+    const handle = rawValue;
+    const approved = actionId === "creator_approve";
+    const statusLine = approved
+      ? `✅ *Approved* ${handle} by <@${userId}> (zero outreach)`
+      : `❌ *Rejected* ${handle} by <@${userId}>`;
+    if (payload.response_url && Array.isArray(payload.message?.blocks)) {
+      const updatedBlocks = payload.message.blocks.map((block) =>
+        action.block_id && block.block_id === action.block_id
+          ? { type: "context", elements: [{ type: "mrkdwn", text: statusLine }] }
+          : block,
+      );
+      await fetch(payload.response_url, {
+        method: "POST",
+        headers: { "content-type": "application/json; charset=utf-8" },
+        body: JSON.stringify({ replace_original: true, blocks: updatedBlocks }),
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => undefined);
+    }
+    const isDirect = channelId.startsWith("D") || payload.channel?.type === "im";
+    const threadTs = payload.message?.thread_ts;
+    const adapterThreadId = threadTs ? `slack:${channelId}:${threadTs}` : `slack:${channelId}`;
+    const fromLabel = payload.user?.name || payload.user?.username || null;
+    const event: MessagingInboundMessage = {
+      type: "message",
+      provider: "slack",
+      handle: `${payload.message?.ts ?? Date.now()}-${actionId}-${handle}`,
+      threadId: toProviderThreadId(mounted, adapterThreadId),
+      isDirect,
+      from: userId,
+      fromLabel: fromLabel === userId ? null : fromLabel,
+      channelName: null,
+      participants: [],
+      content: `Slack button clicked: ${approved ? "APPROVED" : "REJECTED"} ${handle} (zero outreach). Update the Scoreboard (X/5) and record this decision.`,
+      mediaUrl: null,
+      ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+      conversationKey: channelId,
+      replyThreadId: threadTs ?? null,
+      ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+    };
+    await this.sink?.(event);
+    return new Response("", { status: 200 });
   }
 
   private toInbound(

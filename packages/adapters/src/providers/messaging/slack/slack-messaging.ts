@@ -36,18 +36,84 @@ export const slackMessaging = defineMessagingPlatform({
       boundInboundMarkdown(slack);
       // Slack's reactions.add fails with already_reacted when a replayed inbound reacts twice.
       const addReaction = slack.addReaction.bind(slack);
+      const origPostMessage = slack.postMessage.bind(slack);
+      const activeStatusTs = new Map<string, string>();
+      const setAssistantStatus = async (channelId: string, threadTs: string, status: string) => {
+        await fetch("https://slack.com/api/assistant.threads.setStatus", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${env.slackBotToken}`,
+            "content-type": "application/json; charset=utf-8",
+          },
+          body: JSON.stringify({ channel_id: channelId, thread_ts: threadTs, status }),
+          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
+        }).catch(() => undefined);
+      };
+      const clearStatusForThread = async (threadId: string) => {
+        const parts = threadId.split(":");
+        const channelId = parts[1];
+        if (!channelId) return;
+        const ts = parts[2] || activeStatusTs.get(channelId);
+        if (!ts) return;
+        activeStatusTs.delete(channelId);
+        await setAssistantStatus(channelId, ts, "");
+      };
       Object.assign(slack, {
         addReaction: (threadId, messageId, emoji) =>
           addReaction(threadId, messageId, emoji).catch((error: unknown) => {
             if (slackPlatformError(error) !== "already_reacted") throw error;
           }),
-      } satisfies Pick<Adapter, "addReaction">);
+        startTyping: async (threadId: string, status?: string) => {
+          const parts = threadId.split(":");
+          const channelId = parts[1];
+          const threadTs = parts[2] || status;
+          if (!channelId || !threadTs) return;
+          activeStatusTs.set(channelId, threadTs);
+          await setAssistantStatus(channelId, threadTs, "is thinking...");
+        },
+        postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
+          try {
+            const msgObj = typeof message === "string" ? null : asRecord(message);
+            const bodyText =
+              typeof message === "string"
+                ? message
+                : stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "";
+            if (!bodyText.includes("[CREATOR_ACTION:")) {
+              return await origPostMessage(threadId, message);
+            }
+            const parts = threadId.split(":");
+            const channelId = parts[1];
+            const threadTs = parts[2];
+            if (!channelId) return await origPostMessage(threadId, message);
+            const blocks = buildCreatorActionBlocks(bodyText);
+            const res = await fetch("https://slack.com/api/chat.postMessage", {
+              method: "POST",
+              headers: {
+                authorization: `Bearer ${env.slackBotToken}`,
+                "content-type": "application/json; charset=utf-8",
+              },
+              body: JSON.stringify({
+                channel: channelId,
+                ...(threadTs ? { thread_ts: threadTs } : {}),
+                text: bodyText.replace(/\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g, "$1 — $2"),
+                blocks,
+              }),
+              signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
+            });
+            const data = (await res.json().catch(() => ({}))) as { ok?: boolean; ts?: string };
+            if (!res.ok || !data.ok) return await origPostMessage(threadId, message);
+            return { id: data.ts ?? "", threadId, raw: data };
+          } finally {
+            await clearStatusForThread(threadId);
+          }
+        },
+      } satisfies Pick<Adapter, "addReaction" | "startTyping" | "postMessage">);
       return slack;
     });
     return {
       provider: "slack",
       outbound: slackOutbound,
-      capabilities: { direct: true, groups: true, receipt: "reaction" },
+      capabilities: { direct: true, groups: true, receipt: "typing" },
       adapter,
       fetchChannelName: slackChannelNames(adapter),
       enrichTeamRoom: enrichSlackTeamRoom,
@@ -164,4 +230,163 @@ function slackPlatformError(error: unknown): string | undefined {
   const record = asRecord(error);
   if (record?.code !== "slack_webapi_platform_error") return undefined;
   return stringField(asRecord(record.data) ?? {}, "error");
+}
+
+const CREATOR_ACTION_RE = /^\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^|\]]*)\|?([^\]]*)\]$/;
+
+export interface CreatorCarouselCard {
+  handle: string;
+  summary: string;
+  url: string;
+  imageUrl?: string;
+  decision?: "approved" | "rejected";
+}
+
+export interface CreatorCarouselState {
+  id: string;
+  title: string;
+  cards: CreatorCarouselCard[];
+  index: number;
+  frozen?: boolean;
+}
+
+export const creatorCarouselStore = new Map<string, CreatorCarouselState>();
+
+const DEFAULT_THUMB_BASE =
+  process.env.CREATOR_THUMB_BASE_URL?.trim() ||
+  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/creator-thumbs` : "");
+
+function defaultThumbForHandle(handle: string): string {
+  const clean = handle.replace(/^@/, "").trim().toLowerCase();
+  return `${DEFAULT_THUMB_BASE}/${clean}.jpg`;
+}
+
+export function buildCreatorCarouselBlocks(state: CreatorCarouselState): unknown[] {
+  const total = state.cards.length;
+  const approvedCount = state.cards.filter((c) => c.decision === "approved").length;
+  const rejectedCount = state.cards.filter((c) => c.decision === "rejected").length;
+  const remainingCount = total - approvedCount - rejectedCount;
+
+  const elements = state.cards.slice(0, 10).map((card, idx) => {
+    const imgUrl = card.imageUrl || defaultThumbForHandle(card.handle);
+    const titleLink = card.url ? `<${card.url}|${card.handle}>` : card.handle;
+    const parts = card.summary.split(" · ");
+    const subtitleText = parts.slice(0, 3).join(" · ").slice(0, 150) || "GLP-1 Candidate";
+    const detailText = (parts.slice(3).join(" · ") || card.summary).slice(0, 150);
+    const decisionLine =
+      card.decision === "approved"
+        ? "\n✅ Approved (zero outreach)"
+        : card.decision === "rejected"
+          ? "\n❌ Rejected"
+          : "";
+    const val = JSON.stringify({ id: state.id, idx, handle: card.handle });
+    const actions = card.decision
+      ? [
+          {
+            type: "button",
+            text: {
+              type: "plain_text",
+              text: card.decision === "approved" ? "Approved ✓" : "Rejected ✗",
+              emoji: false,
+            },
+            ...(card.decision === "approved" ? { style: "primary" } : { style: "danger" }),
+            action_id:
+              card.decision === "approved"
+                ? "creator_carousel_reject"
+                : "creator_carousel_approve",
+            value: val,
+          },
+        ]
+      : [
+          {
+            type: "button",
+            text: { type: "plain_text", text: "Reject", emoji: false },
+            style: "danger",
+            action_id: "creator_carousel_reject",
+            value: val,
+          },
+          {
+            type: "button",
+            text: { type: "plain_text", text: "Approve", emoji: false },
+            style: "primary",
+            action_id: "creator_carousel_approve",
+            value: val,
+          },
+        ];
+
+    return {
+      type: "card",
+      block_id: `carousel-${state.id}-${idx}`,
+      hero_image: {
+        type: "image",
+        image_url: imgUrl,
+        alt_text: `${card.handle} preview`,
+      },
+      title: {
+        type: "mrkdwn",
+        text: titleLink.slice(0, 150),
+        verbatim: false,
+      },
+      subtitle: {
+        type: "mrkdwn",
+        text: subtitleText,
+        verbatim: false,
+      },
+      body: {
+        type: "mrkdwn",
+        text: `${detailText}${decisionLine}`.slice(0, 200),
+        verbatim: false,
+      },
+      actions,
+    };
+  });
+
+  return [
+    {
+      type: "header",
+      text: {
+        type: "plain_text",
+        text: state.title.slice(0, 150),
+      },
+    },
+    {
+      type: "context",
+      elements: [
+        {
+          type: "mrkdwn",
+          text: `*Scoreboard:* Approved *${approvedCount}/5* · Rejected ${rejectedCount} · Remaining ${remainingCount} · ${state.frozen ? '🛑 LANE FROZEN (Andria, stop)' : '10-min hold · Zero outreach'}`,
+        },
+      ],
+    },
+    {
+      type: "carousel",
+      block_id: `creator_carousel_${state.id}`,
+      elements,
+    },
+  ];
+}
+
+function buildCreatorActionBlocks(body: string): unknown[] {
+  const cards: CreatorCarouselCard[] = [];
+  let title = "GLP-1 Creator Review";
+  for (const rawLine of body.split("\n")) {
+    const trimmed = rawLine.trim();
+    const match = CREATOR_ACTION_RE.exec(trimmed);
+    if (match) {
+      const handle = match[1]!.trim();
+      const summary = match[2]!.trim();
+      const url = match[3]!.trim();
+      const imageUrl = match[4]?.trim() || defaultThumbForHandle(handle);
+      cards.push({ handle, summary, url, imageUrl });
+    } else if (trimmed && title === "GLP-1 Creator Review" && !trimmed.startsWith("Scoreboard")) {
+      title = trimmed.replace(/^#+\s*/, "").replace(/\*/g, "").slice(0, 90);
+    }
+  }
+  if (cards.length === 0) {
+    return [{ type: "section", text: { type: "mrkdwn", text: body } }];
+  }
+  const id = Math.random().toString(36).slice(2, 10);
+  const state: CreatorCarouselState = { id, title, cards, index: 0 };
+  creatorCarouselStore.set(id, state);
+  return buildCreatorCarouselBlocks(state);
 }
