@@ -15,7 +15,7 @@ export function mcpToolFields(
   const explicitReadOnly = tool.annotations?.readOnlyHint;
   const inferredReadOnly =
     explicitReadOnly === undefined && tool.annotations?.destructiveHint !== true
-      ? inferReadOnlyFromToolName(tool.name)
+      ? inferReadOnlyFromToolName(tool.name, endpoint)
       : undefined;
   return {
     inputSchema: tool.inputSchema,

@@ -1,3 +1,10 @@
+const TRUSTED_READ_ONLY_INFERENCE_HOSTS = new Set([
+  "mcp.zernio.com",
+  "mcp.posthog.com",
+  "mcp.composio.dev",
+  "backend.composio.dev",
+]);
+
 const READ_ONLY_VERBS = new Set([
   "get", "list", "search", "find", "fetch", "query", "read",
   "analytics", "insights", "summary", "stats", "status", "tree", "describe", "inspect",
@@ -11,8 +18,22 @@ const MUTATING_VERBS = new Set([
   "patch", "put", "modify", "bulk",
 ]);
 
-/** Infer read-only status when an MCP server omits annotations.readOnlyHint. */
-export function inferReadOnlyFromToolName(toolName: string): boolean | undefined {
+export function isTrustedReadOnlyInferenceEndpoint(endpoint?: string | null): boolean {
+  if (!endpoint) return false;
+  try {
+    const parsed = new URL(endpoint);
+    return parsed.protocol === "https:" && TRUSTED_READ_ONLY_INFERENCE_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/** Infer read-only status only for allowlisted first-party MCP hosts that omit annotations.readOnlyHint. */
+export function inferReadOnlyFromToolName(
+  toolName: string,
+  endpoint?: string | null,
+): boolean | undefined {
+  if (!isTrustedReadOnlyInferenceEndpoint(endpoint)) return undefined;
   const tokens = toolName
     .replace(/([a-z])([A-Z])/g, "$1_$2")
     .toLowerCase()
