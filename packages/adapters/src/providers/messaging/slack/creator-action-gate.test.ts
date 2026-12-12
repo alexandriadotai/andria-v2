@@ -391,4 +391,43 @@ describe("Visual Slack Block Kit renderer (tables, charts, dividers, caveats)", 
     expect(blocks.filter((b) => b.type === "table")).toHaveLength(1);
     expect(blocks.some((b) => b.type === "section")).toBe(true);
   });
+
+  it("preserves escaped pipes in campaign names and reports truncation on oversized tables or >50 blocks", () => {
+    const escaped = [
+      "| Campaign | Spend | CAC |",
+      "| --- | --- | --- |",
+      "| Prospecting \\| UGC | $12K | $210 |",
+    ].join("\n");
+    const blocks = buildSlackChartMessageBlocks(escaped) as Array<{
+      type: string;
+      rows?: Array<Array<{ text?: string }>>;
+    }>;
+    const table = blocks.find((b) => b.type === "table");
+    expect(table?.rows?.[1]?.[0]?.text).toBe("Prospecting | UGC");
+    expect(table?.rows?.[1]?.[2]?.text).toBe("$210");
+
+    const hugeRows = [
+      "| Row | Val |",
+      "| --- | --- |",
+      ...Array.from({ length: 105 }, (_, i) => `| R${i} | ${i} |`),
+    ].join("\n");
+    const hugeBlocks = buildSlackChartMessageBlocks(hugeRows) as Array<{
+      type: string;
+      rows?: Array<Array<{ text?: string }>>;
+    }>;
+    const hugeTable = hugeBlocks.find((b) => b.type === "table");
+    expect(hugeTable?.rows?.at(-1)?.[0]?.text).toContain("+7 more rows omitted");
+
+    const manySections = [
+      ...Array.from({ length: 55 }, (_, i) => `## Section ${i}`),
+      "Source caveat: Final attribution note.",
+    ].join("\n");
+    const capped = buildSlackChartMessageBlocks(manySections) as Array<{
+      type: string;
+      elements?: Array<{ text?: string }>;
+    }>;
+    expect(capped).toHaveLength(50);
+    expect(capped[48]?.elements?.[0]?.text).toContain("omitted to fit Slack's 50-block limit");
+    expect(capped[49]?.elements?.[0]?.text).toContain("Final attribution note");
+  });
 });

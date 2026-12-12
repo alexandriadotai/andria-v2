@@ -101,8 +101,23 @@ export function stripChartTags(body: string): string {
 }
 
 function splitMarkdownTableRow(line: string): string[] {
-  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
-  return trimmed.split("|").map((cell) => cell.trim());
+  const trimmed = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  const cells: string[] = [];
+  let cur = "";
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i]!;
+    if (ch === "\\" && trimmed[i + 1] === "|") {
+      cur += "|";
+      i++;
+    } else if (ch === "|") {
+      cells.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
 }
 
 function stripInlineMarkdown(cell: string): string {
@@ -131,14 +146,21 @@ function buildTableCell(raw: string, boldHeader: boolean): Record<string, unknow
 }
 
 function buildSlackTableBlock(headerCells: string[], bodyRows: string[][]): Record<string, unknown> | null {
-  const colCount = Math.min(20, headerCells.length);
-  if (colCount < 2 || bodyRows.length === 0) return null;
+  const colCount = headerCells.length;
+  if (colCount < 2 || colCount > 20 || bodyRows.length === 0) return null;
 
-  const normalizedRows = bodyRows.slice(0, 99).map((row) => {
+  const maxDataRows = 98;
+  const hiddenRows = Math.max(0, bodyRows.length - maxDataRows);
+  const visibleRows = bodyRows.slice(0, maxDataRows);
+  const normalizedRows = visibleRows.map((row) => {
     const padded = row.slice(0, colCount);
     while (padded.length < colCount) padded.push("—");
     return padded;
   });
+  if (hiddenRows > 0) {
+    const noticeRow = [`… (+${hiddenRows} more rows omitted)`, ...Array.from({ length: colCount - 1 }, () => "")];
+    normalizedRows.push(noticeRow);
+  }
 
   const columnSettings = Array.from({ length: colCount }, (_, colIdx) => {
     if (colIdx === 0) return { align: "left", is_wrapped: true };
@@ -307,6 +329,20 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
     textBuffer.push(rawLine);
   }
   flushText();
-  // Slack allows up to 50 blocks per message
-  return blocks.slice(0, 50);
+  // Slack allows up to 50 blocks per message; surface truncation explicitly and keep any trailing caveat
+  if (blocks.length <= 50) return blocks;
+  const lastBlock = blocks[blocks.length - 1] as { type?: string } | undefined;
+  const hasTrailingCaveat = lastBlock?.type === "context";
+  const noticeBlock = {
+    type: "context",
+    elements: [
+      {
+        type: "mrkdwn",
+        text: `_… ${blocks.length - (hasTrailingCaveat ? 48 : 49)} additional section(s) omitted to fit Slack's 50-block limit._`,
+      },
+    ],
+  };
+  return hasTrailingCaveat
+    ? [...blocks.slice(0, 48), noticeBlock, lastBlock]
+    : [...blocks.slice(0, 49), noticeBlock];
 }
