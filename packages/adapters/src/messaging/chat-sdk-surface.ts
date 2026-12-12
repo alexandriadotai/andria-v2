@@ -949,7 +949,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           return new Response("", { status: 200 });
         } else {
-          andriaActionGate.updateShippedAdStatus(shipId, "launched_paused");
+          andriaActionGate.updateShippedAdStatus(shipId, "approved_for_launch");
           statusLine = buildZernioPausedApprovalSummary(existing);
         }
       }

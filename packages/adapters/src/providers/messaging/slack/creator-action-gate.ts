@@ -959,7 +959,7 @@ export function evaluateCreatorQuote(
   const targetCacUsd = input.targetCacUsd && input.targetCacUsd > 0 ? input.targetCacUsd : 300;
 
   const expectedClicks = Math.round(expectedViews * ctr);
-  const expectedConversions = expectedViews === 0 ? 0 : Math.max(1, Math.round(expectedClicks * cvr));
+  const expectedConversions = Math.round(expectedClicks * cvr);
   const projectedCacUsd = expectedConversions === 0 ? Number.POSITIVE_INFINITY : Math.round(feeUsd / expectedConversions);
   const maxFlatFeeUsd = Math.round(expectedConversions * targetCacUsd);
 
@@ -1025,7 +1025,7 @@ export interface ShippedAdRecord {
   theme: string;
   hook: string;
   dailyBudgetUsd: number;
-  status: "queued" | "launched_paused" | "cancelled";
+  status: "queued" | "approved_for_launch" | "cancelled";
   createdBy: string;
   createdAt: string;
   updatedAt?: string;
@@ -1147,21 +1147,23 @@ export function parseQuoteCommand(rawText: string): QuoteCounterInput | null {
   const m = rawText
     .trim()
     .match(
-      /^andria[,:\s]+(?:quote|counter)\s+(@?[A-Za-z0-9._-]+)\s+\$?([0-9,]+(?:\.[0-9]+)?)(?:\s+([0-9,]+(?:\.[0-9]+)?)([km])?(?=[\s<]|$))?(?:\s+([0-9.]+)%?(?=[\s<]|$))?(?:\s+([0-9.]+)%?(?=[\s<]|$))?/i,
+      /^andria[,:\s]+(?:quote|counter)\s+(@?[A-Za-z0-9._-]+)\s+\$?([0-9,]+(?:\.[0-9]+)?)([km])?(?=[\s<]|$)(?:\s+([0-9,]+(?:\.[0-9]+)?)([km])?(?=[\s<]|$))?(?:\s+([0-9.]+)%?(?=[\s<]|$))?(?:\s+([0-9.]+)%?(?=[\s<]|$))?/i,
     );
   if (!m) return null;
   const handle = m[1]!;
-  const feeUsd = Number(m[2]!.replace(/,/g, ""));
+  const feeUnit = (m[3] ?? "").toLowerCase();
+  const feeMult = feeUnit === "m" ? 1_000_000 : feeUnit === "k" ? 1_000 : 1;
+  const feeUsd = Math.round(Number(m[2]!.replace(/,/g, "")) * feeMult);
   if (!Number.isFinite(feeUsd) || feeUsd <= 0) return null;
   let expectedViews: number | undefined;
-  if (m[3] !== undefined) {
-    const base = Number(m[3].replace(/,/g, ""));
-    const unit = (m[4] ?? "").toLowerCase();
+  if (m[4] !== undefined) {
+    const base = Number(m[4].replace(/,/g, ""));
+    const unit = (m[5] ?? "").toLowerCase();
     const mult = unit === "m" ? 1_000_000 : unit === "k" ? 1_000 : 1;
     if (Number.isFinite(base) && base >= 0) expectedViews = Math.round(base * mult);
   }
-  const ctr = m[5] ? Number(m[5]) / 100 : undefined;
-  const cvr = m[6] ? Number(m[6]) / 100 : undefined;
+  const ctr = m[6] ? Number(m[6]) / 100 : undefined;
+  const cvr = m[7] ? Number(m[7]) / 100 : undefined;
   return { handle, feeUsd, expectedViews, ctr, cvr };
 }
 

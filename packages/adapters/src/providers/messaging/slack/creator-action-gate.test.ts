@@ -325,11 +325,16 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     expect(parsed).toEqual({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 12500, ctr: 0.015, cvr: 0.02 });
     const parsedM = parseQuoteCommand("Andria, counter @creator $25,000 1.2m");
     expect(parsedM?.expectedViews).toBe(1200000);
+    const parsedShorthand = parseQuoteCommand("Andria, quote @creator $6k 50k");
+    expect(parsedShorthand?.feeUsd).toBe(6000);
     const parsedZero = parseQuoteCommand("Andria, quote @creator $5000 0");
     expect(parsedZero?.expectedViews).toBe(0);
     const zeroEval = evaluateCreatorQuote(parsedZero!);
     expect(zeroEval.verdict).toBe("pass");
     expect(zeroEval.maxFlatFeeUsd).toBe(0);
+    const tinyViews = evaluateCreatorQuote({ handle: "@creator", feeUsd: 200, expectedViews: 20 });
+    expect(tinyViews.expectedConversions).toBe(0);
+    expect(tinyViews.verdict).toBe("pass");
   });
 
   it("hands off PAUSED launch cleanly to workspace Zernio MCP without reading process.env secrets", () => {
