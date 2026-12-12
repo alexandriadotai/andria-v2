@@ -162,6 +162,8 @@ export interface ActionGateSnapshot {
   paid?: Record<string, PaidRecord>;
   evals?: BrandEvalRule[];
   evalSeq?: number;
+  shippedAds?: ShippedAdRecord[];
+  shipSeq?: number;
 }
 
 function defaultStatePath(): string {
@@ -173,7 +175,7 @@ function defaultStatePath(): string {
 }
 
 function emptySnapshot(): ActionGateSnapshot {
-  return { frozen: false, frozenAt: null, frozenBy: null, carousels: {}, decisions: {}, evals: [], evalSeq: 0 };
+  return { frozen: false, frozenAt: null, frozenBy: null, carousels: {}, decisions: {}, evals: [], evalSeq: 0, shippedAds: [], shipSeq: 0 };
 }
 
 export class DurableActionGateStore {
@@ -198,6 +200,8 @@ export class DurableActionGateStore {
         paid: parsed.paid ?? {},
         evals: Array.isArray(parsed.evals) ? parsed.evals : [],
         evalSeq: typeof parsed.evalSeq === "number" ? parsed.evalSeq : (Array.isArray(parsed.evals) ? parsed.evals.length : 0),
+        shippedAds: Array.isArray(parsed.shippedAds) ? parsed.shippedAds : [],
+        shipSeq: typeof parsed.shipSeq === "number" ? parsed.shipSeq : (Array.isArray(parsed.shippedAds) ? parsed.shippedAds.length : 0),
       };
     } catch {
       return emptySnapshot();
@@ -398,6 +402,40 @@ export class DurableActionGateStore {
     if (!found) return;
     found.triggeredCount += 1;
     this.persist();
+  }
+
+  queueShippedAd(input: Omit<ShippedAdRecord, "id" | "status" | "createdAt">): ShippedAdRecord {
+    this.state.shippedAds = this.state.shippedAds ?? [];
+    const nextSeq = (this.state.shipSeq ?? this.state.shippedAds.length) + 1;
+    this.state.shipSeq = nextSeq;
+    const rec: ShippedAdRecord = {
+      ...input,
+      id: "SHIP-" + String(nextSeq).padStart(3, "0"),
+      status: "queued",
+      createdAt: new Date().toISOString(),
+    };
+    this.state.shippedAds.push(rec);
+    this.persist();
+    return rec;
+  }
+
+  getShippedAd(idRaw: string): ShippedAdRecord | undefined {
+    const target = idRaw.trim().toUpperCase();
+    return (this.state.shippedAds ?? []).find((s) => s.id.toUpperCase() === target);
+  }
+
+  updateShippedAdStatus(
+    idRaw: string,
+    status: ShippedAdRecord["status"],
+    externalAdId?: string,
+  ): ShippedAdRecord | null {
+    const found = this.getShippedAd(idRaw);
+    if (!found) return null;
+    found.status = status;
+    if (externalAdId) found.externalAdId = externalAdId;
+    found.updatedAt = new Date().toISOString();
+    this.persist();
+    return found;
   }
 
   getScoreboard() {
@@ -880,4 +918,227 @@ export function buildOnboardingSwarmPrompt(brandSlugRaw: string): string {
     "- Update/enrich the `" + slug + "` Creator Ontology Page in Andria with a timestamped 'Live Swarm Enrichment' section citing every source file/thread/query.",
     "- Reply in Slack with Viktor-style operator copy: 1-line headline verdict, bulleted 'What the swarm added to the ontology' (grouped by Gmail / Drive / PostHog with exact numbers), concrete next actions, and explicit source gaps.",
   ].join("\n");
+}
+
+export interface QuoteCounterInput {
+  handle: string;
+  feeUsd: number;
+  expectedViews?: number;
+  ctr?: number;
+  cvr?: number;
+  targetCacUsd?: number;
+}
+
+export interface QuoteCounterResult {
+  handle: string;
+  feeUsd: number;
+  expectedViews: number;
+  ctr: number;
+  cvr: number;
+  expectedClicks: number;
+  expectedConversions: number;
+  projectedCacUsd: number;
+  targetCacUsd: number;
+  maxFlatFeeUsd: number;
+  verdict: "accept" | "counter" | "pass";
+  evalViolations: string[];
+  counterOfferText: string;
+  slackSummary: string;
+}
+
+export function evaluateCreatorQuote(
+  input: QuoteCounterInput,
+  store: DurableActionGateStore = andriaActionGate,
+): QuoteCounterResult {
+  const handle = input.handle.startsWith("@") ? input.handle : "@" + input.handle;
+  const hCode = fmtHandle(handle);
+  const feeUsd = Math.max(1, Math.round(input.feeUsd));
+  const expectedViews = Math.max(1000, Math.round(input.expectedViews ?? 50_000));
+  const ctr = input.ctr && input.ctr > 0 && input.ctr < 1 ? input.ctr : 0.015;
+  const cvr = input.cvr && input.cvr > 0 && input.cvr < 1 ? input.cvr : 0.02;
+  const targetCacUsd = input.targetCacUsd && input.targetCacUsd > 0 ? input.targetCacUsd : 300;
+
+  const expectedClicks = Math.round(expectedViews * ctr);
+  const expectedConversions = Math.max(1, Math.round(expectedClicks * cvr));
+  const projectedCacUsd = Math.round(feeUsd / expectedConversions);
+  const maxFlatFeeUsd = Math.round(expectedConversions * targetCacUsd);
+
+  const payoutEval = evaluatePayoutEvals(feeUsd, store);
+  const evalViolations = payoutEval.violations;
+
+  let verdict: "accept" | "counter" | "pass";
+  if (evalViolations.length > 0 || projectedCacUsd > targetCacUsd * 2.5) {
+    verdict = projectedCacUsd > targetCacUsd * 2.5 ? "pass" : "counter";
+  } else if (projectedCacUsd <= targetCacUsd) {
+    verdict = "accept";
+  } else {
+    verdict = "counter";
+  }
+
+  const activeCaps = store
+    .listEvalRules()
+    .filter((r) => r.kind === "max_flat_fee" && typeof r.maxUsd === "number")
+    .map((r) => r.maxUsd!);
+  const capFloor = activeCaps.length > 0 ? Math.min(...activeCaps) : Number.POSITIVE_INFINITY;
+  const counterFee = Math.min(maxFlatFeeUsd, feeUsd, capFloor);
+  const kickerPerConv = Math.round(targetCacUsd * 0.4);
+  const counterOfferText =
+    verdict === "accept"
+      ? "Love the fit — we can lock $" + feeUsd.toLocaleString("en-US") + " flat for 90-day paid usage."
+      : "We would love to work together. Based on our CAC model, we can do $" +
+        counterFee.toLocaleString("en-US") +
+        " flat + $" +
+        kickerPerConv +
+        " per member above " +
+        expectedConversions +
+        " conversions (90-day paid usage).";
+
+  const verdictLabel =
+    verdict === "accept"
+      ? "ACCEPT — beats $" + targetCacUsd + " target CAC"
+      : verdict === "counter"
+        ? "COUNTER at $" + counterFee.toLocaleString("en-US") + " flat + $" + kickerPerConv + "/sub kicker"
+        : "PASS — " + (projectedCacUsd / targetCacUsd).toFixed(1) + "x above $" + targetCacUsd + " target CAC";
+
+  const lines = [
+    "*Quote check for " + hCode + ": " + verdictLabel + "*",
+    "• Quoted: $" + feeUsd.toLocaleString("en-US") + " flat · Assumed " + expectedViews.toLocaleString("en-US") + " views (" + (ctr * 100).toFixed(1) + "% CTR × " + (cvr * 100).toFixed(1) + "% CVR = " + expectedConversions + " subs)",
+    "• Projected CAC: *$" + projectedCacUsd.toLocaleString("en-US") + "* vs $" + targetCacUsd + " target · Max justified flat fee: *$" + maxFlatFeeUsd.toLocaleString("en-US") + "*",
+    ...evalViolations.map((v) => "• " + v),
+    "",
+    "*Ready-to-send reply:*",
+    ">" + counterOfferText,
+  ];
+
+  return {
+    handle, feeUsd, expectedViews, ctr, cvr,
+    expectedClicks, expectedConversions, projectedCacUsd,
+    targetCacUsd, maxFlatFeeUsd, verdict, evalViolations,
+    counterOfferText, slackSummary: lines.join("\n"),
+  };
+}
+
+export interface ShippedAdRecord {
+  id: string;
+  handle: string;
+  adName: string;
+  theme: string;
+  hook: string;
+  dailyBudgetUsd: number;
+  status: "queued" | "launched_paused" | "cancelled";
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+  externalAdId?: string;
+}
+
+function slugToken(raw: string, maxLen: number): string {
+  return (
+    raw
+      .replace(/^@+/, "")
+      .replace(/[^A-Za-z0-9]+/g, "")
+      .toUpperCase()
+      .slice(0, maxLen) || "CREATOR"
+  );
+}
+
+export function buildSuperpowerMetaAdName(input: {
+  handle: string;
+  theme: string;
+  hook: string;
+  seq?: number;
+  now?: Date;
+}): string {
+  const now = input.now ?? new Date();
+  const yy = String(now.getUTCFullYear()).slice(-2);
+  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(now.getUTCDate()).padStart(2, "0");
+  const code = String(input.seq ?? 1).padStart(4, "0");
+  const creator = slugToken(input.handle, 18);
+  const theme = slugToken(input.theme, 16);
+  const hook = slugToken(input.hook, 24);
+  return yy + mm + dd + "_VID_SP-" + code + "-B1H1-9x16_AG-" + creator + "_" + theme + "_UGC_NA_" + hook + "_[LP].mp4";
+}
+
+export function prepareMetaShipperLaunch(
+  input: {
+    handle: string;
+    theme: string;
+    hook: string;
+    dailyBudgetUsd?: number;
+    actor: string;
+  },
+  store: DurableActionGateStore = andriaActionGate,
+): { ok: true; record: ShippedAdRecord; blocks: unknown[]; slackSummary: string } | { ok: false; slackSummary: string } {
+  const handle = input.handle.startsWith("@") ? input.handle : "@" + input.handle;
+  const hCode = fmtHandle(handle);
+
+  if (store.isFrozen()) {
+    return {
+      ok: false,
+      slackSummary: "*Blocked MetaShipper for " + hCode + "* — lane is paused. Say `Andria, resume` first.",
+    };
+  }
+
+  const evalIssues = evaluateDraftEvals(input.theme + " " + input.hook, store);
+  const dd = evaluateCreatorDueDiligence({ handle, text: input.theme + " " + input.hook });
+  if (dd.verdict === "block") {
+    evalIssues.push("Remove the " + dd.findings.map((f) => f.match).join(", ") + " mention.");
+  }
+  if (evalIssues.length > 0) {
+    return {
+      ok: false,
+      slackSummary:
+        "*Blocked MetaShipper for " + hCode + "* — failed live compliance gate:\n" +
+        evalIssues.map((i) => "• " + i).join("\n"),
+    };
+  }
+
+  const dailyBudgetUsd = Math.max(20, Math.round(input.dailyBudgetUsd ?? 200));
+  const adName = buildSuperpowerMetaAdName({
+    handle,
+    theme: input.theme,
+    hook: input.hook,
+    seq: Object.keys(store.getDecisions()).length + 1,
+  });
+  const record = store.queueShippedAd({
+    handle,
+    adName,
+    theme: input.theme,
+    hook: input.hook,
+    dailyBudgetUsd,
+    createdBy: input.actor,
+  });
+
+  const slackSummary =
+    "*MetaShipper queued (`" + record.id + "`)* for " + hCode + " — launches *PAUSED* via Zernio ($" + dailyBudgetUsd + "/day)\n" +
+    "• Name: `" + adName + "`\n" +
+    "• Hook: \"" + input.hook + "\""
+
+  const blocks = [
+    {
+      type: "section",
+      text: { type: "mrkdwn", text: slackSummary },
+    },
+    {
+      type: "actions",
+      elements: [
+        {
+          type: "button",
+          text: { type: "plain_text", text: "Launch paused via Zernio" },
+          style: "primary",
+          action_id: "andria_ship_launch:" + record.id,
+          value: record.id,
+        },
+        {
+          type: "button",
+          text: { type: "plain_text", text: "Cancel" },
+          action_id: "andria_ship_cancel:" + record.id,
+          value: record.id,
+        },
+      ],
+    },
+  ];
+
+  return { ok: true, record, blocks, slackSummary };
 }
