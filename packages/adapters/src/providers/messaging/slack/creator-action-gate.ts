@@ -596,3 +596,40 @@ export async function checkDraftComplianceWithMcp(
   }
   return { ...evaluateSlackDraftCompliance(handle, draftText), source: "local_fallback" };
 }
+
+export function buildDay0ConnectSummary(brandSlugRaw: string): string {
+  const slug = brandSlugRaw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "brand";
+  const origin = (process.env.ALEXANDRIA_APP_URL ?? "https://app.alexandria.ai").replace(/\/+$/, "");
+  const sources: Array<{ label: string; tool: string; required: boolean }> = [
+    { label: "Meta Ads", tool: "zernio_mcp", required: true },
+    { label: "PostHog / Attribution", tool: "posthog_mcp", required: true },
+    { label: "Slack Workspace", tool: "slack", required: true },
+    { label: "Gmail", tool: "gmail", required: false },
+    { label: "Google Drive & Docs", tool: "googledrive", required: false },
+    { label: "Notion Brand Docs", tool: "notion", required: false },
+    { label: "Dub / Attribution Links", tool: "dub", required: false },
+  ];
+  const lines = sources.map(
+    (s) =>
+      "• *" +
+      s.label +
+      "*" +
+      (s.required ? " (required)" : "") +
+      " — <" +
+      origin +
+      "/api/onboarding/connect?tool=" +
+      s.tool +
+      "&brand=" +
+      encodeURIComponent(slug) +
+      "|Connect read-only>",
+  );
+  return [
+    "*Day-0 connect for `brand-" + slug + "`* (read-only on Day 1; tokens stay in the brand vault, rules compile to git):",
+    ...lines,
+    "Once Meta Ads + PostHog + Slack are linked, I'll run the 180-day swarm, open `brand-" + slug + "` with starter evals, and post your CAC breakdown here.",
+  ].join("\n");
+}

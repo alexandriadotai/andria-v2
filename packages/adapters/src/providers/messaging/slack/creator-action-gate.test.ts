@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   DurableActionGateStore,
   HOLD_WINDOW_MS,
+  buildDay0ConnectSummary,
   buildSlackDay45Scorecard,
   evaluateCreatorDueDiligence,
   checkDraftComplianceWithMcp,
@@ -195,5 +196,12 @@ describe("Slack inline charts", () => {
       if (prevTok === undefined) delete process.env.ALEXANDRIA_MCP_TOKEN;
       else process.env.ALEXANDRIA_MCP_TOKEN = prevTok;
     }
+  });
+
+  it("renders Day-0 read-only OAuth connect checklist for a brand", () => {
+    const summary = buildDay0ConnectSummary("Superpower Health");
+    expect(summary).toContain("brand-superpower-health");
+    expect(summary).toContain("/api/onboarding/connect?tool=zernio_mcp&brand=superpower-health");
+    expect(summary).toContain("read-only on Day 1");
   });
 });

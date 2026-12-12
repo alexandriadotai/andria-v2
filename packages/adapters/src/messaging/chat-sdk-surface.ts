@@ -23,7 +23,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { andriaActionGate, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
+import { andriaActionGate, buildDay0ConnectSummary, buildM3DraftApprovalBlocks, buildSlackDay45Scorecard, checkDraftComplianceWithMcp, issueCreatorLinkWithMcp } from "../providers/messaging/slack/creator-action-gate.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
@@ -349,6 +349,14 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
                 thread.id,
                 `Marked \`${rec.handle}\` paid (${rec.amountUsd.toLocaleString("en-US")} · Ref ${rec.reference}).`,
               )
+              .catch(() => undefined);
+            return;
+          }
+          const connectMatch = event.content.trim().match(/^andria[,:\s]+(?:connect\s+brand|onboard(?:\s+status)?)(?:\s+([A-Za-z0-9._-]+))?/i);
+          if (connectMatch) {
+            const slug = connectMatch[1] ?? "superpower";
+            await platform.adapter
+              .postMessage(thread.id, buildDay0ConnectSummary(slug))
               .catch(() => undefined);
             return;
           }
