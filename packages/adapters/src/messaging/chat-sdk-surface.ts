@@ -383,10 +383,11 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }
           if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(normalized)) {
             const card = buildAutonomyScoreboardCard(workspaceGate);
-            const posted = this.platform.postBlocks
-              ? await this.platform.postBlocks(channelId, card.text, card.blocks, rawThreadTs)
-              : false;
-            if (!posted) await thread.post(card.text);
+            const channelId = thread.id.split(":")[1];
+            const posted = channelId && platform.postBlocks ? await platform.postBlocks(channelId, card.text, card.blocks) : false;
+            if (!posted) {
+              await platform.adapter.postMessage(thread.id, card.text).catch(() => undefined);
+            }
             return;
           }
           if (/^andria[,:\s]+(?:act\s+on\s+)?insights?\b|^andria[,:\s]+insight\s+actions?\b/i.test(normalized)) {
