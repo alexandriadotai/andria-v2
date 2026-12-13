@@ -3,6 +3,14 @@ import {
   runBrandHillClimb,
 } from "../providers/messaging/slack/outcome-hill-climber.js";
 import {
+  buildTrybeManifestCsv,
+  createDurableUploadBatch,
+  executeResumableBatchUpload,
+  formatDurableBatchSlackMarkdown,
+  getDurableBatchJob,
+  listDurableBatchJobs,
+} from "../providers/messaging/slack/batch-upload-pipeline.js";
+import {
   allocateAdGroups,
   applyHumanAdOverride,
   deterministicComplianceCheck,
@@ -493,6 +501,54 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               reason: reason!.trim(),
               actor: event.fromLabel ?? event.from,
             });
+  // Bulk 1,000-ads/week Upload Pipeline commands:
+  const firstLine = trimmed.split(/\r?\n/)[0]?.trim() ?? trimmed;
+  const csvBody = trimmed.includes("\n") ? trimmed.slice(trimmed.indexOf("\n") + 1).trim() : "";
+  const uploadBatchMatch = firstLine.match(/^andria[,:\s]+upload\s+batch(?:\s+([a-z0-9_-]+))?(?:\s+(\d+))?$/i);
+  if (uploadBatchMatch) {
+    const brand = (uploadBatchMatch[1] ?? "canva-print").toLowerCase();
+    const count = uploadBatchMatch[2] ? Math.max(10, Math.min(2000, Number(uploadBatchMatch[2]))) : 1000;
+    const { job } = await createDurableUploadBatch({
+      workspaceId: wsId,
+      brandSlug: brand,
+      csvText: csvBody.includes(",") ? csvBody : undefined,
+      syntheticCount: count,
+    });
+    return formatDurableBatchSlackMarkdown(job);
+  }
+  const launchOrResumeMatch = firstLine.match(/^andria[,:\s]+(launch|resume)\s+batch\s+([a-z0-9_-]+)$/i);
+  if (launchOrResumeMatch) {
+    const batchId = launchOrResumeMatch[2]!;
+    try {
+      const updated = await executeResumableBatchUpload({
+        workspaceId: wsId,
+        batchId,
+        actor: event.fromLabel ?? event.from,
+      });
+      const manifestPreview = buildTrybeManifestCsv(updated).split("\n").slice(0, 4).join("\n");
+      return formatDurableBatchSlackMarkdown(updated) + "\n\n**Trybe Manifest Preview (first 3 rows):**\n\`\`\`csv\n" + manifestPreview + "\n\`\`\`";
+    } catch (err) {
+      return `**Batch upload error:** ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+  const batchStatusMatch = firstLine.match(/^andria[,:\s]+batch\s+status(?:\s+([a-z0-9_-]+))?$/i);
+  if (batchStatusMatch) {
+    const id = batchStatusMatch[1];
+    if (id) {
+      const job = getDurableBatchJob(wsId, id);
+      return job ? formatDurableBatchSlackMarkdown(job) : `No batch job found with ID \`${id}\`.`;
+    }
+    const jobs = listDurableBatchJobs(wsId).slice(0, 5);
+    if (jobs.length === 0) return "No bulk ad upload batches recorded yet. Run `Andria, upload batch canva-print 1000`.";
+    return [
+      "**Recent Bulk Ad Upload Batches:**",
+      "",
+      "| Batch ID | Brand | Status | Allocated | Verified PAUSED |",
+      "| :--- | :--- | :--- | ---: | ---: |",
+      ...jobs.map((j) => `| ${j.batchId} | ${j.brandSlug} | ${j.status.toUpperCase()} | ${j.allocatedCount} | ${j.ads.filter((a) => a.status === "verified_paused").length} |`),
+    ].join("\n");
+  }
+
             const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
             await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
