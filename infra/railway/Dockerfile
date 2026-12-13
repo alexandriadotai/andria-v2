@@ -8,7 +8,7 @@ RUN corepack enable
 RUN npm install --global --ignore-scripts npm@11.21.2 && npm cache clean --force
 WORKDIR /app
 COPY --chmod=755 . .
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --filter . --filter @rakazo/api... --filter @rakazo/worker... --filter @rakazo/web...
 RUN pnpm --filter @rakazo/db generate
 RUN pnpm --filter @rakazo/api --filter @rakazo/worker build
 RUN RAKAZO_ALLOW_DEV_SECRETS=1 pnpm --filter @rakazo/web build

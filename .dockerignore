@@ -48,3 +48,20 @@ verify-report
 .playwright-cli
 .deploy.lock
 .last-deployed-revision
+
+# P5/P6: Exclude unused forked surfaces from Railway build context (~373k LOC)
+apps/mobile/**
+!apps/mobile/package.json
+apps/desktop/**
+!apps/desktop/package.json
+apps/exact/**
+!apps/exact/package.json
+apps/www/**
+!apps/www/package.json
+apps/cli/**
+!apps/cli/package.json
+packages/testkit/**
+!packages/testkit/package.json
+**/*.test.ts
+**/*.test.tsx
+**/*.property.test.ts
