@@ -294,7 +294,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         if (platform.provider === "slack" && event.type === "message") {
           const rawMsg = message.raw as { team?: string; team_id?: string } | undefined;
           const workspaceGate = getActionGateForWorkspace(rawMsg?.team ?? rawMsg?.team_id);
-          const normalized = event.content.trim().toLowerCase();
+          const commandText = event.content.replace(/\s*\*Sent using\*\s*<@[^>]+>\s*$/i, "").trim();
+          const normalized = commandText.toLowerCase();
           if (/^andria[,:\s]+stop\b/.test(normalized)) {
             const frozen = workspaceGate.freezeLane(event.fromLabel ?? event.from);
             await platform.adapter
@@ -409,7 +410,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const logEventMatch = event.content.trim().match(/^andria[,:\s]+log\s+event\s+([a-z0-9._-]+)\s*\|\s*(price_change|offer_change|landing_page|budget_shift|policy)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/i);
+          const logEventMatch = commandText.match(/^andria[,:\s]+log\s+event\s+([a-z0-9._-]+)\s*\|\s*(price_change|offer_change|landing_page|budget_shift|policy)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/i);
           if (logEventMatch) {
             const [, brandSlug, rawType, effectiveAt, summary] = logEventMatch;
             const brain = getBrandBrainStore(workspaceKey);
