@@ -3,6 +3,8 @@ const TRUSTED_READ_ONLY_INFERENCE_HOSTS = new Set([
   "mcp.posthog.com",
   "mcp.composio.dev",
   "backend.composio.dev",
+  "connect.composio.dev",
+  "app.composio.dev",
 ]);
 
 const READ_ONLY_VERBS = new Set([

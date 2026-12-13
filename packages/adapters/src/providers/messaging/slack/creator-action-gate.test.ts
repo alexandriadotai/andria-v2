@@ -316,6 +316,10 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     expect(inferReadOnlyFromToolName("ad_campaigns_pause", zernio)).toBe(false);
     expect(inferReadOnlyFromToolName("posts_create", zernio)).toBe(false);
     expect(inferReadOnlyFromToolName("email_send", zernio)).toBe(false);
+    expect(inferReadOnlyFromToolName("googledrive__find_file", "https://connect.composio.dev/mcp")).toBe(true);
+    expect(inferReadOnlyFromToolName("googledrive__find_file", "https://app.composio.dev/tool_router/v3/trs_demo/mcp")).toBe(true);
+    expect(inferReadOnlyFromToolName("gmail_send_email", "https://connect.composio.dev/mcp")).toBe(false);
+    expect(inferReadOnlyFromToolName("posthog__mcp_exec", "https://mcp.posthog.com/mcp")).toBeUndefined();
     expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", "https://untrusted.example.com/mcp")).toBeUndefined();
     expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree")).toBeUndefined();
   });
