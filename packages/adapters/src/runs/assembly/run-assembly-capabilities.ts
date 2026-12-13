@@ -4,12 +4,12 @@ import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
+  growthAnalyticsSurfaceNote,
   HELPER_RESULT_TRIGGER,
   isAppConnectionFollowUp,
   isCallClientNonce,
   isOwnerStartedRun,
   messagingChannelPrivacyBlock,
-  growthAnalyticsSurfaceNote,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
 } from "@rakazo/core";
@@ -520,12 +520,7 @@ export async function resolveRunCapabilities(
       growthAnalyticsSurfaceNote(),
       (() => {
         try {
-          const evts = getIndexedBusinessEventsForBrand("superpower", run.spaceId);
-          if (evts.length === 0) return null;
-          return [
-            "INDEXED BUSINESS EVENTS & CONFOUNDS (check before crediting creative or ad spend):",
-            ...evts.map((e) => `- ${e.effectiveAt} [${e.eventType}] ${e.summary} (source: ${e.source})`),
-          ].join("\n");
+          return formatBrandBrainContextForWorkspace(run.spaceId);
         } catch {
           return null;
         }
