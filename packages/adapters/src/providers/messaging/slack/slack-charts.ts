@@ -485,10 +485,11 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
         ? `scales:{x:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},border:{display:false},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}},y:{grid:{display:false},border:{display:false},ticks:{color:'#0f172a',font:{size:12,weight:'bold'}}}},`
         : `scales:{x:{${isStacked ? "stacked:true," : ""}grid:{display:false},border:{display:false},ticks:{color:'#0f172a',font:{size:12,weight:'bold'}}},y:{${isStacked ? "stacked:true," : ""}beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},border:{display:false},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}}${secondaryAxisBlock}},`;
 
+  const secondaryUnitDiffers = hasSecondaryAxis && (spec.secondaryUnit ?? unit) !== unit;
   const datalabelsFmt = isWaterfall
     ? `function(v,ctx){var raw=${JSON.stringify(rawValues)}[ctx.dataIndex];var prefix=ctx.dataIndex>0&&ctx.dataIndex<${rawValues.length - 1}&&raw>0?'+':'';return prefix+(${fmt})(raw);}`
-    : hasSecondaryAxis
-      ? `function(v,ctx){return ctx&&ctx.dataset&&ctx.dataset.yAxisID==='y1'?(${fmtSecondary})(v):(${fmt})(v);}`
+    : secondaryUnitDiffers
+      ? `function(v,c){return c.dataset.yAxisID==='y1'?(${fmtSecondary})(v):(${fmt})(v);}`
       : fmt;
 
   const cfgJs = `{type:${JSON.stringify(chartJsType)},data:{labels:${JSON.stringify(effectiveLabels)},datasets:${JSON.stringify(datasets)}},options:{${isHorizontal ? "indexAxis:'y'," : ""}layout:{padding:{top:12,right:44,bottom:12,left:12}},${scalesBlock}plugins:{legend:{display:${datasets.length > 1},position:'bottom',labels:{color:'#334155',font:{size:11}}},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:${!isStacked},anchor:'end',align:'end',offset:6,color:'#0f172a',font:{weight:'bold',size:11},formatter:${datalabelsFmt}}}}}`;
@@ -496,11 +497,15 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
   const fullUrl =
     "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
     encodeURIComponent(cfgJs);
-  if (
-    fullUrl.length <= 3000 ||
-    (spec.targetValue === undefined && spec.stretchGoalValue === undefined)
-  ) {
+  if (fullUrl.length <= 3000) {
     return fullUrl;
+  }
+  if (spec.targetValue === undefined && spec.stretchGoalValue === undefined) {
+    const compactCfg = cfgJs.replace(/datalabels:\{.*\}\}\}\}$/, "datalabels:{display:false}}}}}");
+    const compactUrl =
+      "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
+      encodeURIComponent(compactCfg);
+    return compactUrl.length < fullUrl.length ? compactUrl : fullUrl;
   }
   const stretchText = /stretch/i.test(spec.stretchGoalLabel ?? "")
     ? spec.stretchGoalLabel
