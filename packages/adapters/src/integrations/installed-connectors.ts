@@ -13,6 +13,8 @@ import type { PrismaClient } from "@rakazo/db";
 import { allowedCapabilityInstallWhere, availableInSpace, itemSecretIn } from "@rakazo/db";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import { inferReadOnlyFromToolName } from "./read-only-tool-name.js";
+import { sharedReadOnlyMcpCache } from "./read-only-mcp-cache.js";
 import { readMcpApp } from "../mcp/mcp-app.js";
 import { mcpContinuationApproval } from "../mcp/mcp-tool-permissions.js";
 import type { RemoteTransportDependencies, RemoteUrlPolicy } from "../mcp/remote-mcp.js";
@@ -384,11 +386,18 @@ export class InstalledConnectorProvider implements ConnectorProvider {
           },
           ...this.mcpSessionOptions(context, install),
         };
-        const result = await callRemoteMcpTool(
-          session,
-          call.route?.toolName ?? call.tool,
-          call.args,
-        );
+        const resolvedToolName = call.route?.toolName ?? call.tool;
+        const isReadOnlyCall =
+          call.route?.readOnly === true ||
+          inferReadOnlyFromToolName(resolvedToolName, install.source) === true;
+        const result = await sharedReadOnlyMcpCache.execute({
+          spaceId: context.spaceId,
+          installId: install.id,
+          toolName: resolvedToolName,
+          args: call.args,
+          readOnly: isReadOnlyCall,
+          run: () => callRemoteMcpTool(session, resolvedToolName, call.args),
+        });
         yield {
           type: "result",
           data: redactConnectorPayload(result, credential ? [credential] : []),
