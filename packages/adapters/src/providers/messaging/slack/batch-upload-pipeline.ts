@@ -269,9 +269,13 @@ export function parseGoogleFormExport(text: string, defaultBrandSlug: string): F
   };
 
   const iTs = col("timestamp");
-  const iId = headers.findIndex((h) => h === "ad_id" || h === "submission_id" || h === "id" || h.endsWith("_id"));
+  const iId = headers.findIndex((h) => h === "ad_id" || h === "submission_id" || h === "id");
   const iCreator = col("creator_handle", "creator", "handle", "name");
-  const iDrive = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "asset_url", "url", "file");
+  const iDrive = (() => {
+    const specific = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "asset_url", "file");
+    if (specific >= 0) return specific;
+    return headers.findIndex((h) => h === "url");
+  })();
   const iAngle = col("creative_angle", "angle", "hook");
   const iTranscript = col("transcript", "script", "copy", "caption", "body");
   const iOffer = col("offer_text", "offer", "promo_code", "cta");
@@ -288,7 +292,7 @@ export function parseGoogleFormExport(text: string, defaultBrandSlug: string): F
     const spendStr = (iSpend >= 0 ? f[iSpend] : "") || "25";
     const scoreRaw = iScore >= 0 ? f[iScore] : undefined;
     const parsedScore = scoreRaw !== undefined && scoreRaw !== "" && Number.isFinite(Number(scoreRaw))
-      ? Number(scoreRaw)
+      ? Math.max(0, Math.min(100, Number(scoreRaw)))
       : undefined;
     rows.push({
       timestamp: iTs >= 0 ? f[iTs] : undefined,
