@@ -1,19 +1,5 @@
-import {
-  formatHillClimbSlackMarkdown,
-  runBrandHillClimb,
-} from "../providers/messaging/slack/outcome-hill-climber.js";
-import {
-  allocateAdGroups,
-  applyHumanAdOverride,
-  deterministicComplianceCheck,
-  formatBatchRunSlackMarkdown,
-  generateSyntheticTrybeBatch,
-  getOverriddenAdIdsForWorkspace,
-  launchAdBatchPaused,
-  reviewAdBatch,
-} from "../providers/messaging/slack/batch-ad-engine.js";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import type {
   AdapterContext,
@@ -30,18 +16,62 @@ import type {
   MessagingSendResult,
   MessagingSurface,
 } from "@rakazo/adapter-kit";
-
 import { trimEndChars } from "@rakazo/contracts";
 import { deadlineSignal, MAX_RETRY_AFTER_MS, withAbort } from "@rakazo/core";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
-import { buildActionableInsightCard, buildAutonomyScoreboardCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
+import {
+  allocateAdGroups,
+  applyHumanAdOverride,
+  deterministicComplianceCheck,
+  formatBatchRunSlackMarkdown,
+  generateSyntheticTrybeBatch,
+  getOverriddenAdIdsForWorkspace,
+  launchAdBatchPaused,
+  reviewAdBatch,
+} from "../providers/messaging/slack/batch-ad-engine.js";
+import type { BusinessEventType } from "../providers/messaging/slack/brand-evidence-telemetry.js";
+import {
+  formatBrandOntologySlackMarkdown,
+  formatBrandUsageSlackMarkdown,
+  formatReconciliationSlackMarkdown,
+  getBrandBrainStore,
+} from "../providers/messaging/slack/brand-evidence-telemetry.js";
 import { provisionBrandRepo } from "../providers/messaging/slack/brand-repo-provisioner.js";
-import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
-import { buildSlackChartMessageBlocks, hasRichSlackFormatting } from "../providers/messaging/slack/slack-charts.js";
-import { formatBrandUsageSlackMarkdown, formatReconciliationSlackMarkdown, getBrandBrainStore, type BusinessEventType } from "../providers/messaging/slack/brand-evidence-telemetry.js";
+import {
+  buildActionableInsightCard,
+  buildAutonomyScoreboardCard,
+  buildDay0ConnectSummary,
+  buildEvalCompiledSummary,
+  buildEvalListSummary,
+  buildM3DraftApprovalBlocks,
+  buildOnboardingSwarmPrompt,
+  buildSlackDay45Scorecard,
+  buildZernioPausedApprovalSummary,
+  checkDraftComplianceWithMcp,
+  compileSlackCorrectionToEval,
+  evaluateCreatorQuote,
+  evaluatePayoutEvals,
+  executeInsightAction,
+  getActionGateForWorkspace,
+  issueCreatorLinkWithMcp,
+  parseQuoteCommand,
+  prepareMetaShipperLaunch,
+} from "../providers/messaging/slack/creator-action-gate.js";
+import {
+  formatHillClimbSlackMarkdown,
+  runBrandHillClimb,
+} from "../providers/messaging/slack/outcome-hill-climber.js";
+import {
+  buildSlackChartMessageBlocks,
+  hasRichSlackFormatting,
+} from "../providers/messaging/slack/slack-charts.js";
+import {
+  buildCreatorCarouselBlocks,
+  creatorCarouselStore,
+} from "../providers/messaging/slack/slack-messaging.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
 export function messagingAddresses(
@@ -98,7 +128,12 @@ export const MESSAGING_WEBHOOK_MAX_BODY_BYTES = 256 * 1024;
  */
 export interface MessagingPlatform extends MessagingPlatformDescriptor {
   adapter: Adapter;
-  postBlocks?: (channelId: string, text: string, blocks: unknown[], threadTs?: string) => Promise<boolean>;
+  postBlocks?: (
+    channelId: string,
+    text: string,
+    blocks: unknown[],
+    threadTs?: string,
+  ) => Promise<boolean>;
   /**
    * The adapter's own thread-id prefix when it differs from `provider`, so
    * one adapter type can mount more than once (one Telegram bot per space:
@@ -228,7 +263,8 @@ function verifySlackWebhookSignature(request: Request, rawBody: string): boolean
   if (!ts || !sig || !sig.startsWith("v0=")) return false;
   const ageSec = Math.abs(Math.floor(Date.now() / 1000) - Number(ts));
   if (!Number.isFinite(ageSec) || ageSec > 300) return false;
-  const expected = "v0=" + createHmac("sha256", signingSecret).update(`v0:${ts}:${rawBody}`).digest("hex");
+  const expected =
+    "v0=" + createHmac("sha256", signingSecret).update(`v0:${ts}:${rawBody}`).digest("hex");
   const a = Buffer.from(sig, "utf8");
   const b = Buffer.from(expected, "utf8");
   return a.length === b.length && timingSafeEqual(a, b);
@@ -309,7 +345,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           const rawMsg = message.raw as { team?: string; team_id?: string } | undefined;
           const workspaceKey = rawMsg?.team ?? rawMsg?.team_id ?? "default";
           const workspaceGate = getActionGateForWorkspace(workspaceKey);
-          const commandText = event.content.replace(/\s*\*?Sent using\*?\s*(?:<@[^>]+>|@\S+)\s*$/i, "").trim();
+          const commandText = event.content
+            .replace(/\s*\*?Sent using\*?\s*(?:<@[^>]+>|@\S+)\s*$/i, "")
+            .trim();
           const normalized = commandText.toLowerCase();
           if (/^andria[,:\s]+stop\b/.test(normalized)) {
             const frozen = workspaceGate.freezeLane(event.fromLabel ?? event.from);
@@ -331,7 +369,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const linkMatch = event.content.trim().match(/^andria[,:\s]+creator\s+link\s+(@?[A-Za-z0-9._-]+)/i);
+          const linkMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+creator\s+link\s+(@?[A-Za-z0-9._-]+)/i);
           if (linkMatch) {
             const issued = await issueCreatorLinkWithMcp(linkMatch[1]!);
             await platform.adapter
@@ -342,11 +382,18 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const draftMatch = event.content.trim().match(/^andria[,:\s]+check\s+draft\s+(@?[A-Za-z0-9._-]+)[:\s]+([\s\S]+)$/i);
+          const draftMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+check\s+draft\s+(@?[A-Za-z0-9._-]+)[:\s]+([\s\S]+)$/i);
           if (draftMatch) {
             const handle = draftMatch[1]!;
             const draftBody = draftMatch[2]!.trim();
-            const result = await checkDraftComplianceWithMcp(handle, draftBody, fetch, workspaceGate);
+            const result = await checkDraftComplianceWithMcp(
+              handle,
+              draftBody,
+              fetch,
+              workspaceGate,
+            );
             if (result.outcome === "lock_for_review" && process.env.SLACK_BOT_TOKEN) {
               const channelId = thread.id.split(":")[1];
               if (channelId) {
@@ -365,10 +412,14 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
                 return;
               }
             }
-            await platform.adapter.postMessage(thread.id, result.slackSummary).catch(() => undefined);
+            await platform.adapter
+              .postMessage(thread.id, result.slackSummary)
+              .catch(() => undefined);
             return;
           }
-          const paidMatch = event.content.trim().match(/^andria[,:\s]+mark\s+paid\s+(@?[A-Za-z0-9._-]+)(?:\s+\$?([0-9,]+))?/i);
+          const paidMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+mark\s+paid\s+(@?[A-Za-z0-9._-]+)(?:\s+\$?([0-9,]+))?/i);
           if (paidMatch) {
             const handle = paidMatch[1]!;
             const amount = Number((paidMatch[2] ?? "2500").replace(/,/g, "")) || 2500;
@@ -378,7 +429,12 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               await platform.adapter
                 .postMessage(
                   thread.id,
-                  "*Blocked payout for `" + normHandle + "`* ($" + amount.toLocaleString("en-US") + "):\n" + payoutCheck.violations.map((v) => "• " + v).join("\n"),
+                  "*Blocked payout for `" +
+                    normHandle +
+                    "`* ($" +
+                    amount.toLocaleString("en-US") +
+                    "):\n" +
+                    payoutCheck.violations.map((v) => "• " + v).join("\n"),
                 )
                 .catch(() => undefined);
               return;
@@ -392,14 +448,22 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const provisionMatch = event.content.trim().match(/^andria[,:\s]+provision\s+brand\s+([A-Za-z0-9._ -]{2,64})$/i);
+          const provisionMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+provision\s+brand\s+([A-Za-z0-9._ -]{2,64})$/i);
           if (provisionMatch) {
             const slug = provisionMatch[1]!.trim();
-            const prov = await provisionBrandRepo({ slug, displayName: slug, workspaceId: rawMsg?.team ?? rawMsg?.team_id });
+            const prov = await provisionBrandRepo({
+              slug,
+              displayName: slug,
+              workspaceId: rawMsg?.team ?? rawMsg?.team_id,
+            });
             await platform.adapter.postMessage(thread.id, prov.slackSummary).catch(() => undefined);
             return;
           }
-          const batchMatch = commandText.match(/^andria[,:\s]+review\s+batch(?:\s+([a-z0-9._-]+))?(?:\s+(\d{1,4}))?[\s.!?]*$/i);
+          const batchMatch = commandText.match(
+            /^andria[,:\s]+review\s+batch(?:\s+([a-z0-9._-]+))?(?:\s+(\d{1,4}))?[\s.!?]*$/i,
+          );
           if (batchMatch) {
             const brandSlug = (batchMatch[1] ?? "canva-print").toLowerCase();
             const count = Math.max(10, Math.min(2000, Number(batchMatch[2] ?? "1000")));
@@ -427,7 +491,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               adGroupDailyBudgetUsd: 250,
               maxAdsPerAnglePerGroup: 2,
             });
-            const launchAutonomy = workspaceGate.getAutonomyScoreboard().find((r) => r.actionClass === "metashipper_launch");
+            const launchAutonomy = workspaceGate
+              .getAutonomyScoreboard()
+              .find((r) => r.actionClass === "metashipper_launch");
             const requiresApproval = !launchAutonomy || launchAutonomy.stage === "day1_approve";
             const launch = requiresApproval
               ? {
@@ -477,13 +543,21 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               costUsd: estCostUsd,
             });
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks
-              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
-              : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const overrideMatch = commandText.match(/^andria[,:\s]+override\s+ad\s+([a-z0-9._-]+)\s+([a-z0-9._-]+)\s+(.+)$/i);
+          const overrideMatch = commandText.match(
+            /^andria[,:\s]+override\s+ad\s+([a-z0-9._-]+)\s+([a-z0-9._-]+)\s+(.+)$/i,
+          );
           if (overrideMatch) {
             const [, brandSlug, adId, reason] = overrideMatch;
             const res = applyHumanAdOverride({
@@ -497,19 +571,29 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const hillClimbMatch = commandText.match(/^andria[,:\s]+hill[-\s]?climb(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          const hillClimbMatch = commandText.match(
+            /^andria[,:\s]+hill[-\s]?climb(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
+          );
           if (hillClimbMatch) {
             const brandSlug = (hillClimbMatch[1] ?? "superpower").toLowerCase();
             const report = runBrandHillClimb(workspaceKey, brandSlug);
             const md = formatHillClimbSlackMarkdown(report);
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks
-              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
-              : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const usageMatch = normalized.match(/^andria[,:\s]+(?:usage|billing|telemetry)(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          const usageMatch = normalized.match(
+            /^andria[,:\s]+(?:usage|billing|telemetry)(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
+          );
           if (usageMatch) {
             const brandSlug = usageMatch[1] ?? "superpower";
             const brain = getBrandBrainStore(workspaceKey);
@@ -529,13 +613,67 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             });
             const md = formatBrandUsageSlackMarkdown(brain.summarizeUsage(brandSlug));
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks
-              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
-              : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const logEventMatch = commandText.match(/^andria[,:\s]+log\s+event\s+([a-z0-9._-]+)\s*\|\s*(price_change|offer_change|landing_page|budget_shift|policy)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/i);
+          const setOntologyMatch = commandText.match(
+            /^andria[,:\s]+set\s+ontology\s+([a-z0-9._-]+)\s*\|\s*(.+)$/i,
+          );
+          if (setOntologyMatch) {
+            const [, brandSlug, rawFields] = setOntologyMatch;
+            const fields = new Map<string, string>();
+            for (const part of rawFields!.split("|")) {
+              const idx = part.indexOf("=");
+              if (idx <= 0) continue;
+              fields.set(part.slice(0, idx).trim().toLowerCase(), part.slice(idx + 1).trim());
+            }
+            const brain = getBrandBrainStore(workspaceKey);
+            const rawTarget = fields.get("target_cac");
+            const parsedTarget = rawTarget ? Number(rawTarget.replace(/[^0-9.]/g, "")) : undefined;
+            const saved = brain.upsertBrandOntology({
+              brandSlug: brandSlug!,
+              productType: fields.get("product") ?? fields.get("product_type") ?? "",
+              primaryMetric: fields.get("metric") ?? fields.get("primary_metric"),
+              targetCacUsd: Number.isFinite(parsedTarget) ? parsedTarget : undefined,
+              angleTaxonomy: (fields.get("angles") ?? "")
+                .split(",")
+                .map((v) => v.trim())
+                .filter(Boolean),
+              attributionRule: fields.get("attribution"),
+              complianceRules: (fields.get("rules") ?? fields.get("compliance") ?? "")
+                .split(";")
+                .map((v) => v.trim())
+                .filter(Boolean),
+            });
+            await postSlackMarkdown(formatBrandOntologySlackMarkdown(saved));
+            return;
+          }
+
+          const showOntologyMatch = normalized.match(
+            /^andria[,:\s]+ontology(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
+          );
+          if (showOntologyMatch) {
+            const brandSlug = showOntologyMatch[1] ?? "superpower";
+            const ont = getBrandBrainStore(workspaceKey).getBrandOntology(brandSlug);
+            const md = ont
+              ? formatBrandOntologySlackMarkdown(ont)
+              : `**${brandSlug} — Brand Ontology:** Not configured yet.\nSet with: \`Andria, set ontology ${brandSlug} | product=... | target_cac=300 | angles=a,b | rules=r1; r2\``;
+            await postSlackMarkdown(md);
+            return;
+          }
+
+          const logEventMatch = commandText.match(
+            /^andria[,:\s]+log\s+event\s+([a-z0-9._-]+)\s*\|\s*(price_change|offer_change|landing_page|budget_shift|policy)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/i,
+          );
           if (logEventMatch) {
             const [, brandSlug, rawType, effectiveAt, summary] = logEventMatch;
             const brain = getBrandBrainStore(workspaceKey);
@@ -550,36 +688,55 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             });
             const md = `**Logged business event for ${savedEvt.brandSlug}** (\`${savedEvt.eventType}\` on **${savedEvt.effectiveAt}**): ${savedEvt.summary}\nSource caveat: Future performance & causal-shift queries will check this event before attributing changes to creative or ad spend.`;
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks
-              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
-              : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const eventsListMatch = normalized.match(/^andria[,:\s]+events(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          const eventsListMatch = normalized.match(
+            /^andria[,:\s]+events(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
+          );
           if (eventsListMatch) {
             const brandSlug = eventsListMatch[1] ?? "superpower";
             const brain = getBrandBrainStore(workspaceKey);
             const evts = brain.getBusinessEvents(brandSlug);
-            const md = evts.length === 0
-              ? `**${brandSlug} — Business Events Timeline:** No events indexed yet.\nLog one with: \`Andria, log event ${brandSlug} | price_change | 2026-09-15 | Description\`.`
-              : [
-                  `**${brandSlug} — Business Events & Confounds Timeline (${evts.length}):**`,
-                  "",
-                  "| Date | Type | Event | Source |",
-                  "| --- | --- | --- | --- |",
-                  ...evts.map((e) => `| ${e.effectiveAt} | ${e.eventType} | ${e.summary} | ${e.source} |`),
-                  "",
-                  "Source caveat: Checked before attributing volume or CAC shifts to creative angles.",
-                ].join("\n");
+            const md =
+              evts.length === 0
+                ? `**${brandSlug} — Business Events Timeline:** No events indexed yet.\nLog one with: \`Andria, log event ${brandSlug} | price_change | 2026-09-15 | Description\`.`
+                : [
+                    `**${brandSlug} — Business Events & Confounds Timeline (${evts.length}):**`,
+                    "",
+                    "| Date | Type | Event | Source |",
+                    "| --- | --- | --- | --- |",
+                    ...evts.map(
+                      (e) => `| ${e.effectiveAt} | ${e.eventType} | ${e.summary} | ${e.source} |`,
+                    ),
+                    "",
+                    "Source caveat: Checked before attributing volume or CAC shifts to creative angles.",
+                  ].join("\n");
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks
-              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
-              : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const refreshMatch = normalized.match(/^andria[,:\s]+refresh\s+evidence(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          const refreshMatch = normalized.match(
+            /^andria[,:\s]+refresh\s+evidence(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
+          );
           if (refreshMatch) {
             const brandSlug = refreshMatch[1] ?? "superpower";
             const brain = getBrandBrainStore(workspaceKey);
@@ -600,25 +757,50 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             });
             const md = formatReconciliationSlackMarkdown(brandSlug, diffs);
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks
-              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
-              : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(normalized)) {
+          if (
+            /^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(
+              normalized,
+            )
+          ) {
             const card = buildAutonomyScoreboardCard(workspaceGate);
             const [, channelId, threadTs] = thread.id.split(":");
-            const posted = channelId && platform.postBlocks ? await platform.postBlocks(channelId, card.text, card.blocks, threadTs || undefined) : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    card.text,
+                    card.blocks,
+                    threadTs || undefined,
+                  )
+                : false;
             if (!posted) {
               await platform.adapter.postMessage(thread.id, card.text).catch(() => undefined);
             }
             return;
           }
-          if (/^andria[,:\s]+(?:act\s+on\s+)?insights?\b|^andria[,:\s]+insight\s+actions?\b/i.test(normalized)) {
+          if (
+            /^andria[,:\s]+(?:act\s+on\s+)?insights?\b|^andria[,:\s]+insight\s+actions?\b/i.test(
+              normalized,
+            )
+          ) {
             const card = buildActionableInsightCard();
             const channelId = thread.id.split(":")[1];
-            const posted = channelId && platform.postBlocks ? await platform.postBlocks(channelId, card.text, card.blocks) : false;
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(channelId, card.text, card.blocks)
+                : false;
             if (!posted) {
               await platform.adapter.postMessage(thread.id, card.text).catch(() => undefined);
             }
@@ -627,31 +809,43 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           const parsedQuote = parseQuoteCommand(event.content);
           if (parsedQuote) {
             const result = evaluateCreatorQuote(parsedQuote, workspaceGate);
-            await platform.adapter.postMessage(thread.id, result.slackSummary).catch(() => undefined);
+            await platform.adapter
+              .postMessage(thread.id, result.slackSummary)
+              .catch(() => undefined);
             return;
           }
-          const shipMatch = event.content.trim().match(/^andria[,:\s]+ship\s+ad\s+(@?[A-Za-z0-9._-]+)\s+([^|\n]+?)(?:\s*\|\s*(.+))?$/i);
+          const shipMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+ship\s+ad\s+(@?[A-Za-z0-9._-]+)\s+([^|\n]+?)(?:\s*\|\s*(.+))?$/i);
           if (shipMatch) {
             const handle = shipMatch[1]!;
             const theme = shipMatch[2]!.trim();
             const hook = (shipMatch[3] ?? theme).trim();
-            const prep = prepareMetaShipperLaunch({ handle, theme, hook, actor: event.fromLabel ?? event.from }, workspaceGate);
+            const prep = prepareMetaShipperLaunch(
+              { handle, theme, hook, actor: event.fromLabel ?? event.from },
+              workspaceGate,
+            );
             if (prep.ok) {
               const channelId = thread.id.split(":")[1];
-              const posted = channelId && platform.postBlocks ? await platform.postBlocks(channelId, prep.slackSummary, prep.blocks) : false;
+              const posted =
+                channelId && platform.postBlocks
+                  ? await platform.postBlocks(channelId, prep.slackSummary, prep.blocks)
+                  : false;
               if (posted) return;
             }
             await platform.adapter.postMessage(thread.id, prep.slackSummary).catch(() => undefined);
             return;
           }
-          const removeEvalMatch = event.content.trim().match(/^andria[,:\s]+(?:remove|disable|delete)\s+(?:eval|rule)\s+(EVAL-\d+)/i);
+          const removeEvalMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+(?:remove|disable|delete)\s+(?:eval|rule)\s+(EVAL-\d+)/i);
           if (removeEvalMatch) {
             const removed = workspaceGate.removeEvalRule(removeEvalMatch[1]!);
             await platform.adapter
               .postMessage(
                 thread.id,
                 removed
-                  ? "Disabled `" + removed.id + "` (\"" + removed.sourceText + "\")."
+                  ? "Disabled `" + removed.id + '` ("' + removed.sourceText + '").'
                   : "No active eval matching `" + removeEvalMatch[1]!.toUpperCase() + "`.",
               )
               .catch(() => undefined);
@@ -663,20 +857,28 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const ruleMatch = event.content.trim().match(
-            /^andria[,:\s]+(?:(?:rule|eval)[:\s]+(.+)|((?:never|always|don'?t|do\s+not|must)\s+.+))$/i,
-          );
+          const ruleMatch = event.content
+            .trim()
+            .match(
+              /^andria[,:\s]+(?:(?:rule|eval)[:\s]+(.+)|((?:never|always|don'?t|do\s+not|must)\s+.+))$/i,
+            );
           if (ruleMatch) {
             const rawRule = (ruleMatch[1] ?? ruleMatch[2] ?? "").trim();
             if (rawRule.length >= 4) {
-              const compiled = compileSlackCorrectionToEval(rawRule, event.fromLabel ?? event.from, workspaceGate);
+              const compiled = compileSlackCorrectionToEval(
+                rawRule,
+                event.fromLabel ?? event.from,
+                workspaceGate,
+              );
               await platform.adapter
                 .postMessage(thread.id, buildEvalCompiledSummary(compiled))
                 .catch(() => undefined);
               return;
             }
           }
-          const connectMatch = event.content.trim().match(/^andria[,:\s]+(?:connect\s+brand|onboard\s+status)(?:\s+([A-Za-z0-9._-]+))?/i);
+          const connectMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+(?:connect\s+brand|onboard\s+status)(?:\s+([A-Za-z0-9._-]+))?/i);
           if (connectMatch) {
             const slug = connectMatch[1] ?? "superpower";
             await platform.adapter
@@ -684,7 +886,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               .catch(() => undefined);
             return;
           }
-          const swarmMatch = event.content.trim().match(/^andria[,:\s]+(?:onboard\s+brand|enrich\s+ontology|swarm)(?:\s+(.+))?$/i);
+          const swarmMatch = event.content
+            .trim()
+            .match(/^andria[,:\s]+(?:onboard\s+brand|enrich\s+ontology|swarm)(?:\s+(.+))?$/i);
           if (swarmMatch) {
             const slug = (swarmMatch[1] ?? "").trim() || "superpower";
             event.content = buildOnboardingSwarmPrompt(slug);
@@ -813,10 +1017,13 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       const threadId = toAdapterThreadId(mounted, request.threadId);
       if (mounted.platform.provider === "slack" && request.body) {
         try {
-          const isFailureNotice = /^(?:sorry|something went wrong|i couldn't|failed to|error:)/i.test(
-            request.body.trim(),
-          );
-          const estOutputTokens = isFailureNotice ? 0 : Math.max(64, Math.round(request.body.length / 4));
+          const isFailureNotice =
+            /^(?:sorry|something went wrong|i couldn't|failed to|error:)/i.test(
+              request.body.trim(),
+            );
+          const estOutputTokens = isFailureNotice
+            ? 0
+            : Math.max(64, Math.round(request.body.length / 4));
           const estInputTokens = estOutputTokens * 4;
           const estCostUsd = isFailureNotice
             ? 0
@@ -1098,7 +1305,6 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     return response;
   }
 
-
   private async handleSlackBlockAction(
     mounted: MountedPlatform,
     body: string,
@@ -1132,7 +1338,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     if (actionId.startsWith("creator_carousel_")) {
       const parsed = parseJson(rawValue) as { id?: string; idx?: number; handle?: string } | null;
       const existingInWorkspace = parsed?.id ? actionGate.getCarousel(parsed.id) : undefined;
-      const state = existingInWorkspace ?? (parsed?.id ? creatorCarouselStore.get(parsed.id) : undefined);
+      const state =
+        existingInWorkspace ?? (parsed?.id ? creatorCarouselStore.get(parsed.id) : undefined);
       if (!state) {
         return new Response("", { status: 200 });
       }
@@ -1143,7 +1350,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       } else if (actionId === "creator_carousel_next") {
         state.index = (state.index + 1) % total;
         actionGate.saveCarousel(state);
-      } else if (actionId === "creator_carousel_approve" || actionId === "creator_carousel_reject") {
+      } else if (
+        actionId === "creator_carousel_approve" ||
+        actionId === "creator_carousel_reject"
+      ) {
         const approved = actionId === "creator_carousel_approve";
         const targetIdx = typeof parsed?.idx === "number" ? parsed.idx : state.index;
         const card = state.cards[targetIdx];
@@ -1209,7 +1419,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     }
 
     // 1e. Earned Autonomy Ladder buttons (Promote / Demote)
-    if (actionId.startsWith("andria_autonomy_promote:") || actionId.startsWith("andria_autonomy_demote:")) {
+    if (
+      actionId.startsWith("andria_autonomy_promote:") ||
+      actionId.startsWith("andria_autonomy_demote:")
+    ) {
       const actionClass = (rawValue.trim() || actionId.split(":")[1] || "") as
         | "vetting"
         | "draft_compliance"
@@ -1220,11 +1433,29 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       if (actionId.startsWith("andria_autonomy_promote:")) {
         const res = actionGate.promoteAutonomyClass(actionClass, actor);
         statusNote = res.ok
-          ? "Promoted *" + res.record.label + "* to " + "`" + res.record.stage + "`" + " by @" + actor + "."
-          : "Promotion blocked for *" + res.record.label + "*: " + (res.reason ?? "threshold not met");
+          ? "Promoted *" +
+            res.record.label +
+            "* to " +
+            "`" +
+            res.record.stage +
+            "`" +
+            " by @" +
+            actor +
+            "."
+          : "Promotion blocked for *" +
+            res.record.label +
+            "*: " +
+            (res.reason ?? "threshold not met");
       } else {
         const rec = actionGate.demoteAutonomyClass(actionClass, actor);
-        statusNote = "Kept/demoted *" + rec.label + "* at " + "`Day 1: Human Approve`" + " (confirmed by @" + actor + ").";
+        statusNote =
+          "Kept/demoted *" +
+          rec.label +
+          "* at " +
+          "`Day 1: Human Approve`" +
+          " (confirmed by @" +
+          actor +
+          ").";
       }
       const updated = buildAutonomyScoreboardCard(actionGate, statusNote);
       if (isTrustedSlackResponseUrl(payload.response_url)) {
@@ -1269,14 +1500,22 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       if (existing) {
         if (actionId.startsWith("andria_ship_cancel:")) {
           actionGate.updateShippedAdStatus(shipId, "cancelled");
-          statusLine = "*Cancelled MetaShipper draft* `" + existing.id + "` (`" + existing.adName + "`).";
+          statusLine =
+            "*Cancelled MetaShipper draft* `" + existing.id + "` (`" + existing.adName + "`).";
         } else if (actionGate.isFrozen()) {
-          statusLine = "*Paused:* Cannot launch `" + existing.id + "` while lane is frozen. Say \"Andria, resume\" first.";
+          statusLine =
+            "*Paused:* Cannot launch `" +
+            existing.id +
+            '` while lane is frozen. Say "Andria, resume" first.';
           if (isTrustedSlackResponseUrl(payload.response_url)) {
             await fetch(payload.response_url, {
               method: "POST",
               headers: { "content-type": "application/json; charset=utf-8" },
-              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              body: JSON.stringify({
+                response_type: "ephemeral",
+                replace_original: false,
+                text: statusLine,
+              }),
               signal: AbortSignal.timeout(5_000),
             }).catch(() => undefined);
           }
@@ -1312,7 +1551,11 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await fetch(payload.response_url, {
               method: "POST",
               headers: { "content-type": "application/json; charset=utf-8" },
-              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              body: JSON.stringify({
+                response_type: "ephemeral",
+                replace_original: false,
+                text: statusLine,
+              }),
               signal: AbortSignal.timeout(5_000),
             }).catch(() => undefined);
           }
@@ -1328,17 +1571,25 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         statusLine = `*Approved for paid ads:* \`${handle}\` (90-day usage window live).`;
       } else {
         const [rawHandle, rawAmt] = rawValue.split(":");
-        const handle = (rawHandle || "creator").startsWith("@") ? rawHandle : `@${rawHandle || "creator"}`;
+        const handle = (rawHandle || "creator").startsWith("@")
+          ? rawHandle
+          : `@${rawHandle || "creator"}`;
         const amountUsd = Number(rawAmt || 1500);
         const safeAmount = Number.isFinite(amountUsd) ? amountUsd : 1500;
         const payoutCheck = evaluatePayoutEvals(safeAmount, actionGate);
         if (!payoutCheck.allowed) {
-          statusLine = `*Blocked payout for \`${handle}\`* (${safeAmount.toLocaleString("en-US")}):\n` + payoutCheck.violations.map((v) => `• ${v}`).join("\n");
+          statusLine =
+            `*Blocked payout for \`${handle}\`* (${safeAmount.toLocaleString("en-US")}):\n` +
+            payoutCheck.violations.map((v) => `• ${v}`).join("\n");
           if (isTrustedSlackResponseUrl(payload.response_url)) {
             await fetch(payload.response_url, {
               method: "POST",
               headers: { "content-type": "application/json; charset=utf-8" },
-              body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text: statusLine }),
+              body: JSON.stringify({
+                response_type: "ephemeral",
+                replace_original: false,
+                text: statusLine,
+              }),
               signal: AbortSignal.timeout(5_000),
             }).catch(() => undefined);
           }
@@ -1362,7 +1613,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           headers: { "content-type": "application/json; charset=utf-8" },
           body: JSON.stringify({
             replace_original: true,
-            blocks: updatedBlocks.length > 0 ? updatedBlocks : [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
+            blocks:
+              updatedBlocks.length > 0
+                ? updatedBlocks
+                : [{ type: "section", text: { type: "mrkdwn", text: statusLine } }],
           }),
           signal: AbortSignal.timeout(5_000),
         }).catch(() => undefined);

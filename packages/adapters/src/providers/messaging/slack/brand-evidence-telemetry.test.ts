@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   BrandBrainStore,
   buildPostHogCapturePayload,
+  formatBrandBrainContextForWorkspace,
+  formatBrandOntologySlackMarkdown,
   formatBrandUsageSlackMarkdown,
   formatReconciliationSlackMarkdown,
 } from "./brand-evidence-telemetry.js";
@@ -199,6 +201,39 @@ describe("P1: Living Brand Brain, Evidence Reconciliation (E4/E6) & Per-Brand Me
     expect(payload.properties.$ai_total_cost_usd).toBe(0.12);
 
     const md = formatBrandUsageSlackMarkdown(summary);
+    const blocks = buildSlackChartMessageBlocks(md) as Array<{ type: string }>;
+    expect(blocks.some((b) => b.type === "table")).toBe(true);
+  });
+
+  it("persists per-brand ontology with strict brand isolation and formats workspace prompt context", () => {
+    const store = new BrandBrainStore("ws_ontology_iso");
+    const rx = store.upsertBrandOntology({
+      brandSlug: "northstar-rx",
+      productType: "Clinician-prescribed Rx telehealth membership",
+      primaryMetric: "7d-click custom conversion CAC",
+      targetCacUsd: 300,
+      angleTaxonomy: ["clinical-comparison", "symptom-relief"],
+      attributionRule: "PostHog net new members primary; Meta pixel separate",
+      complianceRules: [
+        "Never describe Rx GLP-1s as a supplement",
+        "No first-person publisher copy",
+      ],
+    });
+    expect(rx.brandSlug).toBe("northstar-rx");
+    expect(store.getBrandOntology("brightpress-print")).toBeUndefined();
+
+    const reloaded = new BrandBrainStore("ws_ontology_iso");
+    expect(reloaded.getBrandOntology("northstar-rx")?.productType).toBe(
+      "Clinician-prescribed Rx telehealth membership",
+    );
+
+    const ctx = formatBrandBrainContextForWorkspace("ws_ontology_iso");
+    expect(ctx).toContain("BRAND ONTOLOGY & GROUND TRUTH");
+    expect(ctx).toContain("[northstar-rx]");
+    expect(ctx).toContain("Never describe Rx GLP-1s as a supplement");
+    expect(ctx).not.toContain("brightpress-print");
+
+    const md = formatBrandOntologySlackMarkdown(rx);
     const blocks = buildSlackChartMessageBlocks(md) as Array<{ type: string }>;
     expect(blocks.some((b) => b.type === "table")).toBe(true);
   });

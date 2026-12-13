@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { sanitizeWorkspaceId } from "./creator-action-gate.js";
 import { sanitizeBrandSlug } from "./brand-repo-provisioner.js";
+import { sanitizeWorkspaceId } from "./creator-action-gate.js";
 
 export type EvidenceSource =
   | "meta_zernio"
@@ -54,7 +54,13 @@ export interface DecisionReconciliationDiff {
   oldCall: string;
   newCall: string;
   whyChanged: string;
-  preservedMetrics: Array<{ source: EvidenceSource; metric: string; value: number; unit: string; definition: string }>;
+  preservedMetrics: Array<{
+    source: EvidenceSource;
+    metric: string;
+    value: number;
+    unit: string;
+    definition: string;
+  }>;
   openConfounds: string[];
 }
 
@@ -105,11 +111,23 @@ export interface BrandUsageSummary {
   budgetRemainingUsd: number;
 }
 
+export interface BrandOntologyRecord {
+  brandSlug: string;
+  productType: string;
+  primaryMetric?: string;
+  targetCacUsd?: number;
+  angleTaxonomy: string[];
+  attributionRule?: string;
+  complianceRules: string[];
+  updatedAt: string;
+}
+
 interface PersistedBrandBrainState {
   evidence: TypedEvidenceRecord[];
   events: BusinessEventRecord[];
   usage: BrandUsageEvent[];
   monthlyBudgetsUsd: Record<string, number>;
+  ontologies: Record<string, BrandOntologyRecord>;
 }
 
 const DEFAULT_MONTHLY_BUDGET_USD = 500;
@@ -137,7 +155,9 @@ function loadBrainState(workspaceId: string): PersistedBrandBrainState {
   const filePath = brainStatePath(workspaceId);
   try {
     if (fs.existsSync(filePath)) {
-      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as Partial<PersistedBrandBrainState>;
+      const parsed = JSON.parse(
+        fs.readFileSync(filePath, "utf8"),
+      ) as Partial<PersistedBrandBrainState>;
       return {
         evidence: Array.isArray(parsed.evidence) ? parsed.evidence : [],
         events: Array.isArray(parsed.events) ? parsed.events : [],
@@ -146,12 +166,14 @@ function loadBrainState(workspaceId: string): PersistedBrandBrainState {
           parsed.monthlyBudgetsUsd && typeof parsed.monthlyBudgetsUsd === "object"
             ? parsed.monthlyBudgetsUsd
             : {},
+        ontologies:
+          parsed.ontologies && typeof parsed.ontologies === "object" ? parsed.ontologies : {},
       };
     }
   } catch {
     // Fall through to clean state
   }
-  return { evidence: [], events: [], usage: [], monthlyBudgetsUsd: {} };
+  return { evidence: [], events: [], usage: [], monthlyBudgetsUsd: {}, ontologies: {} };
 }
 
 function saveBrainState(workspaceId: string, state: PersistedBrandBrainState): void {
@@ -177,7 +199,39 @@ export class BrandBrainStore {
     saveBrainState(this.workspaceId, this.state);
   }
 
-  recordEvidence(record: Omit<TypedEvidenceRecord, "id" | "fetchedAt"> & { id?: string; fetchedAt?: string }): TypedEvidenceRecord {
+  upsertBrandOntology(
+    input: Omit<BrandOntologyRecord, "updatedAt"> & { updatedAt?: string },
+  ): BrandOntologyRecord {
+    const slug = sanitizeBrandSlug(input.brandSlug);
+    const prev = this.state.ontologies[slug];
+    const next: BrandOntologyRecord = {
+      brandSlug: slug,
+      productType: input.productType.trim() || prev?.productType || "Unspecified",
+      primaryMetric: input.primaryMetric?.trim() || prev?.primaryMetric,
+      targetCacUsd: input.targetCacUsd ?? prev?.targetCacUsd,
+      angleTaxonomy:
+        input.angleTaxonomy.length > 0
+          ? [...input.angleTaxonomy]
+          : [...(prev?.angleTaxonomy ?? [])],
+      attributionRule: input.attributionRule?.trim() || prev?.attributionRule,
+      complianceRules:
+        input.complianceRules.length > 0
+          ? [...input.complianceRules]
+          : [...(prev?.complianceRules ?? [])],
+      updatedAt: input.updatedAt ?? new Date().toISOString(),
+    };
+    this.state.ontologies[slug] = next;
+    this.persist();
+    return next;
+  }
+
+  getBrandOntology(brandSlug: string): BrandOntologyRecord | undefined {
+    return this.state.ontologies[sanitizeBrandSlug(brandSlug)];
+  }
+
+  recordEvidence(
+    record: Omit<TypedEvidenceRecord, "id" | "fetchedAt"> & { id?: string; fetchedAt?: string },
+  ): TypedEvidenceRecord {
     const slug = sanitizeBrandSlug(record.brandSlug);
     const full: TypedEvidenceRecord = {
       ...record,
@@ -257,14 +311,24 @@ export class BrandBrainStore {
 
     const diffs: DecisionReconciliationDiff[] = [];
     for (const [entityKey, items] of byEntity.entries()) {
-      const metaTrials = items.find((r) => r.source === "meta_zernio" && /trial|sub|conv/i.test(r.metric));
+      const metaTrials = items.find(
+        (r) => r.source === "meta_zernio" && /trial|sub|conv/i.test(r.metric),
+      );
       const refundRate = items.find((r) => /refund/i.test(r.metric));
-      const posthogTrials = items.find((r) => r.source === "posthog" && /trial|sub|member/i.test(r.metric));
+      const posthogTrials = items.find(
+        (r) => r.source === "posthog" && /trial|sub|member/i.test(r.metric),
+      );
       const notionBrief = items.find((r) => r.source === "notion");
 
       const openConfounds: string[] = [];
-      if (notionBrief?.notes && /hook/i.test(notionBrief.notes) && /price|offer/i.test(notionBrief.notes)) {
-        openConfounds.push("Hook and price/offer changed together in Notion brief (causal split unresolved)");
+      if (
+        notionBrief?.notes &&
+        /hook/i.test(notionBrief.notes) &&
+        /price|offer/i.test(notionBrief.notes)
+      ) {
+        openConfounds.push(
+          "Hook and price/offer changed together in Notion brief (causal split unresolved)",
+        );
       }
       for (const evt of events) {
         if (evt.eventType === "price_change" || evt.eventType === "offer_change") {
@@ -308,14 +372,19 @@ export class BrandBrainStore {
     }
     if (diffs.length === 0 && events.length > 0) {
       const confounds = events.filter(
-        (e) => e.eventType === "price_change" || e.eventType === "offer_change" || e.eventType === "landing_page",
+        (e) =>
+          e.eventType === "price_change" ||
+          e.eventType === "offer_change" ||
+          e.eventType === "landing_page",
       );
       if (confounds.length > 0) {
         diffs.push({
           entityKey: "Period Performance",
           oldCall: "Attribute volume/CAC shift to creative or ad spend alone",
           newCall: "Hold media attribution — active business confound(s) indexed",
-          whyChanged: confounds.map((e) => `${e.effectiveAt} (${e.eventType}): ${e.summary}`).join("; "),
+          whyChanged: confounds
+            .map((e) => `${e.effectiveAt} (${e.eventType}): ${e.summary}`)
+            .join("; "),
           preservedMetrics: [],
           openConfounds: confounds.map((e) => `${e.effectiveAt}: ${e.title} (${e.sourceRef})`),
         });
@@ -401,8 +470,10 @@ export class BrandBrainStore {
       totalRuns,
       decisionsCompleted,
       humanReworkCount,
-      completionRatePct: totalRuns > 0 ? Math.round((decisionsCompleted / totalRuns) * 1000) / 10 : 0,
-      humanReworkRatePct: totalRuns > 0 ? Math.round((humanReworkCount / totalRuns) * 1000) / 10 : 0,
+      completionRatePct:
+        totalRuns > 0 ? Math.round((decisionsCompleted / totalRuns) * 1000) / 10 : 0,
+      humanReworkRatePct:
+        totalRuns > 0 ? Math.round((humanReworkCount / totalRuns) * 1000) / 10 : 0,
       totalInputTokens,
       totalOutputTokens,
       totalComputeCostUsd,
@@ -500,7 +571,10 @@ export async function emitAndriaPostHogEvent(
 ): Promise<boolean> {
   const apiKey = process.env.ANDRIA_POSTHOG_API_KEY?.trim();
   if (!apiKey) return false;
-  const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.i.posthog.com").replace(/\/+$/, "");
+  const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.i.posthog.com").replace(
+    /\/+$/,
+    "",
+  );
   const payload = buildPostHogCapturePayload(event, apiKey);
   try {
     const res = await fetchImpl(`${host}/capture/`, {
@@ -550,4 +624,88 @@ export function getIndexedBusinessEventsForBrand(
   } catch {
     return [];
   }
+}
+
+export function formatBrandOntologySlackMarkdown(record: BrandOntologyRecord): string {
+  return [
+    `**${record.brandSlug} — Brand Ontology & Ground Truth:**`,
+    "",
+    "| Field | Value |",
+    "|---|---|",
+    `| Product Type | ${record.productType} |`,
+    `| Primary Metric | ${record.primaryMetric ?? "Not set"} |`,
+    `| Target CAC | ${record.targetCacUsd !== undefined ? `$${record.targetCacUsd}` : "Not set"} |`,
+    `| Angle Taxonomy | ${record.angleTaxonomy.length > 0 ? record.angleTaxonomy.join(", ") : "Not set"} |`,
+    `| Attribution Rule | ${record.attributionRule ?? "Not set"} |`,
+    `| Compliance Rules | ${record.complianceRules.length > 0 ? record.complianceRules.join(" ; ") : "Not set"} |`,
+  ].join("\n");
+}
+
+export function formatBrandBrainContextForWorkspace(workspaceId?: string): string | null {
+  const ontologiesByBrand = new Map<string, BrandOntologyRecord>();
+  const eventsByKey = new Map<string, BusinessEventRecord>();
+
+  const collect = (state: PersistedBrandBrainState) => {
+    for (const ont of Object.values(state.ontologies)) {
+      const existing = ontologiesByBrand.get(ont.brandSlug);
+      if (!existing || ont.updatedAt > existing.updatedAt) {
+        ontologiesByBrand.set(ont.brandSlug, ont);
+      }
+    }
+    for (const evt of state.events) {
+      eventsByKey.set(`${evt.brandSlug}:${evt.id}`, evt);
+    }
+  };
+
+  if (workspaceId) collect(loadBrainState(workspaceId));
+  if (ontologiesByBrand.size === 0 && eventsByKey.size === 0) {
+    const dir = resolveBrainDataDir();
+    try {
+      if (fs.existsSync(dir)) {
+        for (const entry of fs.readdirSync(dir)) {
+          if (!entry.endsWith(".json")) continue;
+          collect(loadBrainState(entry.slice(0, -5)));
+        }
+      }
+    } catch {
+      // Ignore unreadable directory
+    }
+  }
+
+  const sections: string[] = [];
+  if (ontologiesByBrand.size > 0) {
+    const lines = [
+      "BRAND ONTOLOGY & GROUND TRUTH (strict per-brand facts — never contradict a brand productType or complianceRules, and never leak facts across brands):",
+    ];
+    for (const ont of [...ontologiesByBrand.values()].sort((a, b) =>
+      a.brandSlug.localeCompare(b.brandSlug),
+    )) {
+      const parts = [`product=${ont.productType}`];
+      if (ont.primaryMetric) parts.push(`metric=${ont.primaryMetric}`);
+      if (ont.targetCacUsd !== undefined) parts.push(`target_cac=$${ont.targetCacUsd}`);
+      if (ont.angleTaxonomy.length > 0) parts.push(`angles=[${ont.angleTaxonomy.join(", ")}]`);
+      if (ont.attributionRule) parts.push(`attribution=${ont.attributionRule}`);
+      if (ont.complianceRules.length > 0)
+        parts.push(`compliance=[${ont.complianceRules.join(" ; ")}]`);
+      lines.push(`- [${ont.brandSlug}] ${parts.join(" | ")}`);
+    }
+    sections.push(lines.join("\n"));
+  }
+
+  if (eventsByKey.size > 0) {
+    const sorted = [...eventsByKey.values()].sort((a, b) =>
+      a.effectiveAt.localeCompare(b.effectiveAt),
+    );
+    sections.push(
+      [
+        "INDEXED BUSINESS EVENTS & CONFOUNDS (check before crediting creative or ad spend):",
+        ...sorted.map(
+          (e) =>
+            `- [${e.brandSlug}] ${e.effectiveAt} [${e.eventType}] ${e.summary} (source: ${e.source})`,
+        ),
+      ].join("\n"),
+    );
+  }
+
+  return sections.length > 0 ? sections.join("\n\n") : null;
 }
