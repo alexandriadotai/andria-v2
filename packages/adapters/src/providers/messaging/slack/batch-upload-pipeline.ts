@@ -269,22 +269,27 @@ export function parseGoogleFormExport(text: string, defaultBrandSlug: string): F
   };
 
   const iTs = col("timestamp");
-  const iId = col("ad_id", "submission_id", "id");
+  const iId = headers.findIndex((h) => h === "ad_id" || h === "submission_id" || h === "id" || h.endsWith("_id"));
   const iCreator = col("creator_handle", "creator", "handle", "name");
-  const iDrive = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "asset_url", "file");
+  const iDrive = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "asset_url", "url", "file");
   const iAngle = col("creative_angle", "angle", "hook");
-  const iTranscript = col("transcript", "script", "copy", "caption");
+  const iTranscript = col("transcript", "script", "copy", "caption", "body");
   const iOffer = col("offer_text", "offer", "promo_code", "cta");
-  const iClaims = col("claims");
+  const iClaims = col("claim_list", "claims");
   const iPlatform = col("target_platform", "platform", "channel");
   const iAdGroup = col("target_ad_group", "ad_group", "adset", "ad_set");
   const iSpend = col("estimated_daily_spend_usd", "daily_spend", "spend");
+  const iScore = col("quality_score", "score");
 
   const rows: GoogleFormSubmissionRow[] = [];
   for (let r = 1; r < lines.length; r++) {
     const f = parseDelimitedLine(lines[r]!, delimiter);
     const claimsRaw = (iClaims >= 0 ? f[iClaims] : "") || "";
     const spendStr = (iSpend >= 0 ? f[iSpend] : "") || "25";
+    const scoreRaw = iScore >= 0 ? f[iScore] : undefined;
+    const parsedScore = scoreRaw !== undefined && scoreRaw !== "" && Number.isFinite(Number(scoreRaw))
+      ? Number(scoreRaw)
+      : undefined;
     rows.push({
       timestamp: iTs >= 0 ? f[iTs] : undefined,
       submissionId: iId >= 0 ? f[iId] : undefined,
@@ -297,6 +302,7 @@ export function parseGoogleFormExport(text: string, defaultBrandSlug: string): F
       platform: (iPlatform >= 0 ? f[iPlatform] : "") || "meta",
       adGroup: (iAdGroup >= 0 ? f[iAdGroup] : "") || "AG_DEFAULT",
       dailySpendUsd: Number(spendStr),
+      qualityScore: parsedScore,
     });
   }
 

@@ -142,4 +142,18 @@ describe("1,000-Ads/Week Google Forms + Drive Bulk Upload Pipeline", () => {
     const verify = await transport.verifyPaused("238500001");
     expect(verify.verifiedPaused).toBe(true);
   });
+
+  it("does not treat Upload Video as submissionId, reads body/claim_list/URL/quality_score headers", () => {
+    const csv = [
+      "Creator Handle,URL,body,claim_list,Platform,Ad Group,Daily Spend,quality_score",
+      "creator_a,https://drive.google.com/open?id=1HeaderTestA123456,Crisp posters,fast shipping,meta,AG_1,40,95",
+      "creator_b,https://drive.google.com/open?id=1HeaderTestB123456,Guaranteed miracle cure,100% free,meta,AG_1,40,80",
+    ].join("\n");
+    const parsed = parseGoogleFormExport(csv, "canva-print");
+    expect(parsed.submissions).toHaveLength(2);
+    expect(parsed.submissions[0]!.id).not.toContain("drive.google.com");
+    expect(parsed.submissions[0]!.qualityScore).toBe(95);
+    expect(parsed.submissions[1]!.transcript).toContain("miracle");
+    expect(parsed.submissions[1]!.claims).toContain("100% free");
+  });
 });

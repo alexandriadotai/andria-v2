@@ -488,11 +488,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!posted) const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const overrideMatch = commandText.match(/^andria[,:\s]+override\s+ad\s+([a-z0-9._-]+)\s+([a-z0-9._-]+)\s+(.+)$/i);
@@ -505,8 +501,16 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               reason: reason!.trim(),
               actor: event.fromLabel ?? event.from,
             });
+            const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
           const firstLine = commandText.split(/\r?\n/)[0]?.trim() ?? commandText;
-          const csvBody = commandText.includes("\n") ? commandText.slice(commandText.indexOf("\n") + 1).trim() : "";
+          const formBody = commandText.includes("\n") ? commandText.slice(commandText.indexOf("\n") + 1).trim() : "";
           const uploadBatchMatch = firstLine.match(/^andria[,:\s]+upload\s+batch(?:\s+([a-z0-9._-]+))?(?:\s+(\d+))?[\s.!?]*$/i);
           if (uploadBatchMatch) {
             const brand = (uploadBatchMatch[1] ?? "canva-print").toLowerCase();
@@ -514,15 +518,15 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const { job } = await createDurableUploadBatch({
               workspaceId: workspaceKey,
               brandSlug: brand,
-              formExportText: (csvBody.includes(",") || csvBody.includes("\t")) ? csvBody : undefined,
+              formExportText: (formBody.includes(",") || formBody.includes("\t")) ? formBody : undefined,
               syntheticCount: count,
             });
             const md = formatDurableBatchSlackMarkdown(job);
-            const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const launchOrResumeMatch = firstLine.match(/^andria[,:\s]+(launch|resume)\s+batch\s+([a-z0-9._-]+)[\s.!?]*$/i);
@@ -536,15 +540,15 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
                 actor: event.fromLabel ?? event.from,
               });
               const manifestPreview = buildTrybeManifestCsv(updated).split("\n").slice(0, 4).join("\n");
-              md = formatDurableBatchSlackMarkdown(updated) + "\n\n**Trybe Manifest Preview (first 3 rows):**\n\`\`\`csv\n" + manifestPreview + "\n\`\`\`";
+              md = formatDurableBatchSlackMarkdown(updated) + "\n\n**Trybe Manifest Preview (first 3 rows):**\n```csv\n" + manifestPreview + "\n```";
             } catch (err) {
               md = `**Batch upload error:** ${err instanceof Error ? err.message : String(err)}`;
             }
-            const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const batchStatusMatch = firstLine.match(/^andria[,:\s]+batch\s+status(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
@@ -557,7 +561,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             } else {
               const jobs = listDurableBatchJobs(workspaceKey).slice(0, 5);
               md = jobs.length === 0
-                ? "No bulk ad upload batches recorded yet. Run \`Andria, upload batch canva-print 1000\`."
+                ? "No bulk ad upload batches recorded yet. Run `Andria, upload batch canva-print 1000`."
                 : [
                     "**Recent Bulk Ad Upload Batches:**",
                     "",
@@ -566,19 +570,11 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
                     ...jobs.map((j) => `| ${j.batchId} | ${j.brandSlug} | ${j.status.toUpperCase()} | ${j.allocatedCount} | ${j.ads.filter((a) => a.status === "verified_paused").length} |`),
                   ].join("\n");
             }
-            const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
-            return;
-          }
-            const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
-            const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const hillClimbMatch = commandText.match(/^andria[,:\s]+hill[-\s]?climb(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
@@ -590,11 +586,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!posted) const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const usageMatch = normalized.match(/^andria[,:\s]+(?:usage|billing|telemetry)(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
@@ -620,11 +612,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!posted) const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const logEventMatch = commandText.match(/^andria[,:\s]+log\s+event\s+([a-z0-9._-]+)\s*\|\s*(price_change|offer_change|landing_page|budget_shift|policy)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/i);
@@ -645,11 +633,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!posted) const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const eventsListMatch = normalized.match(/^andria[,:\s]+events(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
@@ -672,11 +656,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!posted) const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const refreshMatch = normalized.match(/^andria[,:\s]+refresh\s+evidence(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
@@ -703,11 +683,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
               : false;
-            if (!posted) const [, bulkCh, bulkTs] = thread.id.split(":");
-            const postedBulk = bulkCh && platform.postBlocks
-              ? await platform.postBlocks(bulkCh, md, buildSlackChartMessageBlocks(md), bulkTs ? { threadTs: bulkTs } : undefined).then(() => true).catch(() => false)
-              : false;
-            if (!postedBulk) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(normalized)) {
