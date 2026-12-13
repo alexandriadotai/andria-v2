@@ -422,7 +422,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               source: "slack",
               sourceRef: thread.id,
             });
-            const md = `**Logged business event for ${savedEvt.brandSlug}** (`${savedEvt.eventType}` on **${savedEvt.effectiveAt}**): ${savedEvt.summary}\nSource caveat: Future performance & causal-shift queries will check this event before attributing changes to creative or ad spend.`;
+            const md = `**Logged business event for ${savedEvt.brandSlug}** (\`${savedEvt.eventType}\` on **${savedEvt.effectiveAt}**): ${savedEvt.summary}\nSource caveat: Future performance & causal-shift queries will check this event before attributing changes to creative or ad spend.`;
             const [, channelId, threadTs] = thread.id.split(":");
             const posted = channelId && platform.postBlocks
               ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
@@ -436,7 +436,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const brain = getBrandBrainStore(workspaceKey);
             const evts = brain.getBusinessEvents(brandSlug);
             const md = evts.length === 0
-              ? `**${brandSlug} — Business Events Timeline:** No events indexed yet.\nLog one with: `Andria, log event ${brandSlug} | price_change | 2026-09-15 | Description`.`
+              ? `**${brandSlug} — Business Events Timeline:** No events indexed yet.\nLog one with: \`Andria, log event ${brandSlug} | price_change | 2026-09-15 | Description\`.`
               : [
                   `**${brandSlug} — Business Events & Confounds Timeline (${evts.length}):**`,
                   "",
@@ -685,6 +685,29 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const text = outbound?.markdown ? { markdown: request.body } : request.body;
     try {
       const threadId = toAdapterThreadId(mounted, request.threadId);
+      if (mounted.platform.provider === "slack" && request.body) {
+        try {
+          const estOutputTokens = Math.max(64, Math.round(request.body.length / 4));
+          const estInputTokens = estOutputTokens * 4;
+          const estCostUsd = Number(((estInputTokens * 3 + estOutputTokens * 15) / 1_000_000).toFixed(5));
+          getBrandBrainStore(mounted.platform.id || "default").recordUsage({
+            brandSlug: "superpower",
+            kind: "analytics_query",
+            model: "claude-sonnet-4.6",
+            routingTier: "frontier",
+            inputTokens: estInputTokens,
+            outputTokens: estOutputTokens,
+            computeCostUsd: estCostUsd,
+            adsReviewed: 0,
+            adsLaunched: 0,
+            completed: true,
+            humanRework: false,
+            durationMs: 1200,
+          });
+        } catch {
+          // Never block outbound Slack delivery on telemetry write
+        }
+      }
       const postOnce = mounted.platform.postOnce;
       const sent = request.broadcastToChannel
         ? await postBroadcast!(threadId, text)

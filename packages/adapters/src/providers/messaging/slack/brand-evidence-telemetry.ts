@@ -113,11 +113,24 @@ interface PersistedBrandBrainState {
 }
 
 const DEFAULT_MONTHLY_BUDGET_USD = 500;
-const BASE_DATA_DIR = process.env.ANDRIA_BRAND_BRAIN_DIR || "/tmp/andria-brand-brain";
+
+function resolveBrainDataDir(): string {
+  if (process.env.ANDRIA_BRAND_BRAIN_DIR) return process.env.ANDRIA_BRAND_BRAIN_DIR;
+  if (process.env.DATA_DIR) return path.join(process.env.DATA_DIR, "andria-brand-brain");
+  try {
+    if (fs.existsSync("/data")) {
+      fs.accessSync("/data", fs.constants.W_OK);
+      return "/data/andria-brand-brain";
+    }
+  } catch {
+    // Fall back to /tmp when /data volume is absent
+  }
+  return "/tmp/andria-brand-brain";
+}
 
 function brainStatePath(workspaceId: string): string {
   const safe = sanitizeWorkspaceId(workspaceId);
-  return path.join(BASE_DATA_DIR, `${safe}.json`);
+  return path.join(resolveBrainDataDir(), `${safe}.json`);
 }
 
 function loadBrainState(workspaceId: string): PersistedBrandBrainState {
@@ -143,9 +156,9 @@ function loadBrainState(workspaceId: string): PersistedBrandBrainState {
 
 function saveBrainState(workspaceId: string, state: PersistedBrandBrainState): void {
   const filePath = brainStatePath(workspaceId);
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
   const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmp, filePath);
 }
 
@@ -205,7 +218,7 @@ export class BrandBrainStore {
         e.brandSlug === full.brandSlug &&
         e.eventType === full.eventType &&
         e.effectiveAt === full.effectiveAt &&
-        e.title === full.title,
+        e.summary.trim().toLowerCase() === full.summary.trim().toLowerCase(),
     );
     if (existingIdx >= 0) {
       this.state.events[existingIdx] = full;
@@ -288,6 +301,21 @@ export class BrandBrainStore {
           whyChanged: openConfounds.join("; "),
           preservedMetrics,
           openConfounds,
+        });
+      }
+    }
+    if (diffs.length === 0 && events.length > 0) {
+      const confounds = events.filter(
+        (e) => e.eventType === "price_change" || e.eventType === "offer_change" || e.eventType === "landing_page",
+      );
+      if (confounds.length > 0) {
+        diffs.push({
+          entityKey: "Period Performance",
+          oldCall: "Attribute volume/CAC shift to creative or ad spend alone",
+          newCall: "Hold media attribution — active business confound(s) indexed",
+          whyChanged: confounds.map((e) => `${e.effectiveAt} (${e.eventType}): ${e.summary}`).join("; "),
+          preservedMetrics: [],
+          openConfounds: confounds.map((e) => `${e.effectiveAt}: ${e.title} (${e.sourceRef})`),
         });
       }
     }
