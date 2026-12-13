@@ -209,4 +209,64 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
     expect(decoded).not.toContain("999999");
     expect(JSON.stringify(blocks)).not.toContain("[CHART:");
   });
+
+  it("flattens multi-dataset scatter specs (Scale/Hold/Cut) instead of dropping datasets[1..N]", () => {
+    const url = buildQuickChartUrl({
+      type: "scatter",
+      title: "Campaign scale vs cut map",
+      labels: [],
+      datasets: [
+        { label: "Scale", color: "#059669", data: [{ label: "Retargeting", x: 17848, y: 165 }] },
+        { label: "Hold", color: "#d97706", data: [{ label: "Holiday-Dec", x: 7900, y: 316 }] },
+        { label: "Cut", color: "#dc2626", data: [{ label: "Video Test", x: 23800, y: 417 }] },
+      ],
+    });
+    expect(url.length).toBeLessThanOrEqual(3000);
+    const decoded = decodeURIComponent(url);
+    expect(decoded).toContain("Retargeting");
+    expect(decoded).toContain("Holiday-Dec");
+    expect(decoded).toContain("Video Test");
+    expect(decoded).toContain("#059669");
+    expect(decoded).toContain("#dc2626");
+  });
+
+  it("keeps low-spend Scale campaigns and strips multibyte labels / majority-999999 sentinels under 3000 chars", () => {
+    const url = buildQuickChartUrl({
+      type: "scatter",
+      title: "Campaign scale vs cut map",
+      targetValue: 300,
+      labels: [],
+      datasets: [
+        {
+          label: "Scale",
+          color: "#059669",
+          data: [
+            { label: "🚀 Retargeting 中文测试名称非常长", x: 1800, y: 165 },
+            { label: "🚀 ASC Scale 中文测试名称非常长", x: 4200, y: 257 },
+          ],
+        },
+        {
+          label: "Cut",
+          color: "#dc2626",
+          data: [
+            { label: "🔥 ZeroConv-1 中文测试名称", x: 12000, y: 999999 },
+            { label: "🔥 ZeroConv-2 中文测试名称", x: 11000, y: 999999 },
+            { label: "🔥 ZeroConv-3 中文测试名称", x: 10000, y: 999999 },
+            { label: "🔥 ZeroConv-4 中文测试名称", x: 9000, y: 999999 },
+            { label: "🔥 Loser-1 中文测试名称非常长", x: 24000, y: 420 },
+            { label: "🔥 Loser-2 中文测试名称非常长", x: 22000, y: 455 },
+            { label: "🔥 Loser-3 中文测试名称非常长", x: 20000, y: 490 },
+            { label: "🔥 Loser-4 中文测试名称非常长", x: 19000, y: 510 },
+            { label: "🔥 Loser-5 中文测试名称非常长", x: 18000, y: 530 },
+            { label: "🔥 Loser-6 中文测试名称非常长", x: 17000, y: 560 },
+          ],
+        },
+      ],
+    });
+    expect(url.length).toBeLessThanOrEqual(3000);
+    const decoded = decodeURIComponent(url);
+    expect(decoded).not.toContain("999999");
+    expect(decoded).toContain('"x":1800,"y":165');
+    expect(decoded).toContain("#059669");
+  });
 });

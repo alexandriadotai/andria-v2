@@ -237,25 +237,28 @@ function buildFormatterExpr(unit?: string): string {
 
 const SERIES_PALETTE = ["#0f172a", "#059669", "#2563eb", "#7c3aed", "#d97706", "#dc2626"];
 
-function extractScatterPoints(spec: SlackChartSpec): SlackChartPoint[] {
+function extractScatterPoints(spec: SlackChartSpec): Array<SlackChartPoint & { color?: string }> {
   if (Array.isArray(spec.points) && spec.points.length > 0) {
     return spec.points;
   }
-  const firstData = spec.datasets?.[0]?.data ?? spec.datasets?.[0]?.values;
-  if (!Array.isArray(firstData)) return [];
-  const pts: SlackChartPoint[] = [];
-  for (const item of firstData) {
-    if (
-      item &&
-      typeof item === "object" &&
-      typeof item.x === "number" &&
-      typeof item.y === "number"
-    ) {
-      pts.push({
-        label: typeof item.label === "string" ? item.label : "",
-        x: item.x,
-        y: item.y,
-      });
+  const pts: Array<SlackChartPoint & { color?: string }> = [];
+  for (const ds of spec.datasets ?? []) {
+    const raw = ds?.data ?? ds?.values;
+    if (!Array.isArray(raw)) continue;
+    for (const item of raw) {
+      if (
+        item &&
+        typeof item === "object" &&
+        typeof item.x === "number" &&
+        typeof item.y === "number"
+      ) {
+        pts.push({
+          label: typeof item.label === "string" ? item.label : "",
+          x: item.x,
+          y: item.y,
+          ...(typeof ds.color === "string" ? { color: ds.color } : {}),
+        });
+      }
     }
   }
   return pts;
@@ -296,32 +299,39 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       x: p.x,
       y: p.y,
       label: String(p.label ?? "").slice(0, 22),
+      color: p.color,
     }));
-    const sortedYs = [...rawPts].map((p) => p.y).sort((a, b) => a - b);
-    const medianY = sortedYs.length ? sortedYs[Math.floor(sortedYs.length / 2)]! : 0;
-    // Drop synthetic zero-conversion sentinel values (e.g. 999999 CAC) that crush the Y-axis scale.
-    const cleanPts =
-      medianY > 0 && medianY < 10_000
-        ? rawPts.filter((p) => p.y < 100_000)
+    // Drop synthetic zero-conversion sentinel values (e.g. 999999 CAC) even when >=50% of points use them.
+    const nonSentinelPts = rawPts.filter((p) => p.y < 100_000);
+    const nonSentinelYs = nonSentinelPts.map((p) => p.y).sort((a, b) => a - b);
+    const medianRealY = nonSentinelYs.length
+      ? nonSentinelYs[Math.floor(nonSentinelYs.length / 2)]!
+      : 0;
+    const basePts =
+      nonSentinelPts.length >= 2 && medianRealY > 0 && medianRealY < 10_000
+        ? nonSentinelPts
         : rawPts;
-    const basePts = cleanPts.length >= 2 ? cleanPts : rawPts;
 
     const buildScatterUrlFor = (
-      ptsInput: Array<{ x: number; y: number; label: string }>,
+      ptsInput: Array<{ x: number; y: number; label: string; color?: string }>,
       includeTarget: boolean,
       showDatalabels: boolean,
     ) => {
-      const pointColors = ptsInput.map((p) =>
-        typeof spec.targetValue === "number"
-          ? p.y <= spec.targetValue
-            ? "#059669"
-            : "#dc2626"
-          : "#2563eb",
+      const pointColors = ptsInput.map(
+        (p) =>
+          p.color ??
+          (typeof spec.targetValue === "number"
+            ? p.y <= spec.targetValue
+              ? "#059669"
+              : "#dc2626"
+            : "#2563eb"),
       );
       const scatterDatasets: Array<Record<string, unknown>> = [
         {
           label: spec.title,
-          data: ptsInput,
+          data: showDatalabels
+            ? ptsInput.map(({ x, y, label }) => ({ x, y, label }))
+            : ptsInput.map(({ x, y }) => ({ x, y })),
           backgroundColor: pointColors,
           borderColor: "#ffffff",
           borderWidth: 1.5,
@@ -370,17 +380,22 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     const full = buildScatterUrlFor(basePts, true, true);
     if (full.length <= 3000) return full;
 
-    // Compact step 1: keep top 8 highest-spend points with short labels so labels stay readable under 3000 chars.
-    const top8 = [...basePts]
-      .sort((a, b) => b.x - a.x)
-      .slice(0, 8)
-      .map((p) => ({ ...p, label: p.label.slice(0, 16) }));
-    const compactTop8 = buildScatterUrlFor(top8, true, true);
-    if (compactTop8.length <= 3000) return compactTop8;
+    // Compact step 1: keep ALL points with shorter labels before dropping any series/campaigns.
+    const shortAll = basePts.map((p) => ({ ...p, label: p.label.slice(0, 12) }));
+    const compactShortAll = buildScatterUrlFor(shortAll, true, true);
+    if (compactShortAll.length <= 3000) return compactShortAll;
 
-    // Compact step 2: drop inline target line or datalabels to guarantee <= 3000 chars.
-    const noTarget = buildScatterUrlFor(top8, false, true);
-    if (noTarget.length <= 3000) return noTarget;
+    // Compact step 2: keep ALL points without inline datalabels (omits label strings from JSON).
+    const allNoLabels = buildScatterUrlFor(basePts, true, false);
+    if (allNoLabels.length <= 3000) return allNoLabels;
+
+    const allLean = buildScatterUrlFor(basePts, false, false);
+    if (allLean.length <= 3000) return allLean;
+
+    // Compact step 3: trim to top-8 highest-spend points, keeping the target line if it fits <= 3000 chars.
+    const top8 = [...basePts].sort((a, b) => b.x - a.x).slice(0, 8);
+    const top8WithTarget = buildScatterUrlFor(top8, true, false);
+    if (top8WithTarget.length <= 3000) return top8WithTarget;
     return buildScatterUrlFor(top8, false, false);
   }
 
