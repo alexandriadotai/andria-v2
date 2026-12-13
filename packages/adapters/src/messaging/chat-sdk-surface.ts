@@ -625,8 +625,25 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
-          const setOntologyMatch = commandText.match(
-            /^andria[,:\s]+set\s+ontology\s+([a-z0-9._-]+)\s*\|\s*(.+)$/i,
+          const postSlackMarkdown = async (md: string) => {
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+          };
+
+          const ontologyCommandText = commandText
+            .replace(/\r?\n\*Sent using\*[\s\S]*$/i, "")
+            .trim();
+          const setOntologyMatch = ontologyCommandText.match(
+            /^andria[,:\s]+set\s+ontology\s+([a-z0-9._-]+)\s*\|\s*([\s\S]+)$/i,
           );
           if (setOntologyMatch) {
             const [, brandSlug, rawFields] = setOntologyMatch;
@@ -679,7 +696,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             return;
           }
 
-          const showOntologyMatch = normalized.match(
+          const showOntologyMatch = ontologyCommandText.match(
             /^andria[,:\s]+ontology(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
           );
           if (showOntologyMatch) {
