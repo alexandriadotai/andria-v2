@@ -125,7 +125,7 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
     const decodedCombo = decodeURIComponent(comboUrl);
     expect(decodedCombo).toContain("y1:");
     expect(decodedCombo).toContain('"label":"CVR Target"');
-    expect(decodedCombo).toContain("ctx.dataset.yAxisID==='y1'");
+    expect(decodedCombo).toContain("c.dataset.yAxisID==='y1'");
     expect(decodedCombo).toContain('v+"%"');
 
     const wfUrl = buildQuickChartUrl({
