@@ -292,66 +292,96 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     : "";
 
   if (isScatter) {
-    const pts = extractScatterPoints(spec).map((p) => ({ x: p.x, y: p.y, label: p.label ?? "" }));
-    const pointColors = pts.map((p) =>
-      typeof spec.targetValue === "number"
-        ? p.y <= spec.targetValue
-          ? "#059669"
-          : "#dc2626"
-        : "#2563eb",
-    );
-    const scatterDatasets: Array<Record<string, unknown>> = [
-      {
-        label: spec.title,
-        data: pts,
-        backgroundColor: pointColors,
-        borderColor: "#ffffff",
-        borderWidth: 1.5,
-        pointRadius: 7,
-      },
-    ];
-    if (
-      typeof spec.targetValue === "number" &&
-      Number.isFinite(spec.targetValue) &&
-      pts.length > 0
-    ) {
-      const xs = pts.map((p) => p.x);
-      const minX = Math.min(0, ...xs);
-      const maxX = Math.max(...xs) * 1.1;
-      scatterDatasets.push({
-        type: "line",
-        label: spec.targetLabel ?? "Target",
-        data: [
-          { x: minX, y: spec.targetValue },
-          { x: maxX, y: spec.targetValue },
-        ],
-        borderColor: "#059669",
-        borderDash: [6, 4],
-        borderWidth: 2,
-        pointRadius: 0,
-        fill: false,
-      });
-    }
-    const xTitle = spec.xLabel
-      ? `,title:{display:true,text:${JSON.stringify(spec.xLabel)},color:'#475569',font:{size:11}}`
-      : "";
-    const yTitle = spec.yLabel
-      ? `,title:{display:true,text:${JSON.stringify(spec.yLabel)},color:'#475569',font:{size:11}}`
-      : "";
-    const scatterCfg = `{type:'scatter',data:{datasets:${JSON.stringify(scatterDatasets)}},options:{layout:{padding:{top:12,right:48,bottom:12,left:12}},scales:{x:{beginAtZero:true,grace:'12%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmtX}}${xTitle}},y:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}${yTitle}}},plugins:{legend:{display:${scatterDatasets.length > 1},position:'bottom'},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:true,align:'top',offset:4,color:'#0f172a',font:{weight:'bold',size:10},formatter:function(v){return v&&v.label?v.label:'';}}}}}`;
-    const scatterUrl =
-      "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
-      encodeURIComponent(scatterCfg);
-    if (scatterUrl.length <= 3000 || spec.targetValue === undefined) {
-      return scatterUrl;
-    }
-    return buildQuickChartUrl({
-      ...spec,
-      targetValue: undefined,
-      subtitle: [spec.subtitle, `${spec.targetLabel ?? "Target"}: ${spec.targetValue}`]
-        .filter(Boolean)
-        .join(" · "),
-    });
+    const rawPts = extractScatterPoints(spec).map((p) => ({
+      x: p.x,
+      y: p.y,
+      label: String(p.label ?? "").slice(0, 22),
+    }));
+    const sortedYs = [...rawPts].map((p) => p.y).sort((a, b) => a - b);
+    const medianY = sortedYs.length ? sortedYs[Math.floor(sortedYs.length / 2)]! : 0;
+    // Drop synthetic zero-conversion sentinel values (e.g. 999999 CAC) that crush the Y-axis scale.
+    const cleanPts =
+      medianY > 0 && medianY < 10_000
+        ? rawPts.filter((p) => p.y < 100_000)
+        : rawPts;
+    const basePts = cleanPts.length >= 2 ? cleanPts : rawPts;
+
+    const buildScatterUrlFor = (
+      ptsInput: Array<{ x: number; y: number; label: string }>,
+      includeTarget: boolean,
+      showDatalabels: boolean,
+    ) => {
+      const pointColors = ptsInput.map((p) =>
+        typeof spec.targetValue === "number"
+          ? p.y <= spec.targetValue
+            ? "#059669"
+            : "#dc2626"
+          : "#2563eb",
+      );
+      const scatterDatasets: Array<Record<string, unknown>> = [
+        {
+          label: spec.title,
+          data: ptsInput,
+          backgroundColor: pointColors,
+          borderColor: "#ffffff",
+          borderWidth: 1.5,
+          pointRadius: 7,
+        },
+      ];
+      if (
+        includeTarget &&
+        typeof spec.targetValue === "number" &&
+        Number.isFinite(spec.targetValue) &&
+        ptsInput.length > 0
+      ) {
+        const xs = ptsInput.map((p) => p.x);
+        const minX = Math.min(0, ...xs);
+        const maxX = Math.max(...xs) * 1.1;
+        scatterDatasets.push({
+          type: "line",
+          label: spec.targetLabel ?? "Target",
+          data: [
+            { x: minX, y: spec.targetValue },
+            { x: maxX, y: spec.targetValue },
+          ],
+          borderColor: "#059669",
+          borderDash: [6, 4],
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false,
+        });
+      }
+      const xTitle = spec.xLabel
+        ? `,title:{display:true,text:${JSON.stringify(spec.xLabel)},color:'#475569',font:{size:11}}`
+        : "";
+      const yTitle = spec.yLabel
+        ? `,title:{display:true,text:${JSON.stringify(spec.yLabel)},color:'#475569',font:{size:11}}`
+        : "";
+      const dlBlock = showDatalabels
+        ? "datalabels:{display:true,align:'top',offset:4,color:'#0f172a',font:{weight:'bold',size:10},formatter:function(v){return v&&v.label?v.label:'';}}"
+        : "datalabels:{display:false}";
+      const scatterCfg = `{type:'scatter',data:{datasets:${JSON.stringify(scatterDatasets)}},options:{layout:{padding:{top:12,right:48,bottom:12,left:12}},scales:{x:{beginAtZero:true,grace:'12%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmtX}}${xTitle}},y:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}${yTitle}}},plugins:{legend:{display:${scatterDatasets.length > 1},position:'bottom'},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}${dlBlock}}}}`;
+      return (
+        "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
+        encodeURIComponent(scatterCfg)
+      );
+    };
+
+    const full = buildScatterUrlFor(basePts, true, true);
+    if (full.length <= 3000) return full;
+
+    // Compact step 1: keep top 8 highest-spend points with short labels so labels stay readable under 3000 chars.
+    const top8 = [...basePts]
+      .sort((a, b) => b.x - a.x)
+      .slice(0, 8)
+      .map((p) => ({ ...p, label: p.label.slice(0, 16) }));
+    const compactTop8 = buildScatterUrlFor(top8, true, true);
+    if (compactTop8.length <= 3000) return compactTop8;
+
+    // Compact step 2: drop inline target line or datalabels to guarantee <= 3000 chars.
+    const noTarget = buildScatterUrlFor(top8, false, true);
+    if (noTarget.length <= 3000) return noTarget;
+    return buildScatterUrlFor(top8, false, false);
   }
 
   const rawValues = spec.values ?? [];
@@ -778,9 +808,10 @@ export function buildSlackChartMessageBlocks(
             image_url: url,
             alt_text: compiled.title.slice(0, 120),
           });
-          continue;
         }
       }
+      // Never leak raw [CHART:{...}] tags as plain text into Slack.
+      continue;
     }
 
     // 2. Markdown pipe table -> native Slack Block Kit table block (max 1 per message)

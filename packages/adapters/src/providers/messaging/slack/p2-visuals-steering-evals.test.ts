@@ -192,4 +192,21 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
     expect(decoded).toContain("type:'scatter'");
     expect(decoded).toContain('"x":11900,"y":158');
   });
+
+  it("compacts 13-campaign scatter under 3000 chars, drops 999999 sentinel outlier, and never leaks raw CHART tags", () => {
+    const body = [
+      "*Only 2 of 13 active campaigns beat $300 target*",
+      '[CHART:{"type":"horizontalBar","title":"Retargeting at $158 CAC crushes prospecting","subtitle":"Meta pixel · Dec 6-12 · 13 campaigns","labels":["Retargeting 30D · $11.9K (7%)","Prosp ASC Scale · $23.3K (15%)","Prosp Holiday-Dec · $7.9K (5%)","Prosp Essentials · $5.2K (3%)","Prosp Attention IA · $12.4K (8%)","Prosp Video Test · $23.8K (15%)","Prosp Static Test · $10.5K (7%)","Prosp Trybe Winners · $12.2K (8%)","Prosp Partners · $2.9K (2%)","Prosp Trybe Test · $20.2K (13%)","Holiday Bundle · $14.8K (10%)","Prosp ASC Test · $7.2K (5%)","Ryan Whitelist · $1.4K (1%)"],"values":[158,248,316,349,366,417,455,489,578,612,642,1029,999999],"unit":"$"}]',
+    ].join("\n");
+    const blocks = buildSlackChartMessageBlocks(body, {
+      question: "Which campaigns should we scale vs. cut based on spend and CAC from Dec 6 through Dec 12?",
+    }) as Array<{ type?: string; image_url?: string; text?: { text?: string } }>;
+    const img = blocks.find((b) => b.type === "image");
+    expect(img?.image_url).toBeTruthy();
+    expect(img!.image_url!.length).toBeLessThanOrEqual(3000);
+    const decoded = decodeURIComponent(img!.image_url!);
+    expect(decoded).toContain("type:'scatter'");
+    expect(decoded).not.toContain("999999");
+    expect(JSON.stringify(blocks)).not.toContain("[CHART:");
+  });
 });
