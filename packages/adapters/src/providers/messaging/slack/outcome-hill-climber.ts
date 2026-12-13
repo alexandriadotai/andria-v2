@@ -55,6 +55,7 @@ export interface DecisionOutcomeInput {
 export function gradeDecisionOutcomes(
   brandSlug: string,
   inputs: DecisionOutcomeInput[],
+  totalCompletedRuns?: number,
 ): HillClimbReport {
   const slug = brandSlug.trim().toLowerCase() || "default";
   const graded: GradedDecisionRecord[] = [];
@@ -120,8 +121,9 @@ export function gradeDecisionOutcomes(
 
   const accuracyPct =
     observedDecisions > 0 ? Math.round((accurateCount / observedDecisions) * 1000) / 10 : null;
+  const reworkDenom = Math.max(observedDecisions, totalCompletedRuns ?? 0);
   const reworkRatePct =
-    observedDecisions > 0 ? Math.round((overriddenCount / observedDecisions) * 1000) / 10 : 0;
+    reworkDenom > 0 ? Math.round((overriddenCount / reworkDenom) * 1000) / 10 : 0;
 
   const driftReasons: string[] = [];
   if (accuracyPct !== null && accuracyPct < 80) driftReasons.push("Decision accuracy dropped to " + accuracyPct + "% (<80% target)");
@@ -230,7 +232,7 @@ export function runBrandHillClimb(
     }
   }
 
-  const report = gradeDecisionOutcomes(slug, inputs);
+  const report = gradeDecisionOutcomes(slug, inputs, usage.totalRuns);
   brain.recordUsage({
     brandSlug: slug,
     kind: "evidence_refresh",
