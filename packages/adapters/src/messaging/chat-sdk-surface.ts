@@ -640,14 +640,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const rawTarget = fields.get("target_cac");
             let parsedTarget: number | undefined;
             if (rawTarget !== undefined && rawTarget !== "") {
-              const targetMatch = rawTarget.match(/^\$?\s*(\d+(?:\.\d+)?)\s*$/);
-              if (!targetMatch || Number(targetMatch[1]) <= 0) {
+              const targetMatch = rawTarget.match(
+                /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*$/,
+              );
+              const numericTarget = targetMatch ? Number(targetMatch[1]!.replace(/,/g, "")) : NaN;
+              if (!targetMatch || !Number.isFinite(numericTarget) || numericTarget <= 0) {
                 await postSlackMarkdown(
                   `Invalid \`target_cac\` value (\`${rawTarget}\`). Provide a single positive number like \`target_cac=300\`.`,
                 );
                 return;
               }
-              parsedTarget = Number(targetMatch[1]);
+              parsedTarget = numericTarget;
             }
             const rawAngles = fields.get("angles");
             const rawRules = fields.get("rules") ?? fields.get("compliance");
