@@ -30,8 +30,8 @@ export interface SlackChartSpec {
   points?: SlackChartPoint[];
   datasets?: Array<{
     label: string;
-    data?: number[];
-    values?: number[];
+    data?: Array<number | SlackChartPoint>;
+    values?: Array<number | SlackChartPoint>;
     color?: string;
     borderDash?: number[];
     type?: "bar" | "line";
@@ -68,7 +68,7 @@ export function validateVisualFidelity(
 ): VisualFidelityResult {
   const violations: string[] = [];
   if (spec.type === "scatter") {
-    const pts = spec.points ?? [];
+    const pts = extractScatterPoints(spec);
     if (pts.length === 0) {
       violations.push("Scatter chart has no points.");
     }
@@ -229,6 +229,29 @@ function buildFormatterExpr(unit?: string): string {
 
 const SERIES_PALETTE = ["#0f172a", "#059669", "#2563eb", "#7c3aed", "#d97706", "#dc2626"];
 
+function extractScatterPoints(spec: SlackChartSpec): SlackChartPoint[] {
+  if (Array.isArray(spec.points) && spec.points.length > 0) {
+    return spec.points;
+  }
+  const firstData = spec.datasets?.[0]?.data ?? spec.datasets?.[0]?.values ?? [];
+  const pts: SlackChartPoint[] = [];
+  for (const item of firstData) {
+    if (
+      item &&
+      typeof item === "object" &&
+      typeof item.x === "number" &&
+      typeof item.y === "number"
+    ) {
+      pts.push({
+        label: typeof item.label === "string" ? item.label : "",
+        x: item.x,
+        y: item.y,
+      });
+    }
+  }
+  return pts;
+}
+
 export function buildQuickChartUrl(spec: SlackChartSpec): string {
   const kind: SlackChartType = spec.type ?? "horizontalBar";
   const isHorizontal = kind === "horizontalBar" || kind === "funnel";
@@ -260,7 +283,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     : "";
 
   if (isScatter) {
-    const pts = (spec.points ?? []).map((p) => ({ x: p.x, y: p.y, label: p.label }));
+    const pts = extractScatterPoints(spec).map((p) => ({ x: p.x, y: p.y, label: p.label ?? "" }));
     const pointColors = pts.map((p) =>
       typeof spec.targetValue === "number"
         ? p.y <= spec.targetValue
@@ -714,7 +737,7 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
       }
       const hasData =
         (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
-        (parsed?.type === "scatter" && Array.isArray(parsed.points) && parsed.points.length > 0);
+        (parsed?.type === "scatter" && extractScatterPoints(parsed).length > 0);
       if (parsed?.title && hasData) {
         const url = buildQuickChartUrl(parsed);
         if (url.length <= 3000) {
