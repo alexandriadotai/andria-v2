@@ -518,6 +518,18 @@ export async function resolveRunCapabilities(
     [
       hasMessagingIdentity ? messagingDmSurfaceNote() : null,
       growthAnalyticsSurfaceNote(),
+      (() => {
+        try {
+          const evts = getIndexedBusinessEventsForBrand("superpower", run.spaceId);
+          if (evts.length === 0) return null;
+          return [
+            "INDEXED BUSINESS EVENTS & CONFOUNDS (check before crediting creative or ad spend):",
+            ...evts.map((e) => `- ${e.effectiveAt} [${e.eventType}] ${e.summary} (source: ${e.source})`),
+          ].join("\n");
+        } catch {
+          return null;
+        }
+      })(),
       chatApps.length > 0
         ? chatAppConnectNote(chatApps, !bot.disabledBuiltinTools?.includes("connect_app"))
         : null,
