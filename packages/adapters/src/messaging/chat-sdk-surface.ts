@@ -26,7 +26,8 @@ import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
 import { buildActionableInsightCard, buildAutonomyScoreboardCard, buildDay0ConnectSummary, buildEvalCompiledSummary, buildEvalListSummary, buildM3DraftApprovalBlocks, buildOnboardingSwarmPrompt, buildSlackDay45Scorecard, buildZernioPausedApprovalSummary, checkDraftComplianceWithMcp, compileSlackCorrectionToEval, evaluateCreatorQuote, evaluatePayoutEvals, executeInsightAction, getActionGateForWorkspace, issueCreatorLinkWithMcp, parseQuoteCommand, prepareMetaShipperLaunch } from "../providers/messaging/slack/creator-action-gate.js";
 import { provisionBrandRepo } from "../providers/messaging/slack/brand-repo-provisioner.js";
 import { buildCreatorCarouselBlocks, creatorCarouselStore } from "../providers/messaging/slack/slack-messaging.js";
-import { hasRichSlackFormatting } from "../providers/messaging/slack/slack-charts.js";
+import { buildSlackChartMessageBlocks, hasRichSlackFormatting } from "../providers/messaging/slack/slack-charts.js";
+import { formatBrandUsageSlackMarkdown, formatReconciliationSlackMarkdown, getBrandBrainStore, type BusinessEventType } from "../providers/messaging/slack/brand-evidence-telemetry.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
 export function messagingAddresses(
@@ -292,8 +293,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             : { ...inbound, channelName: await lookUpChannelName(platform, thread.id) };
         if (platform.provider === "slack" && event.type === "message") {
           const rawMsg = message.raw as { team?: string; team_id?: string } | undefined;
-          const workspaceGate = getActionGateForWorkspace(rawMsg?.team ?? rawMsg?.team_id);
-          const normalized = event.content.trim().toLowerCase();
+          const workspaceKey = rawMsg?.team ?? rawMsg?.team_id ?? "default";
+          const workspaceGate = getActionGateForWorkspace(workspaceKey);
+          const commandText = event.content.replace(/\s*\*?Sent using\*?\s*(?:<@[^>]+>|@\S+)\s*$/i, "").trim();
+          const normalized = commandText.toLowerCase();
           if (/^andria[,:\s]+stop\b/.test(normalized)) {
             const frozen = workspaceGate.freezeLane(event.fromLabel ?? event.from);
             await platform.adapter
@@ -380,6 +383,103 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             const slug = provisionMatch[1]!.trim();
             const prov = await provisionBrandRepo({ slug, displayName: slug, workspaceId: rawMsg?.team ?? rawMsg?.team_id });
             await platform.adapter.postMessage(thread.id, prov.slackSummary).catch(() => undefined);
+            return;
+          }
+          const usageMatch = normalized.match(/^andria[,:\s]+(?:usage|billing|telemetry)(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          if (usageMatch) {
+            const brandSlug = usageMatch[1] ?? "superpower";
+            const brain = getBrandBrainStore(workspaceKey);
+            brain.recordUsage({
+              brandSlug,
+              kind: "analytics_query",
+              model: "deterministic",
+              routingTier: "deterministic",
+              inputTokens: 0,
+              outputTokens: 0,
+              computeCostUsd: 0,
+              adsReviewed: 0,
+              adsLaunched: 0,
+              completed: true,
+              humanRework: false,
+              durationMs: 12,
+            });
+            const md = formatBrandUsageSlackMarkdown(brain.summarizeUsage(brandSlug));
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const logEventMatch = commandText.match(/^andria[,:\s]+log\s+event\s+([a-z0-9._-]+)\s*\|\s*(price_change|offer_change|landing_page|budget_shift|policy)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/i);
+          if (logEventMatch) {
+            const [, brandSlug, rawType, effectiveAt, summary] = logEventMatch;
+            const brain = getBrandBrainStore(workspaceKey);
+            const savedEvt = brain.recordBusinessEvent({
+              brandSlug: brandSlug!,
+              eventType: rawType!.toLowerCase() as BusinessEventType,
+              effectiveAt: effectiveAt!,
+              title: summary!.trim().slice(0, 80),
+              summary: summary!.trim(),
+              source: "slack",
+              sourceRef: thread.id,
+            });
+            const md = `**Logged business event for ${savedEvt.brandSlug}** (\`${savedEvt.eventType}\` on **${savedEvt.effectiveAt}**): ${savedEvt.summary}\nSource caveat: Future performance & causal-shift queries will check this event before attributing changes to creative or ad spend.`;
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const eventsListMatch = normalized.match(/^andria[,:\s]+events(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          if (eventsListMatch) {
+            const brandSlug = eventsListMatch[1] ?? "superpower";
+            const brain = getBrandBrainStore(workspaceKey);
+            const evts = brain.getBusinessEvents(brandSlug);
+            const md = evts.length === 0
+              ? `**${brandSlug} — Business Events Timeline:** No events indexed yet.\nLog one with: \`Andria, log event ${brandSlug} | price_change | 2026-09-15 | Description\`.`
+              : [
+                  `**${brandSlug} — Business Events & Confounds Timeline (${evts.length}):**`,
+                  "",
+                  "| Date | Type | Event | Source |",
+                  "| --- | --- | --- | --- |",
+                  ...evts.map((e) => `| ${e.effectiveAt} | ${e.eventType} | ${e.summary} | ${e.source} |`),
+                  "",
+                  "Source caveat: Checked before attributing volume or CAC shifts to creative angles.",
+                ].join("\n");
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const refreshMatch = normalized.match(/^andria[,:\s]+refresh\s+evidence(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          if (refreshMatch) {
+            const brandSlug = refreshMatch[1] ?? "superpower";
+            const brain = getBrandBrainStore(workspaceKey);
+            const diffs = brain.reconcileEvidence(brandSlug);
+            brain.recordUsage({
+              brandSlug,
+              kind: "evidence_refresh",
+              model: "deterministic",
+              routingTier: "deterministic",
+              inputTokens: 0,
+              outputTokens: 0,
+              computeCostUsd: 0,
+              adsReviewed: 0,
+              adsLaunched: 0,
+              completed: true,
+              humanRework: false,
+              durationMs: 18,
+            });
+            const md = formatReconciliationSlackMarkdown(brandSlug, diffs);
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           if (/^andria[,:\s]+(?:earned\s+)?autonomy(?:\s+(?:status|scoreboard|ladder))?[\s.!?]*$/i.test(normalized)) {
@@ -587,6 +687,36 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const text = outbound?.markdown ? { markdown: request.body } : request.body;
     try {
       const threadId = toAdapterThreadId(mounted, request.threadId);
+      if (mounted.platform.provider === "slack" && request.body) {
+        try {
+          const isFailureNotice = /^(?:sorry|something went wrong|i couldn't|failed to|error:)/i.test(
+            request.body.trim(),
+          );
+          const estOutputTokens = isFailureNotice ? 0 : Math.max(64, Math.round(request.body.length / 4));
+          const estInputTokens = estOutputTokens * 4;
+          const estCostUsd = isFailureNotice
+            ? 0
+            : Number(((estInputTokens * 3 + estOutputTokens * 15) / 1_000_000).toFixed(5));
+          getBrandBrainStore(mounted.platform.id || "default").recordUsage({
+            id: request.idempotencyKey ? `slack_${request.idempotencyKey}` : undefined,
+            brandSlug: "superpower",
+            kind: "analytics_query",
+            model: isFailureNotice ? "none" : "claude-sonnet-4.6",
+            routingTier: isFailureNotice ? "deterministic" : "frontier",
+            inputTokens: estInputTokens,
+            outputTokens: estOutputTokens,
+            computeCostUsd: estCostUsd,
+            adsReviewed: 0,
+            adsLaunched: 0,
+            completed: !isFailureNotice,
+            humanRework: false,
+            durationMs: 1200,
+            ...(isFailureNotice ? { errorClass: "agent_run_failed" } : {}),
+          });
+        } catch {
+          // Never block outbound Slack delivery on telemetry write
+        }
+      }
       const postOnce = mounted.platform.postOnce;
       const sent = request.broadcastToChannel
         ? await postBroadcast!(threadId, text)

@@ -26,6 +26,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /\bpk_live_[A-Za-z0-9]{10,}\b/,
   /-----BEGIN [A-Z ]+ PRIVATE KEY-----/,
   /\bBearer\s+[A-Za-z0-9._-]{20,}\b/,
+  /\bph[cx]_[A-Za-z0-9]{20,}\b/,
 ];
 
 export function sanitizeBrandSlug(raw: string): string {
@@ -116,6 +117,51 @@ export function buildBrandRepoTemplateFiles(rawSlug: string, displayName?: strin
         "- **Rule:** Require clear paid-partnership disclosure (#ad or #partner) and block unsubstantiated medical cure claims.",
         "",
       ].join("\n"),
+    },
+    {
+      path: "ontology/evidence.jsonl",
+      content: "",
+    },
+    {
+      path: "ontology/events.jsonl",
+      content: "",
+    },
+    {
+      path: "decisions/index.jsonl",
+      content: "",
+    },
+    {
+      path: "evals/E6-causal-confound.json",
+      content:
+        JSON.stringify(
+          {
+            id: "E6-causal-confound",
+            brandSlug: slug,
+            question: "What drove the shift in volume in Sep and Oct?",
+            requireConfoundCheckBeforeMediaAttribution: true,
+            mustFailIfCreativeCreditedAloneWhenPriceChangeExists: true,
+          },
+          null,
+          2,
+        ) + "\n",
+    },
+    {
+      path: "policies/billing.json",
+      content:
+        JSON.stringify(
+          {
+            brandSlug: slug,
+            monthlyComputeBudgetUsd: 500,
+            telemetryGroupKey: slug,
+            rateCard: {
+              perVerifiedDecisionUsd: 0.25,
+              perAdReviewedUsd: 0.05,
+              perAdLaunchedUsd: 0.10,
+            },
+          },
+          null,
+          2,
+        ) + "\n",
     },
     {
       path: "policies/autonomy.json",
