@@ -492,19 +492,19 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       ? `function(v,c){return c.dataset.yAxisID==='y1'?(${fmtSecondary})(v):(${fmt})(v);}`
       : fmt;
 
-  const cfgJs = `{type:${JSON.stringify(chartJsType)},data:{labels:${JSON.stringify(effectiveLabels)},datasets:${JSON.stringify(datasets)}},options:{${isHorizontal ? "indexAxis:'y'," : ""}layout:{padding:{top:12,right:44,bottom:12,left:12}},${scalesBlock}plugins:{legend:{display:${datasets.length > 1},position:'bottom',labels:{color:'#334155',font:{size:11}}},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:${!isStacked},anchor:'end',align:'end',offset:6,color:'#0f172a',font:{weight:'bold',size:11},formatter:${datalabelsFmt}}}}}`;
+  const buildCfg = (withDatalabels: boolean) =>
+    `{type:${JSON.stringify(chartJsType)},data:{labels:${JSON.stringify(effectiveLabels)},datasets:${JSON.stringify(datasets)}},options:{${isHorizontal ? "indexAxis:'y'," : ""}layout:{padding:{top:12,right:44,bottom:12,left:12}},${scalesBlock}plugins:{legend:{display:${datasets.length > 1},position:'bottom',labels:{color:'#334155',font:{size:11}}},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:${withDatalabels ? `{display:${!isStacked},anchor:'end',align:'end',offset:6,color:'#0f172a',font:{weight:'bold',size:11},formatter:${datalabelsFmt}}` : "{display:false}"}}}}`;
 
   const fullUrl =
     "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
-    encodeURIComponent(cfgJs);
+    encodeURIComponent(buildCfg(true));
   if (fullUrl.length <= 3000) {
     return fullUrl;
   }
   if (spec.targetValue === undefined && spec.stretchGoalValue === undefined) {
-    const compactCfg = cfgJs.replace(/datalabels:\{.*\}\}\}\}$/, "datalabels:{display:false}}}}}");
     const compactUrl =
       "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
-      encodeURIComponent(compactCfg);
+      encodeURIComponent(buildCfg(false));
     return compactUrl.length < fullUrl.length ? compactUrl : fullUrl;
   }
   const stretchText = /stretch/i.test(spec.stretchGoalLabel ?? "")
