@@ -146,6 +146,55 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     expect(res.chosenType).toBe("horizontalBar");
     expect(res.upgraded).toBe(true);
   });
+
+  it("handles numeric labels without throwing, preserves signed time-series as line, avoids empty scatter, and infers ROAS axis meta", () => {
+    const numLabels = planVisual(
+      {
+        type: "bar",
+        title: "Annual totals",
+        labels: [2024, 2025, 2026] as unknown as string[],
+        values: [100, 150, 210],
+      },
+      { question: "Annual totals" },
+    );
+    expect(numLabels.chosenType).toBe("horizontalBar");
+
+    const signedTrend = planVisual(
+      {
+        type: "bar",
+        title: "Daily net margin",
+        labels: ["Dec 6", "Dec 7", "Dec 8", "Dec 9"],
+        values: [120, -40, 25, 90],
+        unit: "$",
+      },
+      { question: "How did daily net margin move?" },
+    );
+    expect(signedTrend.chosenType).toBe("line");
+
+    const emptyScatter = planVisual(
+      {
+        type: "horizontalBar",
+        title: "Top angles",
+        labels: ["Angle A", "Angle B", "Angle C"],
+        values: [10, 20, 30],
+      },
+      { question: "Switch that to a scatter plot" },
+    );
+    expect(emptyScatter.chosenType).toBe("horizontalBar");
+
+    const roasScatter = planVisual(
+      {
+        type: "horizontalBar",
+        title: "Campaign spend vs ROAS",
+        labels: ["Alpha · $10K", "Beta · $15K", "Gamma · $8K"],
+        values: [3.2, 2.1, 4.5],
+      },
+      { question: "Which campaigns should we scale vs cut on spend and ROAS?" },
+    );
+    expect(roasScatter.chosenType).toBe("scatter");
+    expect(roasScatter.spec.yLabel).toBe("ROAS");
+    expect(roasScatter.spec.unit).toBe("x");
+  });
 });
 
 describe("visual-thread-state — Grok-style in-place revision without re-fetching", () => {

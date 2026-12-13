@@ -87,7 +87,7 @@ export function reviseThreadVisual(
     const keepIndex: number[] = [];
     const nextLabels: string[] = [];
     next.labels.forEach((lbl, idx) => {
-      const lower = lbl.toLowerCase();
+      const lower = String(lbl ?? "").toLowerCase();
       if (!drop.some((d) => lower.includes(d))) {
         keepIndex.push(idx);
         nextLabels.push(lbl);

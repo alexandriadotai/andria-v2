@@ -174,22 +174,23 @@ function numericSeriesFromDataset(ds: VisualDataset): number[] {
   return raw.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
 }
 
-function parseEmbeddedDollar(label: string): { cleanLabel: string; amount: number } | null {
-  const m = EMBEDDED_DOLLAR_RE.exec(label);
+function parseEmbeddedDollar(label: unknown): { cleanLabel: string; amount: number } | null {
+  const str = String(label ?? "");
+  const m = EMBEDDED_DOLLAR_RE.exec(str);
   if (!m) return null;
   const num = Number((m[1] ?? "").replace(/,/g, ""));
   if (!Number.isFinite(num) || num <= 0) return null;
   const suffix = (m[2] ?? "").toLowerCase();
   const mult = suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
-  const cleanLabel = label
+  const cleanLabel = str
     .replace(/\s*[·|—-]\s*\$[\d,.]+\s*[kKmM]?(?:\s*\([^)]*\))?/g, "")
     .replace(/\s*\(\$[\d,.]+\s*[kKmM]?\)/g, "")
     .trim();
-  return { cleanLabel: cleanLabel || label, amount: Math.round(num * mult) };
+  return { cleanLabel: cleanLabel || str, amount: Math.round(num * mult) };
 }
 
 export function analyzeVisualDataShape(spec: VisualChartSpec): VisualDataShape {
-  const labels = Array.isArray(spec.labels) ? spec.labels : [];
+  const labels = Array.isArray(spec.labels) ? spec.labels.map((l) => String(l ?? "")) : [];
   const timeMatches = labels.filter((l) => TIME_LABEL_RE.test(l.trim())).length;
   const isTimeSeries = labels.length >= 3 && timeMatches / labels.length >= 0.65;
 
@@ -225,11 +226,19 @@ export function analyzeVisualDataShape(spec: VisualChartSpec): VisualDataShape {
 
   const vals = Array.isArray(spec.values) ? spec.values : [];
   const middleVals = vals.slice(1, -1);
+  const runningEnd =
+    vals.length >= 3 ? (vals[0] ?? 0) + middleVals.reduce((acc, v) => acc + v, 0) : NaN;
+  const finalVal = vals[vals.length - 1] ?? 0;
+  const reconcilesBridge =
+    Number.isFinite(runningEnd) &&
+    Math.abs(runningEnd - finalVal) <= Math.max(1, Math.abs(finalVal) * 0.05);
   const hasSignedDeltas =
+    !isTimeSeries &&
     vals.length >= 3 &&
     middleVals.some((v) => v < 0) &&
     (vals[0] ?? 0) > 0 &&
-    (vals[vals.length - 1] ?? 0) > 0;
+    finalVal > 0 &&
+    reconcilesBridge;
 
   const funnelLabelMatches = labels.filter((l) => FUNNEL_STAGE_RE.test(l)).length;
   const isMonotonicDown =
@@ -265,7 +274,23 @@ function isGenericBarType(type?: VisualChartType): boolean {
   return !type || type === "bar" || type === "horizontalBar";
 }
 
-function upgradeToScatterFromDatasets<T extends VisualChartSpec>(spec: T): T | null {
+function inferYAxisMeta(
+  question?: string,
+  title?: string,
+  explicitUnit?: string,
+): { yLabel: string; unit?: string } {
+  const combined = ((question ?? "") + " " + (title ?? "")).toLowerCase();
+  if (/\broas\b/.test(combined)) return { yLabel: "ROAS", unit: explicitUnit ?? "x" };
+  if (/\bcvr\b|conversion\s+rate/.test(combined)) return { yLabel: "CVR", unit: explicitUnit ?? "%" };
+  if (/\bcpa\b/.test(combined)) return { yLabel: "CPA", unit: explicitUnit ?? "$" };
+  if (/\bcac\b/.test(combined)) return { yLabel: "CAC", unit: explicitUnit ?? "$" };
+  return { yLabel: "Value", unit: explicitUnit };
+}
+
+function upgradeToScatterFromDatasets<T extends VisualChartSpec>(
+  spec: T,
+  question?: string,
+): T | null {
   const datasets = spec.datasets ?? [];
   if (datasets.length >= 2 && spec.labels.length >= 2) {
     const xs = numericSeriesFromDataset(datasets[0]!);
@@ -299,15 +324,16 @@ function upgradeToScatterFromDatasets<T extends VisualChartSpec>(spec: T): T | n
         x: p.amount,
         y: spec.values![idx]!,
       }));
+      const yMeta = inferYAxisMeta(question, spec.title, spec.unit);
       return {
         ...spec,
         type: "scatter",
         labels: parsed.map((p) => p.cleanLabel),
         points,
         xLabel: spec.xLabel ?? "Spend",
-        yLabel: spec.yLabel ?? "CAC",
+        yLabel: spec.yLabel ?? yMeta.yLabel,
         xUnit: spec.xUnit ?? "$",
-        unit: spec.unit ?? "$",
+        ...(yMeta.unit !== undefined ? { unit: yMeta.unit } : {}),
       };
     }
   }
@@ -328,10 +354,10 @@ export function planVisual<T extends VisualChartSpec>(
   const inferredIntent = input.intent ?? inferVisualIntent(input.question, spec.title);
   const dataShape = analyzeVisualDataShape(spec);
 
-  // 1. Explicit user steering always wins.
+  // 1. Explicit user steering always wins (unless structurally impossible, e.g. scatter with no 2D data).
   if (explicitType) {
     if (explicitType === "scatter" && !dataShape.hasPoints) {
-      const converted = upgradeToScatterFromDatasets(spec);
+      const converted = upgradeToScatterFromDatasets(spec, input.question);
       if (converted) {
         return {
           spec: converted,
@@ -343,6 +369,15 @@ export function planVisual<T extends VisualChartSpec>(
           reason: "Applied explicit user chart type (scatter) and structured points from data.",
         };
       }
+      return {
+        spec,
+        originalType,
+        chosenType: originalType,
+        upgraded: false,
+        inferredIntent,
+        dataShape,
+        reason: "Kept original chart type because scatter requires (x, y) coordinates.",
+      };
     }
     return {
       spec: { ...spec, type: explicitType },
@@ -383,7 +418,8 @@ export function planVisual<T extends VisualChartSpec>(
 
   if (
     dataShape.hasSignedDeltas ||
-    (inferredIntent === "variance" &&
+    (!dataShape.isTimeSeries &&
+      inferredIntent === "variance" &&
       (spec.values?.length ?? 0) >= 3 &&
       (spec.values ?? []).some((v) => v < 0))
   ) {
@@ -456,7 +492,7 @@ export function planVisual<T extends VisualChartSpec>(
     inferredIntent === "tradeoff" &&
     (dataShape.datasetCount >= 2 || dataShape.hasEmbeddedSpendInLabels)
   ) {
-    const converted = upgradeToScatterFromDatasets(spec);
+    const converted = upgradeToScatterFromDatasets(spec, input.question);
     if (converted) {
       return {
         spec: converted,
