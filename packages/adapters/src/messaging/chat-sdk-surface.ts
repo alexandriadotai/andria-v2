@@ -639,9 +639,11 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
           };
 
-          const ontologyCommandLine = (commandText.split(/\r?\n/)[0] ?? commandText).trim();
-          const setOntologyMatch = ontologyCommandLine.match(
-            /^andria[,:\s]+set\s+ontology\s+([a-z0-9._-]+)\s*\|\s*(.+)$/i,
+          const ontologyCommandText = commandText
+            .replace(/\r?\n\*Sent using\*[\s\S]*$/i, "")
+            .trim();
+          const setOntologyMatch = ontologyCommandText.match(
+            /^andria[,:\s]+set\s+ontology\s+([a-z0-9._-]+)\s*\|\s*([\s\S]+)$/i,
           );
           if (setOntologyMatch) {
             const [, brandSlug, rawFields] = setOntologyMatch;
@@ -694,7 +696,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             return;
           }
 
-          const showOntologyMatch = ontologyCommandLine.match(
+          const showOntologyMatch = ontologyCommandText.match(
             /^andria[,:\s]+ontology(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i,
           );
           if (showOntologyMatch) {
