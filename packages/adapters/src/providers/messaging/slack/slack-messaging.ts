@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
@@ -145,15 +146,16 @@ export const slackMessaging = defineMessagingPlatform({
             const channelId = parts[1];
             const threadTs = parts[2];
             if (!channelId) return await origPostMessage(threadId, message);
+            const chartCtx = { threadId, question: getLastThreadQuestion(threadId) };
             const blocks =
               hasCarousel && hasRich
                 ? [
                     ...buildCreatorActionBlocks(stripChartTags(bodyText)),
-                    ...buildSlackChartMessageBlocks(bodyText).filter((b) => b.type === "image" && typeof (b as { image_url?: unknown }).image_url === "string" && ((b as { image_url: string }).image_url.length <= 3000)),
+                    ...buildSlackChartMessageBlocks(bodyText, chartCtx).filter((b) => b.type === "image" && typeof (b as { image_url?: unknown }).image_url === "string" && ((b as { image_url: string }).image_url.length <= 3000)),
                   ]
                 : hasCarousel
                   ? buildCreatorActionBlocks(bodyText)
-                  : buildSlackChartMessageBlocks(bodyText);
+                  : buildSlackChartMessageBlocks(bodyText, chartCtx);
             const fallbackText = stripChartTags(bodyText).replace(
               /\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g,
               "$1 — $2",

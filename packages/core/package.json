@@ -340,6 +340,16 @@
       "development": "./src/plot/plot-catalog.ts",
       "default": "./src/plot/plot-catalog.ts"
     },
+    "./visual-planner": {
+      "types": "./src/plot/visual-planner.ts",
+      "development": "./src/plot/visual-planner.ts",
+      "default": "./src/plot/visual-planner.ts"
+    },
+    "./visual-thread-state": {
+      "types": "./src/plot/visual-thread-state.ts",
+      "development": "./src/plot/visual-thread-state.ts",
+      "default": "./src/plot/visual-thread-state.ts"
+    },
     "./node/desktop-runtime": {
       "types": "./src/node/desktop-runtime.ts",
       "development": "./src/node/desktop-runtime.ts",
