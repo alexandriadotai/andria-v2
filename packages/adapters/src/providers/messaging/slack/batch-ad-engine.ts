@@ -69,8 +69,9 @@ export function deterministicComplianceCheck(
       violatedRules.push(`missing_offer_phrase:${required}`);
     }
   }
-  if (policy.overriddenAdIds?.includes(ad.id)) {
-    violatedRules.push(`operator_override:${ad.id}`);
+  const normAdId = ad.id.trim().toUpperCase();
+  if (policy.overriddenAdIds?.some((id) => id.trim().toUpperCase() === normAdId)) {
+    violatedRules.push(`operator_override:${normAdId}`);
   }
   for (const banned of policy.prohibitedClaims) {
     if (fullText.includes(banned.toLowerCase())) {
@@ -340,13 +341,16 @@ export async function launchAdBatchPaused(
   return { launched, blockedByExecutor, retries, duplicatesPrevented };
 }
 
-export function getOverriddenAdIdsForWorkspace(workspaceId: string): string[] {
+export function getOverriddenAdIdsForWorkspace(workspaceId: string, brandSlug: string): string[] {
   const gate = getActionGateForWorkspace(workspaceId);
+  const normBrand = brandSlug.trim().toLowerCase();
   const ids: string[] = [];
   for (const rule of gate.listEvalRules()) {
     if (!rule.active || rule.gate !== "Draft Compliance") continue;
-    const m = rule.sourceText.match(/\boverride_ad:([A-Za-z0-9._-]+)\b/);
-    if (m?.[1]) ids.push(m[1]);
+    const m = rule.sourceText.match(/\boverride_ad:([a-z0-9._-]+):([A-Za-z0-9._-]+)\b/i);
+    if (m?.[1]?.toLowerCase() === normBrand && m[2]) {
+      ids.push(m[2].toUpperCase());
+    }
   }
   return ids;
 }
@@ -364,17 +368,30 @@ export function applyHumanAdOverride(params: {
   reworkRecorded: boolean;
 } {
   const actor = params.actor?.trim() || "operator";
+  const normBrand = params.brandSlug.trim().toLowerCase();
+  const normAdId = params.adId.trim().toUpperCase();
   const gate = getActionGateForWorkspace(params.workspaceId);
   const demotion = gate.recordAutonomyOutcome("draft_compliance", "overridden", actor);
   gate.recordAutonomyOutcome("metashipper_launch", "overridden", actor);
-  const compiled = gate.addEvalRule({
-    kind: "custom_note",
-    gate: "Draft Compliance",
-    description: `Ad ${params.adId} overridden: ${params.reason}`,
-    sourceText: `override_ad:${params.adId} | ${params.reason}`,
-    createdBy: actor,
-    createdAt: new Date().toISOString(),
-  });
+  const banMatch = params.reason.match(/\bnever\s+(?:mention|say|use|claim)\s+["']?([^"'\n.;,]{2,48})/i);
+  const compiled = banMatch?.[1]
+    ? gate.addEvalRule({
+        kind: "ban_term",
+        gate: "Draft Compliance",
+        term: banMatch[1].trim(),
+        description: `Block "${banMatch[1].trim()}" in ${normBrand} drafts (from ${normAdId} override)`,
+        sourceText: `override_ad:${normBrand}:${normAdId} | ${params.reason}`,
+        createdBy: actor,
+        createdAt: new Date().toISOString(),
+      })
+    : gate.addEvalRule({
+        kind: "custom_note",
+        gate: "Draft Compliance",
+        description: `Ad ${normAdId} (${normBrand}) overridden: ${params.reason}`,
+        sourceText: `override_ad:${normBrand}:${normAdId} | ${params.reason}`,
+        createdBy: actor,
+        createdAt: new Date().toISOString(),
+      });
   const brain = getBrandBrainStore(params.workspaceId);
   brain.recordUsage({
     brandSlug: params.brandSlug,

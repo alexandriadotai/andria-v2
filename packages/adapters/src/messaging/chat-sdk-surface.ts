@@ -394,7 +394,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               brandSlug,
               requiredOfferPhrases: ["PRINT20"],
               prohibitedClaims: ["100% free unlimited"],
-              overriddenAdIds: getOverriddenAdIdsForWorkspace(workspaceKey),
+              overriddenAdIds: getOverriddenAdIdsForWorkspace(workspaceKey, brandSlug),
               maxDailySpendCapUsd: 250,
             };
             let callIdx = 0;
@@ -413,7 +413,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               adGroupDailyBudgetUsd: 250,
               maxAdsPerAnglePerGroup: 2,
             });
-            const launchAutonomy = workspaceGate.getAutonomyLedger().find((r) => r.actionClass === "metashipper_launch");
+            const launchAutonomy = workspaceGate.getAutonomyScoreboard().find((r) => r.actionClass === "metashipper_launch");
             const requiresApproval = !launchAutonomy || launchAutonomy.stage === "day1_approve";
             const launch = requiresApproval
               ? {

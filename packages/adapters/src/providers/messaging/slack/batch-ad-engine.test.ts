@@ -148,9 +148,19 @@ describe("P3 Evals: 1,000-Ad Batch Review (E7), Ad-Group Allocator, Chaos Idempo
     // Regression for BUG_0001: ad override must NOT create a $2 payout cap
     expect(gate.listEvalRules().some((r) => r.kind === "max_flat_fee")).toBe(false);
     // Regression for BUG_0003: overridden ad ID is persisted and rejected on next review
-    expect(getOverriddenAdIdsForWorkspace(ws)).toContain("AD0007");
+    expect(getOverriddenAdIdsForWorkspace(ws, "canva-print")).toContain("AD0007");
+    expect(getOverriddenAdIdsForWorkspace(ws, "superpower")).not.toContain("AD0007");
+    // Case-insensitive override + ban_term compilation
+    applyHumanAdOverride({
+      workspaceId: ws,
+      brandSlug: "canva-print",
+      adId: "ad0009",
+      reason: "Never mention instant results in print ads",
+    });
+    expect(getOverriddenAdIdsForWorkspace(ws, "canva-print")).toContain("AD0009");
+    expect(gate.listEvalRules().some((r) => r.kind === "ban_term" && r.term?.toLowerCase().includes("instant results"))).toBe(true);
     const summary = getBrandBrainStore(ws).summarizeUsage("canva-print");
-    expect(summary.humanReworkCount).toBe(1);
+    expect(summary.humanReworkCount).toBe(2);
     expect(summary.humanReworkRatePct).toBe(100);
     expect(summary.completionRatePct).toBe(0);
   });
