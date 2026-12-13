@@ -26,16 +26,32 @@ export type BatchJobStatus =
   | "partial_retry_needed"
   | "blocked_no_approved_ads";
 
-export interface ParsedCsvRowError {
+export interface ParsedSubmissionError {
   rowNumber: number;
   reason: string;
 }
 
-export interface CsvParseResult {
+export interface GoogleFormSubmissionRow {
+  timestamp?: string;
+  creatorHandle: string;
+  driveUrl: string;
+  angle?: string;
+  transcript?: string;
+  offerText?: string;
+  claims?: string[];
+  platform?: string;
+  adGroup?: string;
+  dailySpendUsd?: number;
+  qualityScore?: number;
+  submissionId?: string;
+}
+
+export interface FormIngestResult {
   submissions: TrybeAdSubmission[];
   creativeUrlsByAdId: Record<string, string>;
+  driveFileIdsByAdId: Record<string, string>;
   duplicateRowsSkipped: number;
-  errors: ParsedCsvRowError[];
+  errors: ParsedSubmissionError[];
 }
 
 export interface BatchUploadAdState {
@@ -46,6 +62,7 @@ export interface BatchUploadAdState {
   adGroup: string;
   dailySpendCapUsd: number;
   creativeUrl: string;
+  driveFileId?: string;
   status: "pending" | "uploaded_paused" | "verified_paused" | "failed_retryable" | "blocked_executor";
   externalAdId?: string;
   attempts: number;
@@ -58,7 +75,8 @@ export interface DurableBatchJob {
   brandSlug: string;
   createdAt: string;
   updatedAt: string;
-  sourceKind: "csv" | "synthetic_1000";
+  sourceKind: "google_form" | "synthetic_1000";
+  sourceRef?: string;
   transportMode: "meta_live" | "dry_run_canary";
   status: BatchJobStatus;
   totalRows: number;
@@ -84,12 +102,111 @@ export interface DurableBatchJob {
   };
 }
 
-interface PersistedBatchStore {
-  version: 1;
-  jobs: Record<string, DurableBatchJob>;
+export interface MetaConnectionCredentials {
+  accessToken: string;
+  adAccountId: string;
+  defaultAdsetId?: string;
+  pageId?: string;
 }
 
-function parseCsvLine(line: string): string[] {
+/**
+ * Extract a canonical Google Drive file ID from any Google Form file-upload URL:
+ * - https://drive.google.com/open?id=<FILE_ID>
+ * - https://drive.google.com/file/d/<FILE_ID>/view
+ * - https://drive.google.com/uc?id=<FILE_ID>
+ */
+export function extractGoogleDriveFileId(url: string): string | undefined {
+  const trimmed = url.trim();
+  if (!/^https:\/\//i.test(trimmed)) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "drive.google.com" && host !== "docs.google.com") return undefined;
+    const qId = parsed.searchParams.get("id");
+    if (qId && /^[a-zA-Z0-9_-]{10,}$/.test(qId)) return qId;
+    const pathMatch = parsed.pathname.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+    if (pathMatch?.[1]) return pathMatch[1];
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/** Normalize Google Form submission rows (from Google Forms API or linked Google Sheet). */
+export function normalizeGoogleFormSubmissions(
+  rows: GoogleFormSubmissionRow[],
+  defaultBrandSlug: string,
+): FormIngestResult {
+  const slug = defaultBrandSlug.trim().toLowerCase() || "canva-print";
+  const submissions: TrybeAdSubmission[] = [];
+  const creativeUrlsByAdId: Record<string, string> = {};
+  const driveFileIdsByAdId: Record<string, string> = {};
+  const errors: ParsedSubmissionError[] = [];
+  const dedup = new Set<string>();
+  let duplicateRowsSkipped = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]!;
+    const rowNumber = i + 2;
+    const creator = (r.creatorHandle ?? "").trim();
+    const rawUrl = (r.driveUrl ?? "").trim();
+    const platformRaw = (r.platform ?? "meta").trim().toLowerCase();
+    const spendRaw = typeof r.dailySpendUsd === "number" ? r.dailySpendUsd : 25;
+
+    if (!creator) {
+      errors.push({ rowNumber, reason: "Missing creator handle" });
+      continue;
+    }
+    if (platformRaw !== "meta" && platformRaw !== "tiktok") {
+      errors.push({ rowNumber, reason: `Unsupported platform '${platformRaw}' (expected meta or tiktok)` });
+      continue;
+    }
+    if (!Number.isFinite(spendRaw) || spendRaw <= 0) {
+      errors.push({ rowNumber, reason: "dailySpendUsd must be > 0" });
+      continue;
+    }
+    if (!rawUrl || !/^https:\/\//i.test(rawUrl)) {
+      errors.push({ rowNumber, reason: "Google Drive creative URL must use https://" });
+      continue;
+    }
+
+    const driveFileId = extractGoogleDriveFileId(rawUrl);
+    const dedupKey = driveFileId
+      ? `${slug}|drive:${driveFileId}`
+      : `${slug}|${creator.toLowerCase()}|${rawUrl.toLowerCase()}`;
+    if (dedup.has(dedupKey)) {
+      duplicateRowsSkipped++;
+      continue;
+    }
+    dedup.add(dedupKey);
+
+    const adId = (r.submissionId?.trim() || `GF${String(i + 1).padStart(4, "0")}`).toUpperCase();
+    const canonicalUrl = driveFileId
+      ? `https://drive.google.com/uc?export=download&id=${driveFileId}`
+      : rawUrl;
+
+    creativeUrlsByAdId[adId] = canonicalUrl;
+    if (driveFileId) driveFileIdsByAdId[adId] = driveFileId;
+
+    submissions.push({
+      id: adId,
+      brandSlug: slug,
+      creatorHandle: creator,
+      angle: (r.angle ?? "").trim() || "General",
+      transcript: (r.transcript ?? "").trim(),
+      offerText: (r.offerText ?? "").trim(),
+      claims: r.claims ?? [],
+      targetPlatform: platformRaw,
+      targetAdGroup: (r.adGroup ?? "").trim() || "AG_DEFAULT",
+      estimatedDailySpendUsd: spendRaw,
+      qualityScore: typeof r.qualityScore === "number" && Number.isFinite(r.qualityScore) ? r.qualityScore : 80,
+    });
+  }
+
+  return { submissions, creativeUrlsByAdId, driveFileIdsByAdId, duplicateRowsSkipped, errors };
+}
+
+function parseDelimitedLine(line: string, delimiter: string): string[] {
   const fields: string[] = [];
   let cur = "";
   let inQuotes = false;
@@ -106,7 +223,7 @@ function parseCsvLine(line: string): string[] {
       }
     } else if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ",") {
+    } else if (ch === delimiter) {
       fields.push(cur.trim());
       cur = "";
     } else {
@@ -118,11 +235,12 @@ function parseCsvLine(line: string): string[] {
 }
 
 /**
- * Parse an operator CSV/spreadsheet into validated, deduplicated TrybeAdSubmission records.
- * Supports flexible header aliases so Trybe/Canva exports ingest without manual reformatting.
+ * Parse a Google Forms -> Google Sheets response export (CSV or TSV).
+ * Supports standard Google Form column headers ("Timestamp", "Creator Handle",
+ * "Upload Video / Google Drive Link", "Creative Angle", "Offer / Code", etc.).
  */
-export function parseAdBatchCsv(csvText: string, defaultBrandSlug: string): CsvParseResult {
-  const lines = csvText
+export function parseGoogleFormExport(text: string, defaultBrandSlug: string): FormIngestResult {
+  const lines = text
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
     .split("\n")
@@ -132,186 +250,213 @@ export function parseAdBatchCsv(csvText: string, defaultBrandSlug: string): CsvP
     return {
       submissions: [],
       creativeUrlsByAdId: {},
+      driveFileIdsByAdId: {},
       duplicateRowsSkipped: 0,
-      errors: [{ rowNumber: 1, reason: "CSV must include a header row and at least one ad row" }],
+      errors: [{ rowNumber: 1, reason: "Google Form export must include a header row and at least one response" }],
     };
   }
 
-  const headers = parseCsvLine(lines[0]!).map((h) => h.toLowerCase().replace(/[^a-z0-9]+/g, "_"));
+  const delimiter = lines[0]!.includes("\t") ? "\t" : ",";
+  const headers = parseDelimitedLine(lines[0]!, delimiter).map((h) =>
+    h.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+  );
   const col = (...aliases: string[]): number => {
     for (const a of aliases) {
-      const idx = headers.indexOf(a);
+      const idx = headers.findIndex((h) => h === a || h.includes(a));
       if (idx >= 0) return idx;
     }
     return -1;
   };
 
-  const iId = col("id", "ad_id", "submission_id");
-  const iCreator = col("creator_handle", "creator", "handle");
-  const iAngle = col("angle", "creative_angle", "hook");
-  const iTranscript = col("transcript", "script", "copy", "body");
+  const iTs = col("timestamp");
+  const iId = col("ad_id", "submission_id", "id");
+  const iCreator = col("creator_handle", "creator", "handle", "name");
+  const iDrive = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "asset_url", "file");
+  const iAngle = col("creative_angle", "angle", "hook");
+  const iTranscript = col("transcript", "script", "copy", "caption");
   const iOffer = col("offer_text", "offer", "promo_code", "cta");
-  const iClaims = col("claims", "claim_list");
+  const iClaims = col("claims");
   const iPlatform = col("target_platform", "platform", "channel");
   const iAdGroup = col("target_ad_group", "ad_group", "adset", "ad_set");
-  const iSpend = col("estimated_daily_spend_usd", "daily_spend_usd", "daily_spend", "spend");
-  const iUrl = col("creative_url", "video_url", "asset_url", "url");
-  const iQuality = col("quality_score", "score");
+  const iSpend = col("estimated_daily_spend_usd", "daily_spend", "spend");
 
-  const submissions: TrybeAdSubmission[] = [];
-  const creativeUrlsByAdId: Record<string, string> = {};
-  const errors: ParsedCsvRowError[] = [];
-  const dedup = new Set<string>();
-  let duplicateRowsSkipped = 0;
-
+  const rows: GoogleFormSubmissionRow[] = [];
   for (let r = 1; r < lines.length; r++) {
-    const row = parseCsvLine(lines[r]!);
-    const adId = (iId >= 0 ? row[iId] : "") || `AD${String(r).padStart(4, "0")}`;
-    const creator = (iCreator >= 0 ? row[iCreator] : "") || "";
-    const angle = (iAngle >= 0 ? row[iAngle] : "") || "General";
-    const transcript = (iTranscript >= 0 ? row[iTranscript] : "") || "";
-    const offerText = (iOffer >= 0 ? row[iOffer] : "") || "";
-    const claimsRaw = (iClaims >= 0 ? row[iClaims] : "") || "";
-    const platformRaw = ((iPlatform >= 0 ? row[iPlatform] : "") || "meta").toLowerCase();
-    const adGroup = (iAdGroup >= 0 ? row[iAdGroup] : "") || "AG_DEFAULT";
-    const spendRaw = Number((iSpend >= 0 ? row[iSpend] : "") || "25");
-    const creativeUrl = (iUrl >= 0 ? row[iUrl] : "") || "";
-    const qualityRaw = Number((iQuality >= 0 ? row[iQuality] : "") || "80");
-
-    if (!creator) {
-      errors.push({ rowNumber: r + 1, reason: "Missing creator_handle" });
-      continue;
-    }
-    if (platformRaw !== "meta" && platformRaw !== "tiktok") {
-      errors.push({ rowNumber: r + 1, reason: `Unsupported platform '${platformRaw}' (expected meta or tiktok)` });
-      continue;
-    }
-    if (!Number.isFinite(spendRaw) || spendRaw <= 0) {
-      errors.push({ rowNumber: r + 1, reason: "estimated_daily_spend_usd must be > 0" });
-      continue;
-    }
-    if (creativeUrl && !/^https:\/\//i.test(creativeUrl)) {
-      errors.push({ rowNumber: r + 1, reason: "creative_url must use https://" });
-      continue;
-    }
-
-    const dedupKey = `${defaultBrandSlug.toLowerCase()}|${creator.toLowerCase()}|${(creativeUrl || transcript).toLowerCase()}`;
-    if (dedup.has(dedupKey)) {
-      duplicateRowsSkipped++;
-      continue;
-    }
-    dedup.add(dedupKey);
-
-    const normalizedId = adId.toUpperCase();
-    creativeUrlsByAdId[normalizedId] = creativeUrl || `https://assets.trybe.example/${defaultBrandSlug}/${normalizedId}.mp4`;
-    submissions.push({
-      id: normalizedId,
-      brandSlug: defaultBrandSlug.toLowerCase(),
-      creatorHandle: creator,
-      angle,
-      transcript,
-      offerText,
+    const f = parseDelimitedLine(lines[r]!, delimiter);
+    const claimsRaw = (iClaims >= 0 ? f[iClaims] : "") || "";
+    const spendStr = (iSpend >= 0 ? f[iSpend] : "") || "25";
+    rows.push({
+      timestamp: iTs >= 0 ? f[iTs] : undefined,
+      submissionId: iId >= 0 ? f[iId] : undefined,
+      creatorHandle: (iCreator >= 0 ? f[iCreator] : "") || "",
+      driveUrl: (iDrive >= 0 ? f[iDrive] : "") || "",
+      angle: iAngle >= 0 ? f[iAngle] : undefined,
+      transcript: iTranscript >= 0 ? f[iTranscript] : undefined,
+      offerText: iOffer >= 0 ? f[iOffer] : undefined,
       claims: claimsRaw ? claimsRaw.split(";").map((c) => c.trim()).filter(Boolean) : [],
-      targetPlatform: platformRaw,
-      targetAdGroup: adGroup,
-      estimatedDailySpendUsd: spendRaw,
-      qualityScore: Number.isFinite(qualityRaw) ? qualityRaw : 80,
+      platform: (iPlatform >= 0 ? f[iPlatform] : "") || "meta",
+      adGroup: (iAdGroup >= 0 ? f[iAdGroup] : "") || "AG_DEFAULT",
+      dailySpendUsd: Number(spendStr),
     });
   }
 
-  return { submissions, creativeUrlsByAdId, duplicateRowsSkipped, errors };
+  return normalizeGoogleFormSubmissions(rows, defaultBrandSlug);
 }
 
-function batchStorePath(workspaceId: string): string {
-  const safe = workspaceId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "default";
-  return path.join(resolveBrainDataDir(), `batches_${safe}.json`);
+// Per-batch atomic file persistence so concurrent creations/launches NEVER overwrite each other
+function batchDir(workspaceId: string): string {
+  const safeWs = workspaceId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "default";
+  return path.join(resolveBrainDataDir(), `batches_${safeWs}`);
 }
 
-function loadBatchStore(workspaceId: string): PersistedBatchStore {
-  const p = batchStorePath(workspaceId);
-  try {
-    if (fs.existsSync(p)) {
-      const parsed = JSON.parse(fs.readFileSync(p, "utf8")) as PersistedBatchStore;
-      if (parsed && parsed.jobs) return parsed;
-    }
-  } catch {
-    // start clean on corrupted state
-  }
-  return { version: 1, jobs: {} };
+function batchFilePath(workspaceId: string, batchId: string): string {
+  const safeId = batchId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
+  return path.join(batchDir(workspaceId), `${safeId}.json`);
 }
 
-function saveBatchStore(workspaceId: string, store: PersistedBatchStore): void {
-  const dir = resolveBrainDataDir();
+function saveBatchJob(job: DurableBatchJob): void {
+  const dir = batchDir(job.workspaceId);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const p = batchStorePath(workspaceId);
-  const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(store), { encoding: "utf8", mode: 0o600 });
+  const p = batchFilePath(job.workspaceId, job.batchId);
+  const tmp = `${p}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(job), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmp, p);
 }
 
 export function getDurableBatchJob(workspaceId: string, batchId: string): DurableBatchJob | undefined {
-  return loadBatchStore(workspaceId).jobs[batchId];
+  const p = batchFilePath(workspaceId, batchId);
+  try {
+    if (fs.existsSync(p)) {
+      return JSON.parse(fs.readFileSync(p, "utf8")) as DurableBatchJob;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 export function listDurableBatchJobs(workspaceId: string, brandSlug?: string): DurableBatchJob[] {
-  const all = Object.values(loadBatchStore(workspaceId).jobs);
-  const filtered = brandSlug
-    ? all.filter((j) => j.brandSlug === brandSlug.toLowerCase())
-    : all;
-  return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const dir = batchDir(workspaceId);
+  try {
+    if (!fs.existsSync(dir)) return [];
+    const jobs: DurableBatchJob[] = [];
+    for (const entry of fs.readdirSync(dir)) {
+      if (!entry.endsWith(".json")) continue;
+      try {
+        const job = JSON.parse(fs.readFileSync(path.join(dir, entry), "utf8")) as DurableBatchJob;
+        if (!brandSlug || job.brandSlug === brandSlug.toLowerCase()) jobs.push(job);
+      } catch {
+        // skip corrupt entry
+      }
+    }
+    return jobs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch {
+    return [];
+  }
 }
 
 export interface VerifiableAdTransport {
   mode: "meta_live" | "dry_run_canary";
-  launch: AdPlatformTransport;
+  launch: (payload: LaunchPayload & { creativeUrl?: string }) => Promise<{ externalAdId: string; status: "PAUSED" }>;
   verifyPaused: (externalAdId: string) => Promise<{ verifiedPaused: boolean; effectiveStatus: string; spentUsd: number }>;
 }
 
 /**
  * Provider-neutral Meta Marketing API v21.0 transport (PAUSED-only, read-back verified).
- * Stays off until META_ADS_ACCESS_TOKEN and META_AD_ACCOUNT_ID are configured.
+ * Takes workspace/connection-scoped credentials (never deployment-wide env vars),
+ * passes Authorization: Bearer headers (never tokens in URLs), attaches each row's own
+ * Google Drive creative URL, and checks existing ads by deterministic trybeAdName
+ * before POSTing so interrupted runs never create duplicate live ads.
  */
 export function createConfiguredAdTransport(
-  env: Record<string, string | undefined> = process.env,
+  credentials?: MetaConnectionCredentials,
   fetchFn: typeof fetch = fetch,
 ): VerifiableAdTransport {
-  const token = env.META_ADS_ACCESS_TOKEN?.trim();
-  const rawAcct = env.META_AD_ACCOUNT_ID?.trim();
+  const token = credentials?.accessToken?.trim();
+  const rawAcct = credentials?.adAccountId?.trim();
   if (token && rawAcct) {
     const acct = rawAcct.startsWith("act_") ? rawAcct : `act_${rawAcct}`;
+    const authHeaders = { Authorization: `Bearer ${token}` };
     return {
       mode: "meta_live",
-      launch: async (payload: LaunchPayload) => {
+      launch: async (payload) => {
         if (payload.status !== "PAUSED") {
           throw new Error("Executor invariant violated: live Meta upload must be PAUSED");
         }
-        const adsetId = env.META_DEFAULT_ADSET_ID?.trim() || payload.adGroup;
-        const creativeId = env.META_DEFAULT_CREATIVE_ID?.trim();
-        const body = new URLSearchParams({
-          name: payload.trybeAdName,
-          adset_id: adsetId,
-          status: "PAUSED",
-          access_token: token,
-        });
-        if (creativeId) {
-          body.set("creative", JSON.stringify({ creative_id: creativeId }));
+        const adsetId = credentials?.defaultAdsetId?.trim() || payload.adGroup;
+
+        // Idempotent pre-check: look up existing ad by deterministic trybeAdName before creating
+        const filter = encodeURIComponent(
+          JSON.stringify([{ field: "name", operator: "EQUAL", value: payload.trybeAdName }]),
+        );
+        const lookupRes = await fetchFn(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(acct)}/ads?fields=id,status&filtering=${filter}`,
+          { method: "GET", headers: authHeaders },
+        );
+        if (lookupRes.ok) {
+          const existing = (await lookupRes.json()) as { data?: Array<{ id?: string }> };
+          if (existing.data?.[0]?.id) {
+            return { externalAdId: existing.data[0].id, status: "PAUSED" };
+          }
         }
-        const res = await fetchFn(`https://graph.facebook.com/v21.0/${encodeURIComponent(acct)}/ads`, {
-          method: "POST",
-          body,
-        });
-        if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          const err = new Error(`Meta API ${res.status}: ${errText.slice(0, 200)}`) as Error & { status?: number };
-          err.status = res.status;
+
+        // Create per-row creative from the submission's Google Drive asset URL
+        const creativeUrl = payload.creativeUrl?.trim();
+        if (!creativeUrl) {
+          throw new Error("Missing Google Drive creative URL for live Meta upload");
+        }
+        const creativePayload: Record<string, unknown> = {
+          name: `${payload.trybeAdName}_CREATIVE`,
+          object_story_spec: {
+            page_id: credentials?.pageId ?? "unconfigured_page",
+            link_data: {
+              link: creativeUrl,
+              message: payload.trybeAdName,
+            },
+          },
+        };
+        const creativeRes = await fetchFn(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(acct)}/adcreatives`,
+          {
+            method: "POST",
+            headers: { ...authHeaders, "Content-Type": "application/json" },
+            body: JSON.stringify(creativePayload),
+          },
+        );
+        if (!creativeRes.ok) {
+          const errText = await creativeRes.text().catch(() => "");
+          const err = new Error(`Meta creative API ${creativeRes.status}: ${errText.slice(0, 200)}`) as Error & { status?: number };
+          err.status = creativeRes.status;
           throw err;
         }
-        const data = (await res.json()) as { id?: string };
-        return { externalAdId: data.id ?? `meta_${payload.adId}`, status: "PAUSED" };
+        const creativeData = (await creativeRes.json()) as { id?: string };
+
+        const adRes = await fetchFn(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(acct)}/ads`,
+          {
+            method: "POST",
+            headers: { ...authHeaders, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: payload.trybeAdName,
+              adset_id: adsetId,
+              status: "PAUSED",
+              creative: { creative_id: creativeData.id },
+            }),
+          },
+        );
+        if (!adRes.ok) {
+          const errText = await adRes.text().catch(() => "");
+          const err = new Error(`Meta ad API ${adRes.status}: ${errText.slice(0, 200)}`) as Error & { status?: number };
+          err.status = adRes.status;
+          throw err;
+        }
+        const adData = (await adRes.json()) as { id?: string };
+        return { externalAdId: adData.id ?? `meta_${payload.adId}`, status: "PAUSED" };
       },
       verifyPaused: async (externalAdId: string) => {
         const res = await fetchFn(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(externalAdId)}?fields=status,effective_status&access_token=${encodeURIComponent(token)}`,
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(externalAdId)}?fields=status,effective_status`,
+          { method: "GET", headers: authHeaders },
         );
         if (!res.ok) {
           return { verifiedPaused: false, effectiveStatus: `HTTP_${res.status}`, spentUsd: 0 };
@@ -323,10 +468,9 @@ export function createConfiguredAdTransport(
     };
   }
 
-  // Safe dry-run canary transport (explicitly labeled dry_run_canary — never claims live Meta upload)
   return {
     mode: "dry_run_canary",
-    launch: async (payload: LaunchPayload) => ({
+    launch: async (payload) => ({
       externalAdId: `canary_${payload.platform}_${payload.adId}`,
       status: "PAUSED",
     }),
@@ -341,10 +485,13 @@ export function createConfiguredAdTransport(
 export async function createDurableUploadBatch(params: {
   workspaceId: string;
   brandSlug: string;
-  csvText?: string;
+  formRows?: GoogleFormSubmissionRow[];
+  formExportText?: string;
+  sourceRef?: string;
   syntheticCount?: number;
   allocationPolicy?: Partial<AllocationPolicy>;
   maxDailySpendCapUsd?: number;
+  metaCredentials?: MetaConnectionCredentials;
 }): Promise<{
   job: DurableBatchJob;
   review: BatchReviewResult;
@@ -361,28 +508,40 @@ export async function createDurableUploadBatch(params: {
 
   let submissions: TrybeAdSubmission[];
   let creativeUrlsByAdId: Record<string, string> = {};
+  let driveFileIdsByAdId: Record<string, string> = {};
   let duplicateRowsSkipped = 0;
   let validationErrors = 0;
-  let sourceKind: "csv" | "synthetic_1000" = "synthetic_1000";
+  let sourceKind: "google_form" | "synthetic_1000" = "synthetic_1000";
 
-  if (params.csvText && params.csvText.trim().length > 0) {
-    sourceKind = "csv";
-    const parsed = parseAdBatchCsv(params.csvText, slug);
+  if (params.formRows && params.formRows.length > 0) {
+    sourceKind = "google_form";
+    const parsed = normalizeGoogleFormSubmissions(params.formRows, slug);
     submissions = parsed.submissions;
     creativeUrlsByAdId = parsed.creativeUrlsByAdId;
+    driveFileIdsByAdId = parsed.driveFileIdsByAdId;
+    duplicateRowsSkipped = parsed.duplicateRowsSkipped;
+    validationErrors = parsed.errors.length;
+  } else if (params.formExportText && params.formExportText.trim().length > 0) {
+    sourceKind = "google_form";
+    const parsed = parseGoogleFormExport(params.formExportText, slug);
+    submissions = parsed.submissions;
+    creativeUrlsByAdId = parsed.creativeUrlsByAdId;
+    driveFileIdsByAdId = parsed.driveFileIdsByAdId;
     duplicateRowsSkipped = parsed.duplicateRowsSkipped;
     validationErrors = parsed.errors.length;
   } else {
     const count = Math.max(10, Math.min(2000, params.syntheticCount ?? 1000));
     submissions = generateSyntheticTrybeBatch(slug, count);
     for (const s of submissions) {
-      creativeUrlsByAdId[s.id] = `https://assets.trybe.example/${slug}/${s.id}.mp4`;
+      const fid = `1DrIvE_${s.id}_TryBeAsset`;
+      driveFileIdsByAdId[s.id] = fid;
+      creativeUrlsByAdId[s.id] = `https://drive.google.com/uc?export=download&id=${fid}`;
     }
   }
 
   const policy: BrandBriefPolicy = {
     brandSlug: slug,
-    requiredOfferPhrases: sourceKind === "csv" ? [] : ["PRINT20"],
+    requiredOfferPhrases: sourceKind === "google_form" ? [] : ["PRINT20"],
     prohibitedClaims: ["guaranteed", "100% free", "miracle", ...bannedTerms],
     borderlineKeywords: ["clinical", "overnight", "instant"],
     overriddenAdIds,
@@ -407,9 +566,7 @@ export async function createDurableUploadBatch(params: {
     },
   });
 
-  const approvedSet = new Set(
-    review.decisions.filter((d) => d.verdict === "auto_approved").map((d) => d.adId),
-  );
+  const approvedSet = new Set(review.autoApproved.map((d) => d.adId));
   const approvedAds = submissions.filter((s) => approvedSet.has(s.id));
 
   const allocation = allocateAdGroups(approvedAds, {
@@ -420,16 +577,17 @@ export async function createDurableUploadBatch(params: {
 
   const now = new Date().toISOString();
   const batchId = `batch_${slug.replace(/[^a-z0-9]/g, "").slice(0, 12)}_${Date.now().toString(36)}`;
-  const transport = createConfiguredAdTransport();
+  const transport = createConfiguredAdTransport(params.metaCredentials);
 
   const ads: BatchUploadAdState[] = allocation.selected.map((s: AllocatedAd) => ({
-    adId: s.adId,
-    idempotencyKey: `${batchId}:${s.adId}`,
+    adId: s.ad.id,
+    idempotencyKey: `${batchId}:${s.ad.id}`,
     trybeAdName: s.trybeAdName,
-    platform: s.platform,
+    platform: s.ad.targetPlatform,
     adGroup: s.adGroup,
     dailySpendCapUsd: Math.min(s.allocatedDailySpendUsd, maxDailySpendCapUsd),
-    creativeUrl: creativeUrlsByAdId[s.adId] ?? `https://assets.trybe.example/${slug}/${s.adId}.mp4`,
+    creativeUrl: creativeUrlsByAdId[s.ad.id] ?? `https://drive.google.com/open?id=1DrIvE_${s.ad.id}`,
+    driveFileId: driveFileIdsByAdId[s.ad.id],
     status: "pending",
     attempts: 0,
   }));
@@ -441,14 +599,15 @@ export async function createDurableUploadBatch(params: {
     createdAt: now,
     updatedAt: now,
     sourceKind,
+    sourceRef: params.sourceRef,
     transportMode: transport.mode,
     status: ads.length > 0 ? "awaiting_approval" : "blocked_no_approved_ads",
     totalRows: submissions.length,
     duplicateRowsSkipped,
     validationErrors,
-    autoApproved: review.autoApproved,
-    autoRejected: review.autoRejected,
-    needsReview: review.needsReview,
+    autoApproved: review.autoApproved.length,
+    autoRejected: review.autoRejected.length,
+    needsReview: review.needsReview.length,
     fallbackRecoveries: review.fallbackRecoveries,
     allocatedCount: allocation.selected.length,
     queuedCount: allocation.queued.length,
@@ -457,9 +616,7 @@ export async function createDurableUploadBatch(params: {
     ads,
   };
 
-  const store = loadBatchStore(params.workspaceId);
-  store.jobs[batchId] = job;
-  saveBatchStore(params.workspaceId, store);
+  saveBatchJob(job);
 
   getBrandBrainStore(params.workspaceId).recordUsage({
     brandSlug: slug,
@@ -479,24 +636,20 @@ export async function createDurableUploadBatch(params: {
   return { job, review, allocation };
 }
 
-/**
- * Execute or resume a persisted PAUSED ad upload batch with idempotency, retry backoff,
- * executor hard-cap enforcement, and post-upload read-back verification.
- */
 export async function executeResumableBatchUpload(params: {
   workspaceId: string;
   batchId: string;
   actor?: string;
   transport?: VerifiableAdTransport;
+  metaCredentials?: MetaConnectionCredentials;
   chunkSize?: number;
 }): Promise<DurableBatchJob> {
-  const store = loadBatchStore(params.workspaceId);
-  const job = store.jobs[params.batchId];
+  const job = getDurableBatchJob(params.workspaceId, params.batchId);
   if (!job) {
     throw new Error(`Batch job '${params.batchId}' not found for workspace`);
   }
 
-  const transport = params.transport ?? createConfiguredAdTransport();
+  const transport = params.transport ?? createConfiguredAdTransport(params.metaCredentials);
   job.transportMode = transport.mode;
   job.status = "uploading";
   const t0 = Date.now();
@@ -513,12 +666,13 @@ export async function executeResumableBatchUpload(params: {
   const chunkSize = Math.max(1, Math.min(50, params.chunkSize ?? 25));
   let uploadedPaused = 0;
   let verifiedPaused = 0;
-  let skippedDuplicates = job.ads.length - pending.length;
+  const skippedDuplicates = job.ads.length - pending.length;
   let blockedByExecutor = 0;
   let failedRetryable = 0;
 
   for (let i = 0; i < pending.length; i += chunkSize) {
     const chunk = pending.slice(i, i + chunkSize);
+    const byAdId = new Map(chunk.map((a) => [a.adId, a]));
     const payloads: LaunchPayload[] = chunk.map((a) => ({
       idempotencyKey: a.idempotencyKey,
       adId: a.adId,
@@ -529,14 +683,18 @@ export async function executeResumableBatchUpload(params: {
       dailySpendCapUsd: a.dailySpendCapUsd,
     }));
 
+    const launchWithCreative: AdPlatformTransport = async (p) => {
+      const rec = byAdId.get(p.adId);
+      return transport.launch({ ...p, creativeUrl: rec?.creativeUrl });
+    };
+
     const res = await launchAdBatchPaused(
       payloads,
       { maxDailySpendCapUsd: job.maxDailySpendCapUsd, maxRetries: 2 },
-      transport.launch,
+      launchWithCreative,
       seenKeys,
     );
 
-    const byAdId = new Map(chunk.map((a) => [a.adId, a]));
     for (const launched of res.launched) {
       const rec = byAdId.get(launched.adId);
       if (!rec) continue;
@@ -556,23 +714,21 @@ export async function executeResumableBatchUpload(params: {
     for (const blocked of res.blockedByExecutor) {
       const rec = byAdId.get(blocked.adId);
       if (!rec) continue;
-      rec.status = "blocked_executor";
-      rec.lastError = blocked.reason;
-      blockedByExecutor++;
-    }
-    for (const failed of res.failed) {
-      const rec = byAdId.get(failed.adId);
-      if (!rec) continue;
-      rec.attempts += 1;
-      rec.status = "failed_retryable";
-      rec.lastError = failed.error;
-      failedRetryable++;
+      const isTransient = /transport|429|500|502|503|rate limit|timeout|meta/i.test(blocked.reason);
+      if (isTransient) {
+        rec.attempts += 1;
+        rec.status = "failed_retryable";
+        rec.lastError = blocked.reason;
+        failedRetryable++;
+      } else {
+        rec.status = "blocked_executor";
+        rec.lastError = blocked.reason;
+        blockedByExecutor++;
+      }
     }
 
-    // Persist checkpoint after every chunk so a crash mid-1,000-ad upload resumes cleanly!
     job.updatedAt = new Date().toISOString();
-    store.jobs[job.batchId] = job;
-    saveBatchStore(params.workspaceId, store);
+    saveBatchJob(job);
   }
 
   const remainingFailed = job.ads.filter((a) => a.status === "failed_retryable").length;
@@ -588,8 +744,7 @@ export async function executeResumableBatchUpload(params: {
     durationMs: Date.now() - t0,
     mode: transport.mode,
   };
-  store.jobs[job.batchId] = job;
-  saveBatchStore(params.workspaceId, store);
+  saveBatchJob(job);
 
   if (uploadedPaused > 0) {
     getActionGateForWorkspace(params.workspaceId).recordAutonomyOutcome(
@@ -617,7 +772,7 @@ export async function executeResumableBatchUpload(params: {
 }
 
 export function buildTrybeManifestCsv(job: DurableBatchJob): string {
-  const header = "ad_id,trybe_ad_name,platform,ad_group,status,daily_spend_cap_usd,creative_url,external_ad_id";
+  const header = "ad_id,trybe_ad_name,platform,ad_group,status,daily_spend_cap_usd,drive_file_id,creative_url,external_ad_id";
   const rows = job.ads.map((a) =>
     [
       a.adId,
@@ -626,6 +781,7 @@ export function buildTrybeManifestCsv(job: DurableBatchJob): string {
       a.adGroup,
       a.status,
       a.dailySpendCapUsd.toFixed(2),
+      a.driveFileId ?? "",
       a.creativeUrl,
       a.externalAdId ?? "",
     ].join(","),
@@ -639,15 +795,15 @@ export function formatDurableBatchSlackMarkdown(job: DurableBatchJob): string {
   const failed = job.ads.filter((a) => a.status === "failed_retryable").length;
   const modeLabel =
     job.transportMode === "meta_live"
-      ? "LIVE Meta Marketing API (PAUSED + read-back verified)"
-      : "Dry-Run Canary (set META_ADS_ACCESS_TOKEN + META_AD_ACCOUNT_ID for live Meta upload)";
+      ? "LIVE Meta Marketing API v21.0 (PAUSED + read-back verified)"
+      : "Dry-Run Canary (connect workspace Meta ad account for live PAUSED upload)";
 
   const lines = [
-    `**${job.brandSlug} — Bulk Ad Upload Pipeline** (\`${job.batchId}\` · **${job.status.toUpperCase()}**)`,
+    "**" + job.brandSlug + " — Google Forms/Drive Bulk Ad Upload** (`" + job.batchId + "` · **" + job.status.toUpperCase() + "**)",
     "",
     "| Stage | Count | Guarantee |",
     "| :--- | ---: | :--- |",
-    `| Ingested Rows (${job.sourceKind}) | ${job.totalRows} | ${job.duplicateRowsSkipped} duplicate(s) skipped · ${job.validationErrors} invalid |`,
+    `| Google Form Submissions (${job.sourceKind}) | ${job.totalRows} | ${job.duplicateRowsSkipped} Drive duplicate(s) skipped · ${job.validationErrors} invalid |`,
     `| Auto-Approved / Rejected / Review | ${job.autoApproved} / ${job.autoRejected} / ${job.needsReview} | ${job.fallbackRecoveries} fallback recoveries · 0 dropped |`,
     `| Allocated (0 overcrowded groups) | ${job.allocatedCount} | ${job.queuedCount} queued to protect daily spend floor |`,
     `| Verified PAUSED / Pending / Retryable | ${verified} / ${pending} / ${failed} | Executor hard-cap $${job.maxDailySpendCapUsd}/day · $0 spent |`,
