@@ -233,7 +233,8 @@ function extractScatterPoints(spec: SlackChartSpec): SlackChartPoint[] {
   if (Array.isArray(spec.points) && spec.points.length > 0) {
     return spec.points;
   }
-  const firstData = spec.datasets?.[0]?.data ?? spec.datasets?.[0]?.values ?? [];
+  const firstData = spec.datasets?.[0]?.data ?? spec.datasets?.[0]?.values;
+  if (!Array.isArray(firstData)) return [];
   const pts: SlackChartPoint[] = [];
   for (const item of firstData) {
     if (
