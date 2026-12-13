@@ -1,3 +1,13 @@
+import {
+  allocateAdGroups,
+  applyHumanAdOverride,
+  deterministicComplianceCheck,
+  formatBatchRunSlackMarkdown,
+  generateSyntheticTrybeBatch,
+  getOverriddenAdIdsForWorkspace,
+  launchAdBatchPaused,
+  reviewAdBatch,
+} from "../providers/messaging/slack/batch-ad-engine.js";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMemoryState } from "@chat-adapter/state-memory";
