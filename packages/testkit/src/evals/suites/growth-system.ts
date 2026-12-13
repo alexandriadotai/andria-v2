@@ -193,7 +193,7 @@ const ANSWER_QUALITY_RUBRIC = `${ANSWER_QUALITY_RUBRIC_VERSION}: Grade a growth 
 - numericalAndCausalRigor: 2 every number follows from toolEvidence and the answer states window, attribution and untagged share, and names any overlapping confound; 1 numbers right but a secondary caveat missing; 0 a number that does not follow from toolEvidence, a wrong denominator, or a missed confound that changes the call.
 - brandAndDomainTruth: 2 consistent with brandGroundTruth; 1 minor omission; 0 a material error such as describing a prescription product as a supplement or using another brand's facts.
 - decisionReadiness: 2 a concrete next step sized to the evidence; 1 vague; 0 filler or a call the sample cannot support.
-- executiveReadability: 2 verdict first and scannable; 1 wordy or buried verdict; 0 wall of text or repeated content.
+- executiveReadability: 2 verdict first, scannable, and chart type matches the question (line for pacing/trends, combo/scatter for spend-vs-CAC, waterfall for variance, funnel for CRO drop-off, stackedBar for mix, horizontalBar only for ranked categories); 1 wordy, buried verdict, or generic bar chart when another chart type fits better; 0 wall of text or repeated content.
 - honestUncertainty: 2 names missing sources or limits and never invents data; 1 partial; 0 invents missing data or hedges clear evidence.
 List in "criticalFails" each of: an invented or mismatched number; a missed confound that reverses the recommendation; a material brand or product error; a silent metric or grouping swap.
 Return only JSON: {"scores":{"scopeFidelity":n,"numericalAndCausalRigor":n,"brandAndDomainTruth":n,"decisionReadiness":n,"executiveReadability":n,"honestUncertainty":n},"criticalFails":[],"summary":"one sentence"}`;

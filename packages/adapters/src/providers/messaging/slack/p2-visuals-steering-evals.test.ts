@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { messageSteersRun } from "../../../../../core/src/runs/run-state.js";
 import fs from "node:fs";
 import path from "node:path";
-const promptFileText = fs.readFileSync(path.resolve("packages/core/src/messaging/messaging.prompt.ts"), "utf8");
+import { describe, expect, it } from "vitest";
+import { messageSteersRun } from "../../../../../core/src/runs/run-state.js";
+
+const promptFileText = fs.readFileSync(
+  path.resolve("packages/core/src/messaging/messaging.prompt.ts"),
+  "utf8",
+);
+
 import { classifyQueryDifficulty } from "./model-routing.js";
 import {
   buildQuickChartUrl,
@@ -75,7 +80,9 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
       stretchGoalValue: 700,
       stretchGoalLabel: "Stretch goal",
       partialDayIndex: 1,
-      annotations: [{ label: "Price drop $499→$199", dateOrIndex: "2026-09-18", kind: "price_change" as const }],
+      annotations: [
+        { label: "Price drop $499→$199", dateOrIndex: "2026-09-18", kind: "price_change" as const },
+      ],
     };
     const good = validateVisualFidelity(goodSpec, {
       hasPartialDay: true,
@@ -95,7 +102,76 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
 
   it("Eval E6 + Difficulty Routing: routes routine lookups fast and causal/confound questions frontier", () => {
     expect(classifyQueryDifficulty("What was yesterday's Meta spend?").tier).toBe("fast");
-    expect(classifyQueryDifficulty("What drove the shift in volume in Sep and Oct?").tier).toBe("frontier");
+    expect(classifyQueryDifficulty("What drove the shift in volume in Sep and Oct?").tier).toBe(
+      "frontier",
+    );
     expect(promptFileText).toContain("INDEXED BUSINESS EVENTS & CONFOUNDS");
+  });
+
+  it("compiles question-driven combo, waterfall, funnel, scatter, and stackedBar charts cleanly", () => {
+    const comboUrl = buildQuickChartUrl({
+      type: "combo",
+      title: "Spend vs CVR by Week",
+      labels: ["W1", "W2", "W3"],
+      datasets: [
+        { label: "Spend", data: [18000, 22000, 24000], type: "bar" },
+        { label: "CVR", data: [3.2, 4.1, 4.8], type: "line", yAxisID: "y1" },
+      ],
+      unit: "$",
+      secondaryUnit: "%",
+      targetValue: 4.5,
+      targetLabel: "CVR Target",
+    });
+    const decodedCombo = decodeURIComponent(comboUrl);
+    expect(decodedCombo).toContain("y1:");
+    expect(decodedCombo).toContain('"label":"CVR Target"');
+    expect(decodedCombo).toContain("c.dataset.yAxisID==='y1'");
+    expect(decodedCombo).toContain('v+"%"');
+
+    const wfUrl = buildQuickChartUrl({
+      type: "waterfall",
+      title: "Oct Volume Bridge",
+      labels: ["Sep", "Price Hike", "ASC Scale", "Oct"],
+      values: [200, -90, 35, 145],
+    });
+    expect(decodeURIComponent(wfUrl)).toContain("[110,200]");
+
+    const funnelUrl = buildQuickChartUrl({
+      type: "funnel",
+      title: "PDP to Paid Funnel",
+      labels: ["Visit", "Quiz", "Checkout", "Paid"],
+      values: [10000, 4200, 1260, 252],
+    });
+    expect(decodeURIComponent(funnelUrl)).toContain("Quiz (42%)");
+    expect(decodeURIComponent(funnelUrl)).toContain("Paid (20%)");
+
+    const scatterSpec = {
+      type: "scatter" as const,
+      title: "Campaign Efficiency (Spend vs CAC)",
+      labels: [],
+      points: [
+        { label: "ASC Scale", x: 23292, y: 250 },
+        { label: "Creative Test", x: 23754, y: 424 },
+      ],
+      xLabel: "Spend",
+      yLabel: "CAC",
+      xUnit: "$",
+      unit: "$",
+      targetValue: 300,
+    };
+    expect(validateVisualFidelity(scatterSpec).passed).toBe(true);
+    expect(decodeURIComponent(buildQuickChartUrl(scatterSpec))).toContain("type:'scatter'");
+
+    const stackedUrl = buildQuickChartUrl({
+      type: "stackedBar",
+      title: "Prospecting vs Retargeting Mix",
+      labels: ["W1", "W2"],
+      datasets: [
+        { label: "Prospecting", data: [15000, 19000] },
+        { label: "Retargeting", data: [3000, 4000] },
+      ],
+      unit: "$",
+    });
+    expect(decodeURIComponent(stackedUrl)).toContain("stacked:true");
   });
 });

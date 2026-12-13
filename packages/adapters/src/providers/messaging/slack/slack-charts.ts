@@ -4,14 +4,43 @@ export interface SlackChartAnnotation {
   kind?: "price_change" | "offer_change" | "launch" | "policy";
 }
 
+export type SlackChartType =
+  | "bar"
+  | "horizontalBar"
+  | "line"
+  | "combo"
+  | "waterfall"
+  | "funnel"
+  | "scatter"
+  | "stackedBar"
+  | "doughnut";
+
+export interface SlackChartPoint {
+  label: string;
+  x: number;
+  y: number;
+}
+
 export interface SlackChartSpec {
-  type?: "bar" | "horizontalBar" | "line" | "doughnut";
+  type?: SlackChartType;
   title: string;
   subtitle?: string;
   labels: string[];
   values?: number[];
-  datasets?: Array<{ label: string; data: number[]; color?: string; borderDash?: number[]; type?: "bar" | "line" }>;
+  points?: SlackChartPoint[];
+  datasets?: Array<{
+    label: string;
+    data: number[];
+    color?: string;
+    borderDash?: number[];
+    type?: "bar" | "line";
+    yAxisID?: "y" | "y1";
+  }>;
   unit?: string;
+  secondaryUnit?: string;
+  xUnit?: string;
+  xLabel?: string;
+  yLabel?: string;
   targetValue?: number;
   targetLabel?: string;
   stretchGoalValue?: number;
@@ -37,16 +66,28 @@ export function validateVisualFidelity(
   context: VisualFidelityContext = {},
 ): VisualFidelityResult {
   const violations: string[] = [];
-  const primaryValues = spec.datasets?.[0]?.data ?? spec.values ?? [];
+  if (spec.type === "scatter") {
+    const pts = spec.points ?? [];
+    if (pts.length === 0) {
+      violations.push("Scatter chart has no points.");
+    }
+    if (pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) {
+      violations.push("Scatter chart contains non-finite numeric coordinates.");
+    }
+  } else {
+    const primaryValues = spec.datasets?.[0]?.data ?? spec.values ?? [];
 
-  if (!spec.labels || spec.labels.length === 0) {
-    violations.push("Chart has no labels.");
-  }
-  if (primaryValues.length !== spec.labels.length) {
-    violations.push(`Label count (${spec.labels.length}) does not match data count (${primaryValues.length}).`);
-  }
-  if (primaryValues.some((v) => !Number.isFinite(v))) {
-    violations.push("Chart contains non-finite numeric values.");
+    if (!spec.labels || spec.labels.length === 0) {
+      violations.push("Chart has no labels.");
+    }
+    if (primaryValues.length !== spec.labels.length) {
+      violations.push(
+        `Label count (${spec.labels.length}) does not match data count (${primaryValues.length}).`,
+      );
+    }
+    if (primaryValues.some((v) => !Number.isFinite(v))) {
+      violations.push("Chart contains non-finite numeric values.");
+    }
   }
   if (context.hasPartialDay) {
     const hasPartialIndex =
@@ -55,14 +96,18 @@ export function validateVisualFidelity(
       spec.partialDayIndex < spec.labels.length;
     const hasPartialLabel = spec.labels.some((l) => /partial|mtd|incomplete/i.test(l));
     if (!hasPartialIndex && !hasPartialLabel) {
-      violations.push("Partial day is present in data but omitted from chart partialDayIndex/labels.");
+      violations.push(
+        "Partial day is present in data but omitted from chart partialDayIndex/labels.",
+      );
     }
   }
   if (context.hasStretchGoal) {
     if (typeof spec.stretchGoalValue !== "number" || !Number.isFinite(spec.stretchGoalValue)) {
       violations.push("Stretch goal is missing from chart spec.");
     } else if (!/stretch/i.test(spec.stretchGoalLabel ?? "")) {
-      violations.push("Stretch goal must be explicitly labeled as 'stretch' so it cannot read as a commitment.");
+      violations.push(
+        "Stretch goal must be explicitly labeled as 'stretch' so it cannot read as a commitment.",
+      );
     }
   }
   if (context.requiredGates && context.requiredGates.length > 0) {
@@ -141,7 +186,8 @@ export function computePacingSummary(input: PacingInput): PacingSummary {
     overallPaceStatus,
     spendPacePct,
     membersPacePct,
-    metaConversionsSeparate: typeof input.metaConversions === "number" ? input.metaConversions : null,
+    metaConversionsSeparate:
+      typeof input.metaConversions === "number" ? input.metaConversions : null,
     verifiedSliceNote,
     missingInputs,
   };
@@ -179,44 +225,221 @@ function buildFormatterExpr(unit?: string): string {
   return "function(v){return Number(v).toLocaleString();}";
 }
 
+const SERIES_PALETTE = ["#0f172a", "#059669", "#2563eb", "#7c3aed", "#d97706", "#dc2626"];
+
 export function buildQuickChartUrl(spec: SlackChartSpec): string {
-  const isHorizontal = !spec.type || spec.type === "horizontalBar";
-  const chartJsType = isHorizontal ? "bar" : spec.type;
+  const kind: SlackChartType = spec.type ?? "horizontalBar";
+  const isHorizontal = kind === "horizontalBar" || kind === "funnel";
+  const isStacked = kind === "stackedBar";
+  const isWaterfall = kind === "waterfall";
+  const isScatter = kind === "scatter";
+  const isLine = kind === "line";
+  const isCombo = kind === "combo";
+  const chartJsType =
+    kind === "horizontalBar" ||
+    kind === "funnel" ||
+    kind === "waterfall" ||
+    kind === "stackedBar" ||
+    kind === "combo"
+      ? "bar"
+      : kind;
   const unit = spec.unit ?? "";
   const fmt = buildFormatterExpr(unit);
+  const fmtSecondary = buildFormatterExpr(spec.secondaryUnit ?? unit);
+  const fmtX = buildFormatterExpr(spec.xUnit ?? unit);
 
-  const effectiveLabels = spec.labels.map((lbl, idx) =>
-    typeof spec.partialDayIndex === "number" && idx === spec.partialDayIndex && !/partial/i.test(lbl)
-      ? `${lbl} (partial)`
-      : lbl,
-  );
+  const annotationNote =
+    spec.annotations && spec.annotations.length > 0
+      ? spec.annotations.map((a) => `[${a.dateOrIndex}: ${a.label}]`).join(" · ")
+      : "";
+  const combinedSubtitle = [spec.subtitle, annotationNote].filter(Boolean).join(" · ");
+  const subtitleBlock = combinedSubtitle
+    ? `subtitle:{display:true,text:${JSON.stringify(combinedSubtitle)},align:'start',color:'#64748b',font:{size:12,weight:'normal'},padding:{bottom:14}},`
+    : "";
 
-  const baseColors = pickBarColors(spec.values ?? [], effectiveLabels, unit).map((c, idx) =>
-    typeof spec.partialDayIndex === "number" && idx === spec.partialDayIndex ? "#f59e0b" : c,
-  );
+  if (isScatter) {
+    const pts = (spec.points ?? []).map((p) => ({ x: p.x, y: p.y, label: p.label }));
+    const pointColors = pts.map((p) =>
+      typeof spec.targetValue === "number"
+        ? p.y <= spec.targetValue
+          ? "#059669"
+          : "#dc2626"
+        : "#2563eb",
+    );
+    const scatterDatasets: Array<Record<string, unknown>> = [
+      {
+        label: spec.title,
+        data: pts,
+        backgroundColor: pointColors,
+        borderColor: "#ffffff",
+        borderWidth: 1.5,
+        pointRadius: 7,
+      },
+    ];
+    if (
+      typeof spec.targetValue === "number" &&
+      Number.isFinite(spec.targetValue) &&
+      pts.length > 0
+    ) {
+      const xs = pts.map((p) => p.x);
+      const minX = Math.min(0, ...xs);
+      const maxX = Math.max(...xs) * 1.1;
+      scatterDatasets.push({
+        type: "line",
+        label: spec.targetLabel ?? "Target",
+        data: [
+          { x: minX, y: spec.targetValue },
+          { x: maxX, y: spec.targetValue },
+        ],
+        borderColor: "#059669",
+        borderDash: [6, 4],
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: false,
+      });
+    }
+    const xTitle = spec.xLabel
+      ? `,title:{display:true,text:${JSON.stringify(spec.xLabel)},color:'#475569',font:{size:11}}`
+      : "";
+    const yTitle = spec.yLabel
+      ? `,title:{display:true,text:${JSON.stringify(spec.yLabel)},color:'#475569',font:{size:11}}`
+      : "";
+    const scatterCfg = `{type:'scatter',data:{datasets:${JSON.stringify(scatterDatasets)}},options:{layout:{padding:{top:12,right:48,bottom:12,left:12}},scales:{x:{beginAtZero:true,grace:'12%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmtX}}${xTitle}},y:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}${yTitle}}},plugins:{legend:{display:${scatterDatasets.length > 1},position:'bottom'},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:true,align:'top',offset:4,color:'#0f172a',font:{weight:'bold',size:10},formatter:function(v){return v&&v.label?v.label:'';}}}}}`;
+    const scatterUrl =
+      "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
+      encodeURIComponent(scatterCfg);
+    if (scatterUrl.length <= 3000 || spec.targetValue === undefined) {
+      return scatterUrl;
+    }
+    return buildQuickChartUrl({
+      ...spec,
+      targetValue: undefined,
+      subtitle: [spec.subtitle, `${spec.targetLabel ?? "Target"}: ${spec.targetValue}`]
+        .filter(Boolean)
+        .join(" · "),
+    });
+  }
 
-  const datasets: Array<Record<string, unknown>> =
-    spec.datasets && spec.datasets.length > 0
-      ? spec.datasets.map((ds, idx) => ({
-          ...(ds.type ? { type: ds.type } : {}),
+  const rawValues = spec.values ?? [];
+  const effectiveLabels = spec.labels.map((lbl, idx) => {
+    let next = lbl;
+    if (kind === "funnel" && idx > 0 && rawValues[idx - 1] && rawValues[idx - 1]! > 0) {
+      const stepPct = Math.round(((rawValues[idx] ?? 0) / rawValues[idx - 1]!) * 100);
+      next = `${lbl} (${stepPct}%)`;
+    }
+    if (
+      typeof spec.partialDayIndex === "number" &&
+      idx === spec.partialDayIndex &&
+      !/partial/i.test(next)
+    ) {
+      next = `${next} (partial)`;
+    }
+    return next;
+  });
+
+  const baseColors =
+    kind === "funnel"
+      ? rawValues.map(
+          (_, idx) => SERIES_PALETTE[Math.min(idx, SERIES_PALETTE.length - 1)] ?? "#0f172a",
+        )
+      : pickBarColors(rawValues, effectiveLabels, unit).map((c, idx) =>
+          typeof spec.partialDayIndex === "number" && idx === spec.partialDayIndex ? "#f59e0b" : c,
+        );
+
+  let datasets: Array<Record<string, unknown>>;
+  let hasSecondaryAxis = false;
+
+  if (isWaterfall) {
+    let running = 0;
+    const ranges: Array<[number, number]> = [];
+    const wfColors: string[] = [];
+    rawValues.forEach((v, idx) => {
+      if (idx === 0) {
+        ranges.push([0, v]);
+        running = v;
+        wfColors.push("#1e293b");
+      } else if (idx === rawValues.length - 1) {
+        ranges.push([0, v]);
+        wfColors.push("#0f172a");
+      } else {
+        const start = running;
+        const end = running + v;
+        ranges.push([Math.min(start, end), Math.max(start, end)]);
+        running = end;
+        wfColors.push(v >= 0 ? "#059669" : "#dc2626");
+      }
+    });
+    datasets = [
+      {
+        label: spec.title,
+        data: ranges,
+        backgroundColor: wfColors,
+        borderRadius: 6,
+        barThickness: 28,
+      },
+    ];
+  } else if (spec.datasets && spec.datasets.length > 0) {
+    datasets = spec.datasets.map((ds, idx) => {
+      const dsType = ds.type ?? (isLine ? "line" : isCombo && idx > 0 ? "line" : "bar");
+      const color = ds.color ?? SERIES_PALETTE[idx % SERIES_PALETTE.length]!;
+      const yAxisID = ds.yAxisID ?? (isCombo && dsType === "line" ? "y1" : undefined);
+      if (yAxisID === "y1") hasSecondaryAxis = true;
+      if (dsType === "line") {
+        return {
+          type: "line",
           label: ds.label,
           data: ds.data,
-          backgroundColor: ds.color ?? (idx === 0 ? "#0f172a" : "#059669"),
-          ...(ds.borderDash ? { borderDash: ds.borderDash, borderColor: ds.color ?? "#dc2626", fill: false } : {}),
-          borderRadius: 6,
-          barThickness: 22,
-        }))
-      : [
-          {
-            label: spec.title,
-            data: spec.values ?? [],
-            backgroundColor: baseColors,
-            borderRadius: 6,
-            barThickness: 24,
-          },
-        ];
+          borderColor: color,
+          backgroundColor: color,
+          borderWidth: 2.5,
+          pointRadius: ds.borderDash ? 0 : 4,
+          tension: 0.25,
+          fill: false,
+          ...(ds.borderDash ? { borderDash: ds.borderDash } : {}),
+          ...(yAxisID ? { yAxisID } : {}),
+        };
+      }
+      return {
+        type: "bar",
+        label: ds.label,
+        data: ds.data,
+        backgroundColor: color,
+        borderRadius: 6,
+        barThickness: isStacked ? 26 : 22,
+        ...(yAxisID ? { yAxisID } : {}),
+      };
+    });
+  } else if (isLine) {
+    datasets = [
+      {
+        label: spec.title,
+        data: rawValues,
+        borderColor: "#0f172a",
+        backgroundColor: "#0f172a",
+        borderWidth: 2.5,
+        pointRadius: 4,
+        tension: 0.25,
+        fill: false,
+      },
+    ];
+  } else {
+    datasets = [
+      {
+        label: spec.title,
+        data: rawValues,
+        backgroundColor: baseColors,
+        borderRadius: 6,
+        barThickness: 24,
+      },
+    ];
+  }
 
-  if (typeof spec.targetValue === "number" && Number.isFinite(spec.targetValue) && chartJsType !== "doughnut") {
+  const targetAxis = hasSecondaryAxis ? "y1" : undefined;
+  if (
+    typeof spec.targetValue === "number" &&
+    Number.isFinite(spec.targetValue) &&
+    chartJsType !== "doughnut"
+  ) {
     datasets.push({
       type: "line",
       label: spec.targetLabel ?? "Plan target",
@@ -227,12 +450,19 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       borderWidth: 2,
       pointRadius: 0,
       fill: false,
+      ...(targetAxis ? { yAxisID: targetAxis } : {}),
     });
   }
-  if (typeof spec.stretchGoalValue === "number" && Number.isFinite(spec.stretchGoalValue) && chartJsType !== "doughnut") {
+  if (
+    typeof spec.stretchGoalValue === "number" &&
+    Number.isFinite(spec.stretchGoalValue) &&
+    chartJsType !== "doughnut"
+  ) {
     datasets.push({
       type: "line",
-      label: /stretch/i.test(spec.stretchGoalLabel ?? "") ? spec.stretchGoalLabel : `${spec.stretchGoalLabel ?? "Goal"} (stretch)`,
+      label: /stretch/i.test(spec.stretchGoalLabel ?? "")
+        ? spec.stretchGoalLabel
+        : `${spec.stretchGoalLabel ?? "Goal"} (stretch)`,
       data: effectiveLabels.map(() => spec.stretchGoalValue),
       borderColor: "#7c3aed",
       backgroundColor: "#7c3aed",
@@ -240,17 +470,12 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       borderWidth: 2,
       pointRadius: 0,
       fill: false,
+      ...(targetAxis ? { yAxisID: targetAxis } : {}),
     });
   }
 
-  const annotationNote =
-    spec.annotations && spec.annotations.length > 0
-      ? spec.annotations.map((a) => `[${a.dateOrIndex}: ${a.label}]`).join(" · ")
-      : "";
-  const combinedSubtitle = [spec.subtitle, annotationNote].filter(Boolean).join(" · ");
-
-  const subtitleBlock = combinedSubtitle
-    ? `subtitle:{display:true,text:${JSON.stringify(combinedSubtitle)},align:'start',color:'#64748b',font:{size:12,weight:'normal'},padding:{bottom:14}},`
+  const secondaryAxisBlock = hasSecondaryAxis
+    ? `,y1:{position:'right',beginAtZero:true,grace:'14%',grid:{drawOnChartArea:false},border:{display:false},ticks:{color:'#059669',font:{size:11},callback:${fmtSecondary}}}`
     : "";
 
   const scalesBlock =
@@ -258,21 +483,37 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       ? ""
       : isHorizontal
         ? `scales:{x:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},border:{display:false},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}},y:{grid:{display:false},border:{display:false},ticks:{color:'#0f172a',font:{size:12,weight:'bold'}}}},`
-        : `scales:{x:{grid:{display:false},border:{display:false},ticks:{color:'#0f172a',font:{size:12,weight:'bold'}}},y:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},border:{display:false},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}}},`;
+        : `scales:{x:{${isStacked ? "stacked:true," : ""}grid:{display:false},border:{display:false},ticks:{color:'#0f172a',font:{size:12,weight:'bold'}}},y:{${isStacked ? "stacked:true," : ""}beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},border:{display:false},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}}${secondaryAxisBlock}},`;
 
-  const cfgJs = `{type:${JSON.stringify(chartJsType)},data:{labels:${JSON.stringify(effectiveLabels)},datasets:${JSON.stringify(datasets)}},options:{${isHorizontal ? "indexAxis:'y'," : ""}layout:{padding:{top:12,right:44,bottom:12,left:12}},${scalesBlock}plugins:{legend:{display:${datasets.length > 1},position:'bottom',labels:{color:'#334155',font:{size:11}}},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${spec.subtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:true,anchor:'end',align:'end',offset:6,color:'#0f172a',font:{weight:'bold',size:12},formatter:${fmt}}}}}`;
+  const secondaryUnitDiffers = hasSecondaryAxis && (spec.secondaryUnit ?? unit) !== unit;
+  const datalabelsFmt = isWaterfall
+    ? `function(v,ctx){var raw=${JSON.stringify(rawValues)}[ctx.dataIndex];var prefix=ctx.dataIndex>0&&ctx.dataIndex<${rawValues.length - 1}&&raw>0?'+':'';return prefix+(${fmt})(raw);}`
+    : secondaryUnitDiffers
+      ? `function(v,c){return c.dataset.yAxisID==='y1'?(${fmtSecondary})(v):(${fmt})(v);}`
+      : fmt;
+
+  const buildCfg = (withDatalabels: boolean) =>
+    `{type:${JSON.stringify(chartJsType)},data:{labels:${JSON.stringify(effectiveLabels)},datasets:${JSON.stringify(datasets)}},options:{${isHorizontal ? "indexAxis:'y'," : ""}layout:{padding:{top:12,right:44,bottom:12,left:12}},${scalesBlock}plugins:{legend:{display:${datasets.length > 1},position:'bottom',labels:{color:'#334155',font:{size:11}}},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:${withDatalabels ? `{display:${!isStacked},anchor:'end',align:'end',offset:6,color:'#0f172a',font:{weight:'bold',size:11},formatter:${datalabelsFmt}}` : "{display:false}"}}}}`;
 
   const fullUrl =
     "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
-    encodeURIComponent(cfgJs);
-  if (fullUrl.length <= 3000 || (spec.targetValue === undefined && spec.stretchGoalValue === undefined)) {
+    encodeURIComponent(buildCfg(true));
+  if (fullUrl.length <= 3000) {
     return fullUrl;
+  }
+  if (spec.targetValue === undefined && spec.stretchGoalValue === undefined) {
+    const compactUrl =
+      "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
+      encodeURIComponent(buildCfg(false));
+    return compactUrl.length < fullUrl.length ? compactUrl : fullUrl;
   }
   const stretchText = /stretch/i.test(spec.stretchGoalLabel ?? "")
     ? spec.stretchGoalLabel
     : `${spec.stretchGoalLabel ?? "Goal"} (stretch)`;
   const extraNotes = [
-    typeof spec.targetValue === "number" ? `${spec.targetLabel ?? "Plan"}: ${spec.targetValue}` : null,
+    typeof spec.targetValue === "number"
+      ? `${spec.targetLabel ?? "Plan"}: ${spec.targetValue}`
+      : null,
     typeof spec.stretchGoalValue === "number" ? `${stretchText}: ${spec.stretchGoalValue}` : null,
   ].filter(Boolean);
   return buildQuickChartUrl({
@@ -300,7 +541,10 @@ export function stripChartTags(body: string): string {
 }
 
 function splitMarkdownTableRow(line: string): string[] {
-  const trimmed = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  const trimmed = line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "");
   const cells: string[] = [];
   let cur = "";
   for (let i = 0; i < trimmed.length; i++) {
@@ -344,7 +588,10 @@ function buildTableCell(raw: string, boldHeader: boolean): Record<string, unknow
   return { type: "raw_text", text: clean };
 }
 
-function buildSlackTableBlock(headerCells: string[], bodyRows: string[][]): Record<string, unknown> | null {
+function buildSlackTableBlock(
+  headerCells: string[],
+  bodyRows: string[][],
+): Record<string, unknown> | null {
   const colCount = headerCells.length;
   if (colCount < 2 || colCount > 20 || bodyRows.length === 0) return null;
 
@@ -357,7 +604,10 @@ function buildSlackTableBlock(headerCells: string[], bodyRows: string[][]): Reco
     return padded;
   });
   if (hiddenRows > 0) {
-    const noticeRow = [`… (+${hiddenRows} more rows omitted)`, ...Array.from({ length: colCount - 1 }, () => "")];
+    const noticeRow = [
+      `… (+${hiddenRows} more rows omitted)`,
+      ...Array.from({ length: colCount - 1 }, () => ""),
+    ];
     normalizedRows.push(noticeRow);
   }
 
@@ -403,14 +653,25 @@ function formatFallbackMonospaceTable(headerCells: string[], bodyRows: string[][
   const fmtRow = (r: string[]) =>
     r.map((cell, idx) => cell.slice(0, widths[idx]).padEnd(widths[idx] ?? 3)).join("  ");
   const sep = widths.map((w) => "─".repeat(w)).join("  ");
-  return "```\n" + fmtRow(allRows[0] ?? []) + "\n" + sep + "\n" + allRows.slice(1).map(fmtRow).join("\n") + "\n```";
+  return (
+    "```\n" +
+    fmtRow(allRows[0] ?? []) +
+    "\n" +
+    sep +
+    "\n" +
+    allRows.slice(1).map(fmtRow).join("\n") +
+    "\n```"
+  );
 }
 
 export function hasRichSlackFormatting(body: string): boolean {
   if (body.includes("[CREATOR_ACTION:") || body.includes("[CHART:{")) return true;
   const lines = body.split("\n");
   for (let i = 0; i < lines.length - 1; i++) {
-    if (TABLE_ROW_RE.test((lines[i] ?? "").trim()) && TABLE_SEP_RE.test((lines[i + 1] ?? "").trim())) {
+    if (
+      TABLE_ROW_RE.test((lines[i] ?? "").trim()) &&
+      TABLE_SEP_RE.test((lines[i + 1] ?? "").trim())
+    ) {
       return true;
     }
   }
@@ -448,7 +709,10 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
       } catch {
         parsed = null;
       }
-      if (parsed && parsed.title && Array.isArray(parsed.labels) && parsed.labels.length > 0) {
+      const hasData =
+        (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
+        (parsed?.type === "scatter" && Array.isArray(parsed.points) && parsed.points.length > 0);
+      if (parsed?.title && hasData) {
         const url = buildQuickChartUrl(parsed);
         if (url.length <= 3000) {
           flushText();
@@ -478,7 +742,8 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
       }
       if (bodyRows.length > 0 && headerCells.length >= 2) {
         flushText();
-        const tableBlock = emittedTableCount === 0 ? buildSlackTableBlock(headerCells, bodyRows) : null;
+        const tableBlock =
+          emittedTableCount === 0 ? buildSlackTableBlock(headerCells, bodyRows) : null;
         if (tableBlock) {
           blocks.push(tableBlock);
           emittedTableCount++;
@@ -487,7 +752,7 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
           if (fallback.length <= 2900) {
             blocks.push({ type: "section", text: { type: "mrkdwn", text: fallback } });
           } else {
-            const inner = fallback.replace(/^\`\`\`\n/, "").replace(/\n\`\`\`$/, "");
+            const inner = fallback.replace(/^```\n/, "").replace(/\n```$/, "");
             for (let k = 0; k < inner.length; k += 2850) {
               blocks.push({
                 type: "section",
