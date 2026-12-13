@@ -385,6 +385,90 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter.postMessage(thread.id, prov.slackSummary).catch(() => undefined);
             return;
           }
+          const batchMatch = commandText.match(/^andria[,:\s]+review\s+batch(?:\s+([a-z0-9._-]+))?(?:\s+(\d{1,4}))?[\s.!?]*$/i);
+          if (batchMatch) {
+            const brandSlug = (batchMatch[1] ?? "canva-print").toLowerCase();
+            const count = Math.max(10, Math.min(2000, Number(batchMatch[2] ?? "1000")));
+            const batch = generateSyntheticTrybeBatch(brandSlug, count);
+            const policy = {
+              brandSlug,
+              requiredOfferPhrases: ["PRINT20"],
+              prohibitedClaims: ["100% free unlimited"],
+              maxDailySpendCapUsd: 250,
+            };
+            let callIdx = 0;
+            const review = await reviewAdBatch(batch, policy, {
+              primaryReviewer: async (ad, pol) => {
+                callIdx++;
+                if (callIdx % 10 === 0) throw new Error("simulated_primary_model_503");
+                return deterministicComplianceCheck(ad, pol);
+              },
+            });
+            const approvedIds = new Set(review.autoApproved.map((d) => d.adId));
+            const approvedAds = batch.filter((a) => approvedIds.has(a.id));
+            const allocation = allocateAdGroups(approvedAds, {
+              maxAdsPerAdGroup: 8,
+              minDailySpendFloorUsd: 25,
+              adGroupDailyBudgetUsd: 250,
+              maxAdsPerAnglePerGroup: 2,
+            });
+            const launch = await launchAdBatchPaused(
+              allocation.selected.map((s) => ({
+                idempotencyKey: `batch_${brandSlug}_${s.ad.id}`,
+                adId: s.ad.id,
+                trybeAdName: s.trybeAdName,
+                platform: s.ad.targetPlatform,
+                adGroup: s.adGroup,
+                status: "PAUSED" as const,
+                dailySpendCapUsd: Math.min(250, Math.max(25, s.allocatedDailySpendUsd)),
+              })),
+              { maxDailySpendCapUsd: 250 },
+              async (p) => ({ externalAdId: `dryrun_${p.adId}`, status: "PAUSED" }),
+            );
+            const estCostUsd = Number((count * 0.0004).toFixed(4));
+            const brain = getBrandBrainStore(workspaceKey);
+            brain.recordUsage({
+              brandSlug,
+              kind: "batch_ad_review",
+              model: "claude-haiku-4.5",
+              routingTier: "fast",
+              inputTokens: count * 120,
+              outputTokens: count * 20,
+              computeCostUsd: estCostUsd,
+              adsReviewed: count,
+              adsLaunched: launch.launched.length,
+              completed: true,
+              humanRework: false,
+              durationMs: review.durationMs,
+            });
+            const md = formatBatchRunSlackMarkdown({
+              brandSlug,
+              totalAds: count,
+              review,
+              allocation,
+              launch,
+              costUsd: estCostUsd,
+            });
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const overrideMatch = commandText.match(/^andria[,:\s]+override\s+ad\s+([a-z0-9._-]+)\s+([a-z0-9._-]+)\s+(.+)$/i);
+          if (overrideMatch) {
+            const [, brandSlug, adId, reason] = overrideMatch;
+            const res = applyHumanAdOverride({
+              workspaceId: workspaceKey,
+              brandSlug: brandSlug!.toLowerCase(),
+              adId: adId!,
+              reason: reason!.trim(),
+            });
+            const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
+            await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
           const usageMatch = normalized.match(/^andria[,:\s]+(?:usage|billing|telemetry)(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
           if (usageMatch) {
             const brandSlug = usageMatch[1] ?? "superpower";
