@@ -409,7 +409,13 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       const dsData = ds.data ?? ds.values ?? [];
       const dsType = ds.type ?? (isLine ? "line" : isCombo && idx > 0 ? "line" : "bar");
       const color = ds.color ?? SERIES_PALETTE[idx % SERIES_PALETTE.length]!;
-      const yAxisID = ds.yAxisID ?? (isCombo && dsType === "line" ? "y1" : undefined);
+      const rawAxis = ds.yAxisID;
+      const yAxisID =
+        rawAxis === "y1" ||
+        (isCombo && dsType === "line") ||
+        (rawAxis && rawAxis !== "y" && idx > 0)
+          ? "y1"
+          : undefined;
       if (yAxisID === "y1") hasSecondaryAxis = true;
       if (dsType === "line") {
         return {
@@ -731,10 +737,17 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
     const chartMatch = CHART_LINE_RE.exec(trimmed);
     if (chartMatch) {
       let parsed: SlackChartSpec | null = null;
+      const rawJson = chartMatch[1]!;
       try {
-        parsed = JSON.parse(chartMatch[1]!) as SlackChartSpec;
+        parsed = JSON.parse(rawJson) as SlackChartSpec;
       } catch {
-        parsed = null;
+        if (rawJson.endsWith("}}")) {
+          try {
+            parsed = JSON.parse(rawJson.slice(0, -1)) as SlackChartSpec;
+          } catch {
+            parsed = null;
+          }
+        }
       }
       const hasData =
         (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
