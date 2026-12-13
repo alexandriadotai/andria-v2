@@ -294,7 +294,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         if (platform.provider === "slack" && event.type === "message") {
           const rawMsg = message.raw as { team?: string; team_id?: string } | undefined;
           const workspaceGate = getActionGateForWorkspace(rawMsg?.team ?? rawMsg?.team_id);
-          const commandText = event.content.replace(/\s*\*Sent using\*\s*<@[^>]+>\s*$/i, "").trim();
+          const commandText = event.content.replace(/\s*\*?Sent using\*?\s*(?:<@[^>]+>|@\S+)\s*$/i, "").trim();
           const normalized = commandText.toLowerCase();
           if (/^andria[,:\s]+stop\b/.test(normalized)) {
             const frozen = workspaceGate.freezeLane(event.fromLabel ?? event.from);
