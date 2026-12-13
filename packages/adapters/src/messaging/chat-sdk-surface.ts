@@ -394,6 +394,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               brandSlug,
               requiredOfferPhrases: ["PRINT20"],
               prohibitedClaims: ["100% free unlimited"],
+              overriddenAdIds: getOverriddenAdIdsForWorkspace(workspaceKey),
               maxDailySpendCapUsd: 250,
             };
             let callIdx = 0;
@@ -412,31 +413,43 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               adGroupDailyBudgetUsd: 250,
               maxAdsPerAnglePerGroup: 2,
             });
-            const launch = await launchAdBatchPaused(
-              allocation.selected.map((s) => ({
-                idempotencyKey: `batch_${brandSlug}_${s.ad.id}`,
-                adId: s.ad.id,
-                trybeAdName: s.trybeAdName,
-                platform: s.ad.targetPlatform,
-                adGroup: s.adGroup,
-                status: "PAUSED" as const,
-                dailySpendCapUsd: Math.min(250, Math.max(25, s.allocatedDailySpendUsd)),
-              })),
-              { maxDailySpendCapUsd: 250 },
-              async (p) => ({ externalAdId: `dryrun_${p.adId}`, status: "PAUSED" }),
-            );
-            const estCostUsd = Number((count * 0.0004).toFixed(4));
+            const launchAutonomy = workspaceGate.getAutonomyLedger().find((r) => r.actionClass === "metashipper_launch");
+            const requiresApproval = !launchAutonomy || launchAutonomy.stage === "day1_approve";
+            const launch = requiresApproval
+              ? {
+                  launched: [],
+                  blockedByExecutor: allocation.selected.map((s) => ({
+                    adId: s.ad.id,
+                    reason: "autonomy_day1_requires_human_approval",
+                  })),
+                  retries: 0,
+                  duplicatesPrevented: 0,
+                }
+              : await launchAdBatchPaused(
+                  allocation.selected.map((s) => ({
+                    idempotencyKey: `batch_${brandSlug}_${s.ad.id}`,
+                    adId: s.ad.id,
+                    trybeAdName: s.trybeAdName,
+                    platform: s.ad.targetPlatform,
+                    adGroup: s.adGroup,
+                    status: "PAUSED" as const,
+                    dailySpendCapUsd: Math.min(250, Math.max(25, s.allocatedDailySpendUsd)),
+                  })),
+                  { maxDailySpendCapUsd: 250 },
+                  async (p) => ({ externalAdId: `dryrun_${p.adId}`, status: "PAUSED" }),
+                );
+            const estCostUsd = 0;
             const brain = getBrandBrainStore(workspaceKey);
             brain.recordUsage({
               brandSlug,
               kind: "batch_ad_review",
-              model: "claude-haiku-4.5",
-              routingTier: "fast",
-              inputTokens: count * 120,
-              outputTokens: count * 20,
-              computeCostUsd: estCostUsd,
+              model: "deterministic",
+              routingTier: "deterministic",
+              inputTokens: 0,
+              outputTokens: 0,
+              computeCostUsd: 0,
               adsReviewed: count,
-              adsLaunched: launch.launched.length,
+              adsLaunched: 0,
               completed: true,
               humanRework: false,
               durationMs: review.durationMs,
@@ -464,6 +477,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               brandSlug: brandSlug!.toLowerCase(),
               adId: adId!,
               reason: reason!.trim(),
+              actor: event.fromLabel ?? event.from,
             });
             const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
             await platform.adapter.postMessage(thread.id, md).catch(() => undefined);

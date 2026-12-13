@@ -8,6 +8,7 @@ import {
   applyHumanAdOverride,
   deterministicComplianceCheck,
   generateSyntheticTrybeBatch,
+  getOverriddenAdIdsForWorkspace,
   launchAdBatchPaused,
   reviewAdBatch,
 } from "./batch-ad-engine.js";
@@ -139,11 +140,15 @@ describe("P3 Evals: 1,000-Ad Batch Review (E7), Ad-Group Allocator, Chaos Idempo
       workspaceId: ws,
       brandSlug: "canva-print",
       adId: "AD0007",
-      reason: "Claimed best ever without substantiation",
+      reason: "Max 2 claims per ad without substantiation",
     });
 
     expect(out.demotedToStage).toBe("day1_approve");
     expect(out.reworkRecorded).toBe(true);
+    // Regression for BUG_0001: ad override must NOT create a $2 payout cap
+    expect(gate.listEvalRules().some((r) => r.kind === "max_flat_fee")).toBe(false);
+    // Regression for BUG_0003: overridden ad ID is persisted and rejected on next review
+    expect(getOverriddenAdIdsForWorkspace(ws)).toContain("AD0007");
     const summary = getBrandBrainStore(ws).summarizeUsage("canva-print");
     expect(summary.humanReworkCount).toBe(1);
     expect(summary.humanReworkRatePct).toBe(100);

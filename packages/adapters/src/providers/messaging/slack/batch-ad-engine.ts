@@ -1,4 +1,4 @@
-import { compileSlackCorrectionToEval, getActionGateForWorkspace } from "./creator-action-gate.js";
+import { getActionGateForWorkspace } from "./creator-action-gate.js";
 import { getBrandBrainStore } from "./brand-evidence-telemetry.js";
 
 export type AdPlatform = "meta" | "tiktok";
@@ -23,6 +23,7 @@ export interface BrandBriefPolicy {
   requiredOfferPhrases: string[];
   prohibitedClaims: string[];
   borderlineKeywords?: string[];
+  overriddenAdIds?: string[];
   confidenceThreshold?: number; // default 0.85
   maxDailySpendCapUsd: number;
 }
@@ -67,6 +68,9 @@ export function deterministicComplianceCheck(
     if (!offerLower.includes(required.toLowerCase())) {
       violatedRules.push(`missing_offer_phrase:${required}`);
     }
+  }
+  if (policy.overriddenAdIds?.includes(ad.id)) {
+    violatedRules.push(`operator_override:${ad.id}`);
   }
   for (const banned of policy.prohibitedClaims) {
     if (fullText.includes(banned.toLowerCase())) {
@@ -336,24 +340,41 @@ export async function launchAdBatchPaused(
   return { launched, blockedByExecutor, retries, duplicatesPrevented };
 }
 
+export function getOverriddenAdIdsForWorkspace(workspaceId: string): string[] {
+  const gate = getActionGateForWorkspace(workspaceId);
+  const ids: string[] = [];
+  for (const rule of gate.listEvalRules()) {
+    if (!rule.active || rule.gate !== "Draft Compliance") continue;
+    const m = rule.sourceText.match(/\boverride_ad:([A-Za-z0-9._-]+)\b/);
+    if (m?.[1]) ids.push(m[1]);
+  }
+  return ids;
+}
+
 export function applyHumanAdOverride(params: {
   workspaceId: string;
   brandSlug: string;
   adId: string;
   reason: string;
+  actor?: string;
   jobName?: string;
 }): {
   demotedToStage: string;
   ruleCompiled: string;
   reworkRecorded: boolean;
 } {
+  const actor = params.actor?.trim() || "operator";
   const gate = getActionGateForWorkspace(params.workspaceId);
-  const demotion = gate.recordAutonomyOutcome("draft_compliance", "overridden", "operator");
-  const compiled = compileSlackCorrectionToEval(
-    `Never repeat ad review error on ${params.adId}: ${params.reason}`,
-    "operator",
-    gate,
-  );
+  const demotion = gate.recordAutonomyOutcome("draft_compliance", "overridden", actor);
+  gate.recordAutonomyOutcome("metashipper_launch", "overridden", actor);
+  const compiled = gate.addEvalRule({
+    kind: "custom_note",
+    gate: "Draft Compliance",
+    description: `Ad ${params.adId} overridden: ${params.reason}`,
+    sourceText: `override_ad:${params.adId} | ${params.reason}`,
+    createdBy: actor,
+    createdAt: new Date().toISOString(),
+  });
   const brain = getBrandBrainStore(params.workspaceId);
   brain.recordUsage({
     brandSlug: params.brandSlug,
