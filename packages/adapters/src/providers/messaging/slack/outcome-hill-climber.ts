@@ -1,6 +1,6 @@
 import { getBrandBrainStore } from "./brand-evidence-telemetry.js";
 
-export type DecisionGrade = "accurate" | "false_winner" | "overridden" | "confounded";
+export type DecisionGrade = "accurate" | "false_winner" | "overridden" | "confounded" | "unobserved";
 
 export interface GradedDecisionRecord {
   decisionId: string;
@@ -29,10 +29,11 @@ export interface BrandRuleProposal {
 export interface HillClimbReport {
   brandSlug: string;
   evaluatedDecisions: number;
+  observedDecisions: number;
   accurateCount: number;
   falseWinnerCount: number;
   overriddenCount: number;
-  accuracyPct: number;
+  accuracyPct: number | null;
   reworkRatePct: number;
   driftDetected: boolean;
   driftReasons: string[];
@@ -60,6 +61,8 @@ export function gradeDecisionOutcomes(
   const proposals: BrandRuleProposal[] = [];
 
   for (const item of inputs) {
+    const hasMeasurements =
+      typeof item.observedCacUsd === "number" || typeof item.observedRefundRatePct === "number";
     const refund = item.observedRefundRatePct ?? 0;
     const cacDivergence =
       typeof item.predictedCacUsd === "number" &&
@@ -68,15 +71,18 @@ export function gradeDecisionOutcomes(
         ? (item.observedCacUsd - item.predictedCacUsd) / item.predictedCacUsd
         : 0;
 
-    let grade: DecisionGrade = "accurate";
-    let deltaSummary = "14d observed outcome matched prior call";
+    let grade: DecisionGrade = "unobserved";
+    let deltaSummary = "Awaiting 14d observed outcome data";
 
     if (item.humanOverridden) {
       grade = "overridden";
       deltaSummary = "Operator overrode decision — logged as human rework";
     } else if (item.activeConfound) {
       grade = "confounded";
-      deltaSummary = "Active confound (" + item.activeConfound + ") invalidated single-factor media credit";
+      deltaSummary = "Active confound (" + item.activeConfound + ") overlapped measurement window";
+    } else if (!hasMeasurements) {
+      grade = "unobserved";
+      deltaSummary = "No 14d outcome measurements recorded yet";
     } else if (refund >= 15 || cacDivergence > 0.2) {
       grade = "false_winner";
       const parts: string[] = [];
@@ -85,6 +91,9 @@ export function gradeDecisionOutcomes(
         parts.push("CAC $" + item.observedCacUsd + " vs predicted $" + item.predictedCacUsd);
       }
       deltaSummary = "False winner: " + parts.join(" · ");
+    } else {
+      grade = "accurate";
+      deltaSummary = "14d observed outcome matched prior call";
     }
 
     graded.push({
@@ -103,21 +112,22 @@ export function gradeDecisionOutcomes(
   }
 
   const evaluatedDecisions = graded.length;
+  const observedDecisions = graded.filter((g) => g.grade !== "unobserved").length;
   const accurateCount = graded.filter((g) => g.grade === "accurate").length;
   const falseWinnerCount = graded.filter((g) => g.grade === "false_winner").length;
   const overriddenCount = graded.filter((g) => g.grade === "overridden").length;
   const confoundedCount = graded.filter((g) => g.grade === "confounded").length;
 
   const accuracyPct =
-    evaluatedDecisions > 0 ? Math.round((accurateCount / evaluatedDecisions) * 1000) / 10 : 100;
+    observedDecisions > 0 ? Math.round((accurateCount / observedDecisions) * 1000) / 10 : null;
   const reworkRatePct =
-    evaluatedDecisions > 0 ? Math.round((overriddenCount / evaluatedDecisions) * 1000) / 10 : 0;
+    observedDecisions > 0 ? Math.round((overriddenCount / observedDecisions) * 1000) / 10 : 0;
 
   const driftReasons: string[] = [];
-  if (accuracyPct < 80) driftReasons.push("Decision accuracy dropped to " + accuracyPct + "% (<80% target)");
+  if (accuracyPct !== null && accuracyPct < 80) driftReasons.push("Decision accuracy dropped to " + accuracyPct + "% (<80% target)");
   if (reworkRatePct > 10) driftReasons.push("Human rework rose to " + reworkRatePct + "% (>10% target)");
   if (falseWinnerCount > 0) driftReasons.push(falseWinnerCount + " false-winner call(s) contradicted by 14d net CAC/refunds");
-  if (confoundedCount > 0) driftReasons.push(confoundedCount + " call(s) overlapped unmodeled business confounds");
+  if (confoundedCount > 0) driftReasons.push(confoundedCount + " call(s) overlapped business confounds in window");
 
   if (falseWinnerCount > 0) {
     proposals.push({
@@ -156,6 +166,7 @@ export function gradeDecisionOutcomes(
   return {
     brandSlug: slug,
     evaluatedDecisions,
+    observedDecisions,
     accurateCount,
     falseWinnerCount,
     overriddenCount,
@@ -168,44 +179,55 @@ export function gradeDecisionOutcomes(
   };
 }
 
-export function runBrandHillClimb(workspaceId: string, brandSlug: string): HillClimbReport {
+export function runBrandHillClimb(
+  workspaceId: string,
+  brandSlug: string,
+  window?: { fromIso?: string; toIso?: string },
+): HillClimbReport {
   const slug = brandSlug.trim().toLowerCase() || "superpower";
   const brain = getBrandBrainStore(workspaceId);
-  const events = brain.getBusinessEvents(slug);
+  const diffs = brain.reconcileEvidence(slug);
+  const events = brain.getBusinessEvents(slug, window?.fromIso, window?.toIso);
   const usage = brain.summarizeUsage(slug);
 
-  const inputs: DecisionOutcomeInput[] = [
-    {
-      decisionId: "dec_001",
-      entityKey: "Angle: Longevity Blood Panel",
-      priorCall: "Scale budget +20% (Meta ROAS 3.1x)",
-      predictedCacUsd: 245,
-      observedCacUsd: 252,
-      observedRefundRatePct: 4.2,
-    },
-    {
-      decisionId: "dec_002",
-      entityKey: "Angle: Fast-Fix Biohack Hook",
-      priorCall: "Scale winner (Meta CTR 2.4%, CPA $210)",
-      predictedCacUsd: 210,
-      observedCacUsd: 385,
-      observedRefundRatePct: 26.5,
-    },
-    {
-      decisionId: "dec_003",
-      entityKey: "Sep-Oct Volume Attribution",
-      priorCall: "Attribute volume lift to paid creative",
-      activeConfound: events[0] ? events[0].effectiveAt + " " + events[0].eventType : undefined,
-    },
-  ];
+  const inputs: DecisionOutcomeInput[] = [];
+
+  for (let i = 0; i < diffs.length; i++) {
+    const d = diffs[i]!;
+    const isConfound = d.openConfounds.length > 0;
+    const refundMetric = d.preservedMetrics.find((m) => m.metric.toLowerCase().includes("refund"));
+    inputs.push({
+      decisionId: "reconcile_" + (i + 1),
+      entityKey: d.entityKey,
+      priorCall: d.oldCall,
+      observedRefundRatePct: refundMetric ? refundMetric.value : undefined,
+      activeConfound: isConfound ? d.openConfounds[0] : undefined,
+    });
+  }
+
+  if (inputs.length === 0 && events.length > 0) {
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i]!;
+      if (e.eventType === "price_change" || e.eventType === "offer_change" || e.eventType === "landing_page") {
+        inputs.push({
+          decisionId: "event_" + (i + 1),
+          entityKey: "Period Attribution (" + e.effectiveAt + ")",
+          priorCall: "Attribute shift to paid media alone",
+          activeConfound: e.effectiveAt + " " + e.eventType + ": " + e.summary,
+        });
+      }
+    }
+  }
 
   if (usage.humanReworkCount > 0) {
-    inputs.push({
-      decisionId: "dec_004",
-      entityKey: "Batch Creative Compliance",
-      priorCall: "Auto-approve borderline print claim",
-      humanOverridden: true,
-    });
+    for (let i = 0; i < usage.humanReworkCount; i++) {
+      inputs.push({
+        decisionId: "override_" + (i + 1),
+        entityKey: "Operator Override #" + (i + 1),
+        priorCall: "Automated brand action",
+        humanOverridden: true,
+      });
+    }
   }
 
   const report = gradeDecisionOutcomes(slug, inputs);
@@ -227,8 +249,16 @@ export function runBrandHillClimb(workspaceId: string, brandSlug: string): HillC
 }
 
 export function formatHillClimbSlackMarkdown(report: HillClimbReport): string {
+  const accLabel = report.accuracyPct === null ? "N/A (no observed outcomes)" : report.accuracyPct + "% accuracy";
+  if (report.graded.length === 0) {
+    return [
+      "**" + report.brandSlug + " — Closed-Loop Outcome Hill-Climbing** (0 graded decisions · STABLE)",
+      "No reconciled evidence diffs, in-window business confounds, or operator overrides recorded yet for `" + report.brandSlug + "`.",
+      "Source caveat: Hill-climbing grades only real indexed outcomes and operator overrides — never fabricated data."
+    ].join("\n\n");
+  }
   const lines: string[] = [
-    "**" + report.brandSlug + " — Closed-Loop Outcome Hill-Climbing** (" + report.accuracyPct + "% accuracy · " + report.reworkRatePct + "% human rework · " + (report.driftDetected ? "DRIFT DETECTED" : "STABLE") + ")",
+    "**" + report.brandSlug + " — Closed-Loop Outcome Hill-Climbing** (" + accLabel + " · " + report.reworkRatePct + "% human rework · " + (report.driftDetected ? "DRIFT DETECTED" : "STABLE") + ")",
     "",
     "| Decision | Prior Call | 14d Observed Outcome | Grade |",
     "| :--- | :--- | :--- | :--- |",
@@ -245,7 +275,7 @@ export function formatHillClimbSlackMarkdown(report: HillClimbReport): string {
 
   lines.push(
     "",
-    "Source caveat: Outcome grading compares prior calls against 14d net-of-refund CAC, active business confounds, and operator overrides; mirrored to PostHog under groups.brand=" + report.brandSlug + ".",
+    "Source caveat: Outcome grading evaluates only real indexed evidence, in-window business events, and operator overrides; mirrored to PostHog under groups.brand=" + report.brandSlug + ".",
   );
   return lines.join("\n");
 }
