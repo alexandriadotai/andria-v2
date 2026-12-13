@@ -269,11 +269,14 @@ export function parseGoogleFormExport(text: string, defaultBrandSlug: string): F
   };
 
   const iTs = col("timestamp");
-  const iId = headers.findIndex((h) => h === "ad_id" || h === "submission_id" || h === "id");
+  const hasToken = (h: string, token: string): boolean => h.split("_").includes(token);
+  const iId = headers.findIndex((h) => h === "ad_id" || h === "submission_id" || h === "response_id" || h === "id");
   const iCreator = col("creator_handle", "creator", "handle", "name");
   const iDrive = (() => {
-    const specific = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "asset_url", "file");
+    const specific = col("google_drive", "drive_link", "drive_url", "upload_video", "creative_url", "video_url", "media_url", "media_link", "asset_url", "asset_link");
     if (specific >= 0) return specific;
+    const fileCol = headers.findIndex((h) => hasToken(h, "file") || hasToken(h, "video") || hasToken(h, "creative"));
+    if (fileCol >= 0) return fileCol;
     return headers.findIndex((h) => h === "url");
   })();
   const iAngle = col("creative_angle", "angle", "hook");
