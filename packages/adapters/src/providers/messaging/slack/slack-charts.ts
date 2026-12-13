@@ -265,12 +265,15 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
   const fullUrl =
     "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
     encodeURIComponent(cfgJs);
-  if (fullUrl.length <= 2950 || (spec.targetValue === undefined && spec.stretchGoalValue === undefined)) {
+  if (fullUrl.length <= 3000 || (spec.targetValue === undefined && spec.stretchGoalValue === undefined)) {
     return fullUrl;
   }
+  const stretchText = /stretch/i.test(spec.stretchGoalLabel ?? "")
+    ? spec.stretchGoalLabel
+    : `${spec.stretchGoalLabel ?? "Goal"} (stretch)`;
   const extraNotes = [
     typeof spec.targetValue === "number" ? `${spec.targetLabel ?? "Plan"}: ${spec.targetValue}` : null,
-    typeof spec.stretchGoalValue === "number" ? `${spec.stretchGoalLabel ?? "Stretch"}: ${spec.stretchGoalValue}` : null,
+    typeof spec.stretchGoalValue === "number" ? `${stretchText}: ${spec.stretchGoalValue}` : null,
   ].filter(Boolean);
   return buildQuickChartUrl({
     ...spec,
