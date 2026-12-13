@@ -197,14 +197,15 @@ export function analyzeVisualDataShape(spec: VisualChartSpec): VisualDataShape {
   const hasPoints =
     (Array.isArray(spec.points) && spec.points.length >= 1) ||
     Boolean(
-      spec.datasets?.[0] &&
-        (spec.datasets[0].data ?? spec.datasets[0].values)?.some(
+      spec.datasets?.some((ds) =>
+        (ds.data ?? ds.values)?.some(
           (item) =>
             item !== null &&
             typeof item === "object" &&
             typeof (item as VisualPoint).x === "number" &&
             typeof (item as VisualPoint).y === "number",
         ),
+      ),
     );
 
   const datasets = Array.isArray(spec.datasets) ? spec.datasets : [];

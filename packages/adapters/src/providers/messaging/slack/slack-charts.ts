@@ -237,25 +237,28 @@ function buildFormatterExpr(unit?: string): string {
 
 const SERIES_PALETTE = ["#0f172a", "#059669", "#2563eb", "#7c3aed", "#d97706", "#dc2626"];
 
-function extractScatterPoints(spec: SlackChartSpec): SlackChartPoint[] {
+function extractScatterPoints(spec: SlackChartSpec): Array<SlackChartPoint & { color?: string }> {
   if (Array.isArray(spec.points) && spec.points.length > 0) {
     return spec.points;
   }
-  const firstData = spec.datasets?.[0]?.data ?? spec.datasets?.[0]?.values;
-  if (!Array.isArray(firstData)) return [];
-  const pts: SlackChartPoint[] = [];
-  for (const item of firstData) {
-    if (
-      item &&
-      typeof item === "object" &&
-      typeof item.x === "number" &&
-      typeof item.y === "number"
-    ) {
-      pts.push({
-        label: typeof item.label === "string" ? item.label : "",
-        x: item.x,
-        y: item.y,
-      });
+  const pts: Array<SlackChartPoint & { color?: string }> = [];
+  for (const ds of spec.datasets ?? []) {
+    const raw = ds?.data ?? ds?.values;
+    if (!Array.isArray(raw)) continue;
+    for (const item of raw) {
+      if (
+        item &&
+        typeof item === "object" &&
+        typeof item.x === "number" &&
+        typeof item.y === "number"
+      ) {
+        pts.push({
+          label: typeof item.label === "string" ? item.label : "",
+          x: item.x,
+          y: item.y,
+          ...(typeof ds.color === "string" ? { color: ds.color } : {}),
+        });
+      }
     }
   }
   return pts;
@@ -296,6 +299,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       x: p.x,
       y: p.y,
       label: String(p.label ?? "").slice(0, 22),
+      color: p.color,
     }));
     const sortedYs = [...rawPts].map((p) => p.y).sort((a, b) => a - b);
     const medianY = sortedYs.length ? sortedYs[Math.floor(sortedYs.length / 2)]! : 0;
@@ -307,21 +311,23 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     const basePts = cleanPts.length >= 2 ? cleanPts : rawPts;
 
     const buildScatterUrlFor = (
-      ptsInput: Array<{ x: number; y: number; label: string }>,
+      ptsInput: Array<{ x: number; y: number; label: string; color?: string }>,
       includeTarget: boolean,
       showDatalabels: boolean,
     ) => {
-      const pointColors = ptsInput.map((p) =>
-        typeof spec.targetValue === "number"
-          ? p.y <= spec.targetValue
-            ? "#059669"
-            : "#dc2626"
-          : "#2563eb",
+      const pointColors = ptsInput.map(
+        (p) =>
+          p.color ??
+          (typeof spec.targetValue === "number"
+            ? p.y <= spec.targetValue
+              ? "#059669"
+              : "#dc2626"
+            : "#2563eb"),
       );
       const scatterDatasets: Array<Record<string, unknown>> = [
         {
           label: spec.title,
-          data: ptsInput,
+          data: ptsInput.map(({ x, y, label }) => ({ x, y, label })),
           backgroundColor: pointColors,
           borderColor: "#ffffff",
           borderWidth: 1.5,

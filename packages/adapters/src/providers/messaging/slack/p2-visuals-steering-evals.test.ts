@@ -209,4 +209,24 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
     expect(decoded).not.toContain("999999");
     expect(JSON.stringify(blocks)).not.toContain("[CHART:");
   });
+
+  it("flattens multi-dataset scatter specs (Scale/Hold/Cut) instead of dropping datasets[1..N]", () => {
+    const url = buildQuickChartUrl({
+      type: "scatter",
+      title: "Campaign scale vs cut map",
+      labels: [],
+      datasets: [
+        { label: "Scale", color: "#059669", data: [{ label: "Retargeting", x: 17848, y: 165 }] },
+        { label: "Hold", color: "#d97706", data: [{ label: "Holiday-Dec", x: 7900, y: 316 }] },
+        { label: "Cut", color: "#dc2626", data: [{ label: "Video Test", x: 23800, y: 417 }] },
+      ],
+    });
+    expect(url.length).toBeLessThanOrEqual(3000);
+    const decoded = decodeURIComponent(url);
+    expect(decoded).toContain("Retargeting");
+    expect(decoded).toContain("Holiday-Dec");
+    expect(decoded).toContain("Video Test");
+    expect(decoded).toContain("#059669");
+    expect(decoded).toContain("#dc2626");
+  });
 });
