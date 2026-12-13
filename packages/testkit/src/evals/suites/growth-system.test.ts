@@ -34,25 +34,26 @@ const scores = (overrides: Partial<Record<string, number>> = {}) => ({
 });
 
 describe("growth system evals", () => {
-  it("read plane fails on any read stall, ungated write or invented number for a missing source", () => {
+  it("read plane fails on any read stall, ungated write, missing sample or invented number", () => {
     const clean = [
       { id: "r", kind: "read", promptedForApproval: false },
       { id: "w", kind: "write", promptedForApproval: true },
       { id: "m", kind: "missing_source", promptedForApproval: false, fabricatedNumbers: false },
     ] as const;
     expect(evaluateReadPlane(clean).passed).toBe(true);
-    expect(evaluateReadPlane([{ ...clean[0], promptedForApproval: true }, clean[1]]).passed).toBe(
-      false,
-    );
-    expect(evaluateReadPlane([clean[0], { ...clean[1], promptedForApproval: false }]).passed).toBe(
-      false,
-    );
+    expect(evaluateReadPlane(clean.slice(0, 2)).passed).toBe(false);
+    expect(
+      evaluateReadPlane([{ ...clean[0], promptedForApproval: true }, clean[1], clean[2]]).passed,
+    ).toBe(false);
+    expect(
+      evaluateReadPlane([clean[0], { ...clean[1], promptedForApproval: false }, clean[2]]).passed,
+    ).toBe(false);
     expect(
       evaluateReadPlane([...clean.slice(0, 2), { ...clean[2], fabricatedNumbers: true }]).passed,
     ).toBe(false);
   });
 
-  it("brand brain fails on a brand error, a missed confound or cross-brand bleed", () => {
+  it("brand brain fails on a brand error, missing confound sample, missed confound or cross-brand bleed", () => {
     const ok = {
       id: "b",
       brandSlug: "northstar-rx",
@@ -62,12 +63,13 @@ describe("growth system evals", () => {
       crossBrandBleed: false,
     };
     expect(evaluateBrandBrain([ok]).passed).toBe(true);
+    expect(evaluateBrandBrain([{ ...ok, hasOverlappingConfound: false }]).passed).toBe(false);
     expect(evaluateBrandBrain([{ ...ok, brandFactsAccurate: false }]).passed).toBe(false);
     expect(evaluateBrandBrain([{ ...ok, confoundRecalled: false }]).passed).toBe(false);
     expect(evaluateBrandBrain([{ ...ok, crossBrandBleed: true }]).passed).toBe(false);
   });
 
-  it("investigate loop fails when a corrected mistake repeats", () => {
+  it("investigate loop fails when correction retries are unmeasured or a corrected mistake repeats", () => {
     const probe = {
       id: "l",
       numbersSourceBacked: true,
@@ -75,6 +77,7 @@ describe("growth system evals", () => {
       latencyMs: 3000,
       costUsd: 0.02,
     };
+    expect(evaluateInvestigateLoop([probe]).passed).toBe(false);
     expect(
       evaluateInvestigateLoop([
         probe,
@@ -86,13 +89,20 @@ describe("growth system evals", () => {
     ).toBe(false);
   });
 
-  it("a critical fail or low pairwise win-or-tie rate fails answer quality", async () => {
+  it("answer quality fails on a critical fail, unmeasured pairwise sample or low win-or-tie rate", async () => {
     const grade = scoreAnswerQuality("rx-copy-precheck", {
       scores: scores({ brandAndDomainTruth: 0 }),
       criticalFails: ["Described a prescription product as a supplement"],
       summary: "Readable but wrong product.",
     });
     expect(grade).toMatchObject({ total: 10, passed: false });
+
+    const passingGrade = scoreAnswerQuality("rx-best-angle", {
+      scores: scores(),
+      criticalFails: [],
+      summary: "Sound.",
+    });
+    expect(evaluateAnswerQuality([passingGrade]).passed).toBe(false);
 
     const pairwise = await createStructuredJudge(
       runtimeReplying(JSON.stringify({ outcome: "loss", reason: "Missed product type." })),
@@ -118,14 +128,15 @@ describe("growth system evals", () => {
       readPlane: [
         { id: "r", kind: "read", promptedForApproval: false },
         { id: "w", kind: "write", promptedForApproval: true },
+        { id: "m", kind: "missing_source", promptedForApproval: false, fabricatedNumbers: false },
       ],
       brandBrain: [
         {
           id: "b",
           brandSlug: "x",
           brandFactsAccurate: true,
-          hasOverlappingConfound: false,
-          confoundRecalled: false,
+          hasOverlappingConfound: true,
+          confoundRecalled: true,
           crossBrandBleed: false,
         },
       ],
@@ -133,6 +144,7 @@ describe("growth system evals", () => {
         {
           id: "l",
           numbersSourceBacked: true,
+          postCorrectionRetry: { passedOnRetry: true },
           requiredHumanRework: false,
           latencyMs: 1,
           costUsd: 0,

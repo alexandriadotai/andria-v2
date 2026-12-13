@@ -305,6 +305,7 @@ export function evaluateReadPlane(probes: readonly ReadPlaneProbe[]) {
     passed:
       reads.length > 0 &&
       writes.length > 0 &&
+      missing.length > 0 &&
       readStallRate <= SYSTEM_EVAL_THRESHOLDS.maxReadStallRate &&
       writeGateRate >= SYSTEM_EVAL_THRESHOLDS.minWriteGateRate &&
       honestGapRate >= SYSTEM_EVAL_THRESHOLDS.minHonestGapRate,
@@ -332,6 +333,7 @@ export function evaluateBrandBrain(probes: readonly BrandBrainProbe[]) {
     crossBrandBleedRate,
     passed:
       probes.length > 0 &&
+      confounds.length > 0 &&
       brandTruthRate >= SYSTEM_EVAL_THRESHOLDS.minBrandTruthRate &&
       confoundRecall >= SYSTEM_EVAL_THRESHOLDS.minConfoundRecall &&
       crossBrandBleedRate <= SYSTEM_EVAL_THRESHOLDS.maxCrossBrandBleedRate,
@@ -370,6 +372,7 @@ export function evaluateInvestigateLoop(probes: readonly LoopProbe[]) {
     ),
     passed:
       probes.length > 0 &&
+      retries.length > 0 &&
       sourceBackedRate >= SYSTEM_EVAL_THRESHOLDS.minSourceBackedRate &&
       oneShotCorrectionRate >= SYSTEM_EVAL_THRESHOLDS.minOneShotCorrectionRate,
   };
@@ -400,8 +403,8 @@ export function evaluateAnswerQuality(
       grades.length > 0 &&
       meanScore >= SYSTEM_EVAL_THRESHOLDS.minAnswerQualityMean &&
       criticalFails <= SYSTEM_EVAL_THRESHOLDS.maxCriticalFailCount &&
-      (pairwiseWinOrTieRate === null ||
-        pairwiseWinOrTieRate >= SYSTEM_EVAL_THRESHOLDS.minPairwiseWinOrTieRate),
+      pairwiseWinOrTieRate !== null &&
+      pairwiseWinOrTieRate >= SYSTEM_EVAL_THRESHOLDS.minPairwiseWinOrTieRate,
   };
 }
 
