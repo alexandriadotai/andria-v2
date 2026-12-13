@@ -625,6 +625,20 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
+          const postSlackMarkdown = async (md: string) => {
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted =
+              channelId && platform.postBlocks
+                ? await platform.postBlocks(
+                    channelId,
+                    md,
+                    buildSlackChartMessageBlocks(md),
+                    threadTs || undefined,
+                  )
+                : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+          };
+
           const setOntologyMatch = commandText.match(
             /^andria[,:\s]+set\s+ontology\s+([a-z0-9._-]+)\s*\|\s*(.+)$/i,
           );
