@@ -411,11 +411,11 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       const color = ds.color ?? SERIES_PALETTE[idx % SERIES_PALETTE.length]!;
       const rawAxis = ds.yAxisID;
       const yAxisID =
-        rawAxis === "y1" ||
-        (isCombo && dsType === "line") ||
-        (rawAxis && rawAxis !== "y" && idx > 0)
-          ? "y1"
-          : undefined;
+        rawAxis === "y"
+          ? undefined
+          : rawAxis === "y1" || (isCombo && dsType === "line") || (rawAxis && idx > 0)
+            ? "y1"
+            : undefined;
       if (yAxisID === "y1") hasSecondaryAxis = true;
       if (dsType === "line") {
         return {
@@ -737,13 +737,13 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
     const chartMatch = CHART_LINE_RE.exec(trimmed);
     if (chartMatch) {
       let parsed: SlackChartSpec | null = null;
-      const rawJson = chartMatch[1]!;
+      const rawJson = chartMatch[1]!.trim();
       try {
         parsed = JSON.parse(rawJson) as SlackChartSpec;
       } catch {
-        if (rawJson.endsWith("}}")) {
+        if (/}\s*}$/.test(rawJson)) {
           try {
-            parsed = JSON.parse(rawJson.slice(0, -1)) as SlackChartSpec;
+            parsed = JSON.parse(rawJson.replace(/\s*}$/, "")) as SlackChartSpec;
           } catch {
             parsed = null;
           }
