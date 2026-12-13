@@ -30,7 +30,8 @@ export interface SlackChartSpec {
   points?: SlackChartPoint[];
   datasets?: Array<{
     label: string;
-    data: number[];
+    data?: number[];
+    values?: number[];
     color?: string;
     borderDash?: number[];
     type?: "bar" | "line";
@@ -75,7 +76,8 @@ export function validateVisualFidelity(
       violations.push("Scatter chart contains non-finite numeric coordinates.");
     }
   } else {
-    const primaryValues = spec.datasets?.[0]?.data ?? spec.values ?? [];
+    const primaryValues =
+      spec.datasets?.[0]?.data ?? spec.datasets?.[0]?.values ?? spec.values ?? [];
 
     if (!spec.labels || spec.labels.length === 0) {
       violations.push("Chart has no labels.");
@@ -380,6 +382,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     ];
   } else if (spec.datasets && spec.datasets.length > 0) {
     datasets = spec.datasets.map((ds, idx) => {
+      const dsData = ds.data ?? ds.values ?? [];
       const dsType = ds.type ?? (isLine ? "line" : isCombo && idx > 0 ? "line" : "bar");
       const color = ds.color ?? SERIES_PALETTE[idx % SERIES_PALETTE.length]!;
       const yAxisID = ds.yAxisID ?? (isCombo && dsType === "line" ? "y1" : undefined);
@@ -388,7 +391,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
         return {
           type: "line",
           label: ds.label,
-          data: ds.data,
+          data: dsData,
           borderColor: color,
           backgroundColor: color,
           borderWidth: 2.5,
@@ -402,7 +405,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       return {
         type: "bar",
         label: ds.label,
-        data: ds.data,
+        data: dsData,
         backgroundColor: color,
         borderRadius: 6,
         barThickness: isStacked ? 26 : 22,
