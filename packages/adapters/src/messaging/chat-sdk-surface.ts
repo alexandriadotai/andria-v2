@@ -638,21 +638,39 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             }
             const brain = getBrandBrainStore(workspaceKey);
             const rawTarget = fields.get("target_cac");
-            const parsedTarget = rawTarget ? Number(rawTarget.replace(/[^0-9.]/g, "")) : undefined;
+            let parsedTarget: number | undefined;
+            if (rawTarget !== undefined && rawTarget !== "") {
+              const targetMatch = rawTarget.match(/^\$?\s*(\d+(?:\.\d+)?)\s*$/);
+              if (!targetMatch || Number(targetMatch[1]) <= 0) {
+                await postSlackMarkdown(
+                  `Invalid \`target_cac\` value (\`${rawTarget}\`). Provide a single positive number like \`target_cac=300\`.`,
+                );
+                return;
+              }
+              parsedTarget = Number(targetMatch[1]);
+            }
+            const rawAngles = fields.get("angles");
+            const rawRules = fields.get("rules") ?? fields.get("compliance");
             const saved = brain.upsertBrandOntology({
               brandSlug: brandSlug!,
               productType: fields.get("product") ?? fields.get("product_type") ?? "",
               primaryMetric: fields.get("metric") ?? fields.get("primary_metric"),
-              targetCacUsd: Number.isFinite(parsedTarget) ? parsedTarget : undefined,
-              angleTaxonomy: (fields.get("angles") ?? "")
-                .split(",")
-                .map((v) => v.trim())
-                .filter(Boolean),
+              targetCacUsd: parsedTarget,
+              angleTaxonomy:
+                rawAngles !== undefined
+                  ? rawAngles
+                      .split(",")
+                      .map((v) => v.trim())
+                      .filter(Boolean)
+                  : undefined,
               attributionRule: fields.get("attribution"),
-              complianceRules: (fields.get("rules") ?? fields.get("compliance") ?? "")
-                .split(";")
-                .map((v) => v.trim())
-                .filter(Boolean),
+              complianceRules:
+                rawRules !== undefined
+                  ? rawRules
+                      .split(";")
+                      .map((v) => v.trim())
+                      .filter(Boolean)
+                  : undefined,
             });
             await postSlackMarkdown(formatBrandOntologySlackMarkdown(saved));
             return;

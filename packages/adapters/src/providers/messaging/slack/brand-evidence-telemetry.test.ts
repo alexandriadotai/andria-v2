@@ -233,6 +233,16 @@ describe("P1: Living Brand Brain, Evidence Reconciliation (E4/E6) & Per-Brand Me
     expect(ctx).toContain("Never describe Rx GLP-1s as a supplement");
     expect(ctx).not.toContain("brightpress-print");
 
+    const cleared = store.upsertBrandOntology({
+      brandSlug: "northstar-rx",
+      productType: "",
+      angleTaxonomy: [],
+      complianceRules: [],
+    });
+    expect(cleared.angleTaxonomy).toEqual([]);
+    expect(cleared.complianceRules).toEqual([]);
+    expect(cleared.productType).toBe("Clinician-prescribed Rx telehealth membership");
+
     const md = formatBrandOntologySlackMarkdown(rx);
     const blocks = buildSlackChartMessageBlocks(md) as Array<{ type: string }>;
     expect(blocks.some((b) => b.type === "table")).toBe(true);

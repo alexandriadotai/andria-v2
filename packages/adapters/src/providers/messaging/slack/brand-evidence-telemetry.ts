@@ -200,7 +200,11 @@ export class BrandBrainStore {
   }
 
   upsertBrandOntology(
-    input: Omit<BrandOntologyRecord, "updatedAt"> & { updatedAt?: string },
+    input: Omit<BrandOntologyRecord, "updatedAt" | "angleTaxonomy" | "complianceRules"> & {
+      angleTaxonomy?: string[];
+      complianceRules?: string[];
+      updatedAt?: string;
+    },
   ): BrandOntologyRecord {
     const slug = sanitizeBrandSlug(input.brandSlug);
     const prev = this.state.ontologies[slug];
@@ -210,12 +214,12 @@ export class BrandBrainStore {
       primaryMetric: input.primaryMetric?.trim() || prev?.primaryMetric,
       targetCacUsd: input.targetCacUsd ?? prev?.targetCacUsd,
       angleTaxonomy:
-        input.angleTaxonomy.length > 0
+        input.angleTaxonomy !== undefined
           ? [...input.angleTaxonomy]
           : [...(prev?.angleTaxonomy ?? [])],
       attributionRule: input.attributionRule?.trim() || prev?.attributionRule,
       complianceRules:
-        input.complianceRules.length > 0
+        input.complianceRules !== undefined
           ? [...input.complianceRules]
           : [...(prev?.complianceRules ?? [])],
       updatedAt: input.updatedAt ?? new Date().toISOString(),
