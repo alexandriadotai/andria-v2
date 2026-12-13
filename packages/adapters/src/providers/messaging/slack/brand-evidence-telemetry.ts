@@ -158,17 +158,19 @@ function saveBrainState(workspaceId: string, state: PersistedBrandBrainState): v
   const filePath = brainStatePath(workspaceId);
   fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
   const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), { encoding: "utf8", mode: 0o600 });
+  fs.writeFileSync(tmp, JSON.stringify(state), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmp, filePath);
 }
 
 export class BrandBrainStore {
   private readonly workspaceId: string;
   private state: PersistedBrandBrainState;
+  private usageById: Map<string, BrandUsageEvent>;
 
   constructor(workspaceId = "default") {
-    this.workspaceId = sanitizeWorkspaceId(workspaceId);
-    this.state = loadBrainState(this.workspaceId);
+    this.workspaceId = workspaceId;
+    this.state = loadBrainState(workspaceId);
+    this.usageById = new Map(this.state.usage.map((u) => [u.id, u]));
   }
 
   private persist(): void {
@@ -335,13 +337,43 @@ export class BrandBrainStore {
       id: input.id ?? `use_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       timestamp: input.timestamp ?? new Date().toISOString(),
     };
-    if (input.id && this.state.usage.some((u) => u.id === event.id)) {
-      return this.state.usage.find((u) => u.id === event.id)!;
+    if (input.id) {
+      const existing = this.usageById.get(event.id);
+      if (existing) return existing;
     }
     this.state.usage.push(event);
+    this.usageById.set(event.id, event);
     this.persist();
     void emitAndriaPostHogEvent(event);
     return event;
+  }
+
+  recordUsageBatch(
+    inputs: Array<Omit<BrandUsageEvent, "id" | "timestamp" | "workspaceId"> & { id?: string }>,
+  ): BrandUsageEvent[] {
+    const now = new Date().toISOString();
+    const added: BrandUsageEvent[] = [];
+    for (let i = 0; i < inputs.length; i++) {
+      const input = inputs[i]!;
+      const id = input.id ?? `use_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+      const existing = input.id ? this.usageById.get(id) : undefined;
+      if (existing) {
+        added.push(existing);
+        continue;
+      }
+      const event: BrandUsageEvent = {
+        ...input,
+        id,
+        timestamp: now,
+        workspaceId: this.workspaceId,
+        brandSlug: sanitizeBrandSlug(input.brandSlug),
+      };
+      this.state.usage.push(event);
+      this.usageById.set(id, event);
+      added.push(event);
+    }
+    if (added.length > 0) this.persist();
+    return added;
   }
 
   setMonthlyBudget(brandSlug: string, budgetUsd: number): void {
