@@ -293,7 +293,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             : { ...inbound, channelName: await lookUpChannelName(platform, thread.id) };
         if (platform.provider === "slack" && event.type === "message") {
           const rawMsg = message.raw as { team?: string; team_id?: string } | undefined;
-          const workspaceGate = getActionGateForWorkspace(rawMsg?.team ?? rawMsg?.team_id);
+          const workspaceKey = rawMsg?.team ?? rawMsg?.team_id ?? "default";
+          const workspaceGate = getActionGateForWorkspace(workspaceKey);
           const commandText = event.content.replace(/\s*\*?Sent using\*?\s*(?:<@[^>]+>|@\S+)\s*$/i, "").trim();
           const normalized = commandText.toLowerCase();
           if (/^andria[,:\s]+stop\b/.test(normalized)) {
