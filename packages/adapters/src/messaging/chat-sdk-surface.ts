@@ -1,4 +1,8 @@
 import {
+  formatHillClimbSlackMarkdown,
+  runBrandHillClimb,
+} from "../providers/messaging/slack/outcome-hill-climber.js";
+import {
   allocateAdGroups,
   applyHumanAdOverride,
   deterministicComplianceCheck,
@@ -491,6 +495,18 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             });
             const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
             await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const hillClimbMatch = commandText.match(/^andria[,:\s]+hill[-\s]?climb(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          if (hillClimbMatch) {
+            const brandSlug = (hillClimbMatch[1] ?? "superpower").toLowerCase();
+            const report = runBrandHillClimb(workspaceKey, brandSlug);
+            const md = formatHillClimbSlackMarkdown(report);
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const usageMatch = normalized.match(/^andria[,:\s]+(?:usage|billing|telemetry)(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
