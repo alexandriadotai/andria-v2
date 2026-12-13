@@ -335,6 +335,9 @@ export class BrandBrainStore {
       id: input.id ?? `use_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       timestamp: input.timestamp ?? new Date().toISOString(),
     };
+    if (input.id && this.state.usage.some((u) => u.id === event.id)) {
+      return this.state.usage.find((u) => u.id === event.id)!;
+    }
     this.state.usage.push(event);
     this.persist();
     void emitAndriaPostHogEvent(event);

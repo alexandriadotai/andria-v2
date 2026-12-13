@@ -687,22 +687,29 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       const threadId = toAdapterThreadId(mounted, request.threadId);
       if (mounted.platform.provider === "slack" && request.body) {
         try {
-          const estOutputTokens = Math.max(64, Math.round(request.body.length / 4));
+          const isFailureNotice = /^(?:sorry|something went wrong|i couldn't|failed to|error:)/i.test(
+            request.body.trim(),
+          );
+          const estOutputTokens = isFailureNotice ? 0 : Math.max(64, Math.round(request.body.length / 4));
           const estInputTokens = estOutputTokens * 4;
-          const estCostUsd = Number(((estInputTokens * 3 + estOutputTokens * 15) / 1_000_000).toFixed(5));
+          const estCostUsd = isFailureNotice
+            ? 0
+            : Number(((estInputTokens * 3 + estOutputTokens * 15) / 1_000_000).toFixed(5));
           getBrandBrainStore(mounted.platform.id || "default").recordUsage({
+            id: request.idempotencyKey ? `slack_${request.idempotencyKey}` : undefined,
             brandSlug: "superpower",
             kind: "analytics_query",
-            model: "claude-sonnet-4.6",
-            routingTier: "frontier",
+            model: isFailureNotice ? "none" : "claude-sonnet-4.6",
+            routingTier: isFailureNotice ? "deterministic" : "frontier",
             inputTokens: estInputTokens,
             outputTokens: estOutputTokens,
             computeCostUsd: estCostUsd,
             adsReviewed: 0,
             adsLaunched: 0,
-            completed: true,
+            completed: !isFailureNotice,
             humanRework: false,
             durationMs: 1200,
+            ...(isFailureNotice ? { errorClass: "agent_run_failed" } : {}),
           });
         } catch {
           // Never block outbound Slack delivery on telemetry write
