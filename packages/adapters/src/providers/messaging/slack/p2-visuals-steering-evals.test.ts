@@ -111,16 +111,22 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
   it("compiles question-driven combo, waterfall, funnel, scatter, and stackedBar charts cleanly", () => {
     const comboUrl = buildQuickChartUrl({
       type: "combo",
-      title: "Spend vs CAC by Week",
+      title: "Spend vs CVR by Week",
       labels: ["W1", "W2", "W3"],
       datasets: [
         { label: "Spend", data: [18000, 22000, 24000], type: "bar" },
-        { label: "CAC", data: [340, 290, 265], type: "line", yAxisID: "y1" },
+        { label: "CVR", data: [3.2, 4.1, 4.8], type: "line", yAxisID: "y1" },
       ],
       unit: "$",
-      secondaryUnit: "$",
+      secondaryUnit: "%",
+      targetValue: 4.5,
+      targetLabel: "CVR Target",
     });
-    expect(decodeURIComponent(comboUrl)).toContain("y1:");
+    const decodedCombo = decodeURIComponent(comboUrl);
+    expect(decodedCombo).toContain("y1:");
+    expect(decodedCombo).toContain('"label":"CVR Target"');
+    expect(decodedCombo).toContain("ctx.dataset.yAxisID==='y1'");
+    expect(decodedCombo).toContain('v+"%"');
 
     const wfUrl = buildQuickChartUrl({
       type: "waterfall",

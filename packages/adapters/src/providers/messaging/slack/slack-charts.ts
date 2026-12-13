@@ -305,10 +305,19 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       ? `,title:{display:true,text:${JSON.stringify(spec.yLabel)},color:'#475569',font:{size:11}}`
       : "";
     const scatterCfg = `{type:'scatter',data:{datasets:${JSON.stringify(scatterDatasets)}},options:{layout:{padding:{top:12,right:48,bottom:12,left:12}},scales:{x:{beginAtZero:true,grace:'12%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmtX}}${xTitle}},y:{beginAtZero:true,grace:'14%',grid:{color:'#f1f5f9'},ticks:{color:'#64748b',font:{size:11},callback:${fmt}}${yTitle}}},plugins:{legend:{display:${scatterDatasets.length > 1},position:'bottom'},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:true,align:'top',offset:4,color:'#0f172a',font:{weight:'bold',size:10},formatter:function(v){return v&&v.label?v.label:'';}}}}}`;
-    return (
+    const scatterUrl =
       "https://quickchart.io/chart?version=4&width=780&height=360&devicePixelRatio=2&backgroundColor=%23ffffff&c=" +
-      encodeURIComponent(scatterCfg)
-    );
+      encodeURIComponent(scatterCfg);
+    if (scatterUrl.length <= 3000 || spec.targetValue === undefined) {
+      return scatterUrl;
+    }
+    return buildQuickChartUrl({
+      ...spec,
+      targetValue: undefined,
+      subtitle: [spec.subtitle, `${spec.targetLabel ?? "Target"}: ${spec.targetValue}`]
+        .filter(Boolean)
+        .join(" · "),
+    });
   }
 
   const rawValues = spec.values ?? [];
@@ -425,6 +434,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     ];
   }
 
+  const targetAxis = hasSecondaryAxis ? "y1" : undefined;
   if (
     typeof spec.targetValue === "number" &&
     Number.isFinite(spec.targetValue) &&
@@ -440,6 +450,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       borderWidth: 2,
       pointRadius: 0,
       fill: false,
+      ...(targetAxis ? { yAxisID: targetAxis } : {}),
     });
   }
   if (
@@ -459,6 +470,7 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       borderWidth: 2,
       pointRadius: 0,
       fill: false,
+      ...(targetAxis ? { yAxisID: targetAxis } : {}),
     });
   }
 
@@ -475,7 +487,9 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
 
   const datalabelsFmt = isWaterfall
     ? `function(v,ctx){var raw=${JSON.stringify(rawValues)}[ctx.dataIndex];var prefix=ctx.dataIndex>0&&ctx.dataIndex<${rawValues.length - 1}&&raw>0?'+':'';return prefix+(${fmt})(raw);}`
-    : fmt;
+    : hasSecondaryAxis
+      ? `function(v,ctx){return ctx&&ctx.dataset&&ctx.dataset.yAxisID==='y1'?(${fmtSecondary})(v):(${fmt})(v);}`
+      : fmt;
 
   const cfgJs = `{type:${JSON.stringify(chartJsType)},data:{labels:${JSON.stringify(effectiveLabels)},datasets:${JSON.stringify(datasets)}},options:{${isHorizontal ? "indexAxis:'y'," : ""}layout:{padding:{top:12,right:44,bottom:12,left:12}},${scalesBlock}plugins:{legend:{display:${datasets.length > 1},position:'bottom',labels:{color:'#334155',font:{size:11}}},title:{display:true,text:${JSON.stringify(spec.title)},align:'start',color:'#0f172a',font:{size:16,weight:'bold'},padding:{bottom:${combinedSubtitle ? 4 : 14}}},${subtitleBlock}datalabels:{display:${!isStacked},anchor:'end',align:'end',offset:6,color:'#0f172a',font:{weight:'bold',size:11},formatter:${datalabelsFmt}}}}}`;
 
