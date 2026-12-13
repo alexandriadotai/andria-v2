@@ -114,7 +114,7 @@ interface PersistedBrandBrainState {
 
 const DEFAULT_MONTHLY_BUDGET_USD = 500;
 
-function resolveBrainDataDir(): string {
+export function resolveBrainDataDir(): string {
   if (process.env.ANDRIA_BRAND_BRAIN_DIR) return process.env.ANDRIA_BRAND_BRAIN_DIR;
   if (process.env.DATA_DIR) return path.join(process.env.DATA_DIR, "andria-brand-brain");
   try {

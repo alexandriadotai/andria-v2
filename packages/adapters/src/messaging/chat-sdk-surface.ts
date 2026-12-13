@@ -3,6 +3,14 @@ import {
   runBrandHillClimb,
 } from "../providers/messaging/slack/outcome-hill-climber.js";
 import {
+  buildTrybeManifestCsv,
+  createDurableUploadBatch,
+  executeResumableBatchUpload,
+  formatDurableBatchSlackMarkdown,
+  getDurableBatchJob,
+  listDurableBatchJobs,
+} from "../providers/messaging/slack/batch-upload-pipeline.js";
+import {
   allocateAdGroups,
   applyHumanAdOverride,
   deterministicComplianceCheck,
@@ -494,7 +502,79 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
               actor: event.fromLabel ?? event.from,
             });
             const md = `**Override recorded for ${brandSlug} / ${adId}**\n- **Autonomy Ladder:** demoted immediately to **${res.demotedToStage}**\n- **Compiled Brand Eval:** ${res.ruleCompiled}\n- **Ledger:** logged under humanRework separately from completion rate.`;
-            await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const firstLine = commandText.split(/\r?\n/)[0]?.trim() ?? commandText;
+          const formBody = commandText.includes("\n") ? commandText.slice(commandText.indexOf("\n") + 1).trim() : "";
+          const uploadBatchMatch = firstLine.match(/^andria[,:\s]+upload\s+batch(?:\s+([a-z0-9._-]+))?(?:\s+(\d+))?[\s.!?]*$/i);
+          if (uploadBatchMatch) {
+            const brand = (uploadBatchMatch[1] ?? "canva-print").toLowerCase();
+            const count = uploadBatchMatch[2] ? Math.max(10, Math.min(2000, Number(uploadBatchMatch[2]))) : 1000;
+            const { job } = await createDurableUploadBatch({
+              workspaceId: workspaceKey,
+              brandSlug: brand,
+              formExportText: (formBody.includes(",") || formBody.includes("\t")) ? formBody : undefined,
+              syntheticCount: count,
+            });
+            const md = formatDurableBatchSlackMarkdown(job);
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const launchOrResumeMatch = firstLine.match(/^andria[,:\s]+(launch|resume)\s+batch\s+([a-z0-9._-]+)[\s.!?]*$/i);
+          if (launchOrResumeMatch) {
+            const batchId = launchOrResumeMatch[2]!;
+            let md: string;
+            try {
+              const updated = await executeResumableBatchUpload({
+                workspaceId: workspaceKey,
+                batchId,
+                actor: event.fromLabel ?? event.from,
+              });
+              const manifestPreview = buildTrybeManifestCsv(updated).split("\n").slice(0, 4).join("\n");
+              md = formatDurableBatchSlackMarkdown(updated) + "\n\n**Trybe Manifest Preview (first 3 rows):**\n```csv\n" + manifestPreview + "\n```";
+            } catch (err) {
+              md = `**Batch upload error:** ${err instanceof Error ? err.message : String(err)}`;
+            }
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
+            return;
+          }
+          const batchStatusMatch = firstLine.match(/^andria[,:\s]+batch\s+status(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
+          if (batchStatusMatch) {
+            const id = batchStatusMatch[1];
+            let md: string;
+            if (id) {
+              const job = getDurableBatchJob(workspaceKey, id);
+              md = job ? formatDurableBatchSlackMarkdown(job) : `No batch job found with ID \`${id}\`.`;
+            } else {
+              const jobs = listDurableBatchJobs(workspaceKey).slice(0, 5);
+              md = jobs.length === 0
+                ? "No bulk ad upload batches recorded yet. Run `Andria, upload batch canva-print 1000`."
+                : [
+                    "**Recent Bulk Ad Upload Batches:**",
+                    "",
+                    "| Batch ID | Brand | Status | Allocated | Verified PAUSED |",
+                    "| :--- | :--- | :--- | ---: | ---: |",
+                    ...jobs.map((j) => `| ${j.batchId} | ${j.brandSlug} | ${j.status.toUpperCase()} | ${j.allocatedCount} | ${j.ads.filter((a) => a.status === "verified_paused").length} |`),
+                  ].join("\n");
+            }
+            const [, channelId, threadTs] = thread.id.split(":");
+            const posted = channelId && platform.postBlocks
+              ? await platform.postBlocks(channelId, md, buildSlackChartMessageBlocks(md), threadTs || undefined)
+              : false;
+            if (!posted) await platform.adapter.postMessage(thread.id, md).catch(() => undefined);
             return;
           }
           const hillClimbMatch = commandText.match(/^andria[,:\s]+hill[-\s]?climb(?:\s+([a-z0-9._-]+))?[\s.!?]*$/i);
