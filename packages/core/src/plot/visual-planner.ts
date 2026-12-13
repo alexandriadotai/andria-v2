@@ -195,7 +195,7 @@ export function analyzeVisualDataShape(spec: VisualChartSpec): VisualDataShape {
   const isTimeSeries = labels.length >= 3 && timeMatches / labels.length >= 0.65;
 
   const hasPoints =
-    (Array.isArray(spec.points) && spec.points.length >= 2) ||
+    (Array.isArray(spec.points) && spec.points.length >= 1) ||
     Boolean(
       spec.datasets?.[0] &&
         (spec.datasets[0].data ?? spec.datasets[0].values)?.some(
@@ -233,7 +233,6 @@ export function analyzeVisualDataShape(spec: VisualChartSpec): VisualDataShape {
     Number.isFinite(runningEnd) &&
     Math.abs(runningEnd - finalVal) <= Math.max(1, Math.abs(finalVal) * 0.05);
   const hasSignedDeltas =
-    !isTimeSeries &&
     vals.length >= 3 &&
     middleVals.some((v) => v < 0) &&
     (vals[0] ?? 0) > 0 &&
@@ -274,17 +273,25 @@ function isGenericBarType(type?: VisualChartType): boolean {
   return !type || type === "bar" || type === "horizontalBar";
 }
 
+function matchYAxisMeta(text: string, explicitUnit?: string): { yLabel: string; unit?: string } | null {
+  const lower = text.toLowerCase();
+  if (/\broas\b/.test(lower)) return { yLabel: "ROAS", unit: explicitUnit ?? "x" };
+  if (/\bcvr\b|conversion\s+rate/.test(lower)) return { yLabel: "CVR", unit: explicitUnit ?? "%" };
+  if (/\bcpa\b/.test(lower)) return { yLabel: "CPA", unit: explicitUnit ?? "$" };
+  if (/\bcac\b/.test(lower)) return { yLabel: "CAC", unit: explicitUnit ?? "$" };
+  return null;
+}
+
 function inferYAxisMeta(
   question?: string,
   title?: string,
   explicitUnit?: string,
 ): { yLabel: string; unit?: string } {
-  const combined = ((question ?? "") + " " + (title ?? "")).toLowerCase();
-  if (/\broas\b/.test(combined)) return { yLabel: "ROAS", unit: explicitUnit ?? "x" };
-  if (/\bcvr\b|conversion\s+rate/.test(combined)) return { yLabel: "CVR", unit: explicitUnit ?? "%" };
-  if (/\bcpa\b/.test(combined)) return { yLabel: "CPA", unit: explicitUnit ?? "$" };
-  if (/\bcac\b/.test(combined)) return { yLabel: "CAC", unit: explicitUnit ?? "$" };
-  return { yLabel: "Value", unit: explicitUnit };
+  return (
+    matchYAxisMeta(title ?? "", explicitUnit) ??
+    matchYAxisMeta(question ?? "", explicitUnit) ??
+    { yLabel: "Value", unit: explicitUnit }
+  );
 }
 
 function upgradeToScatterFromDatasets<T extends VisualChartSpec>(
@@ -417,7 +424,7 @@ export function planVisual<T extends VisualChartSpec>(
   }
 
   if (
-    dataShape.hasSignedDeltas ||
+    (dataShape.hasSignedDeltas && (!dataShape.isTimeSeries || inferredIntent === "variance")) ||
     (!dataShape.isTimeSeries &&
       inferredIntent === "variance" &&
       (spec.values?.length ?? 0) >= 3 &&
