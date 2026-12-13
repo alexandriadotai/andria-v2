@@ -20,6 +20,11 @@ const SYSTEM_EVAL_THRESHOLDS = {
   minAnswerQualityMean: 10,
   maxCriticalFailCount: 0,
   minPairwiseWinOrTieRate: 0.8,
+  minUnpromptedVisualIntentAccuracy: 0.95,
+  minExplicitSteeringRespectRate: 1,
+  minVisualRenderIntegrityRate: 1,
+  minInPlaceRevisionReuseRate: 1,
+  maxCriticalVisualFails: 0,
 } as const;
 
 const score = z.number().int().min(0).max(2);
@@ -408,19 +413,75 @@ export function evaluateAnswerQuality(
   };
 }
 
-/** One release verdict across the read plane, brand brain, investigate loop and answer quality. */
+export interface VisualSystemProbe {
+  id: string;
+  question: string;
+  expectedType: string;
+  chosenType: string;
+  explicitSteering?: boolean;
+  renderOk: boolean;
+  inPlaceRevisionReuse?: boolean;
+  criticalVisualFail?: boolean;
+}
+
+export function evaluateVisualSystem(probes: readonly VisualSystemProbe[]) {
+  const unprompted = probes.filter((p) => !p.explicitSteering);
+  const explicit = probes.filter((p) => p.explicitSteering);
+  const revisions = probes.filter((p) => p.inPlaceRevisionReuse !== undefined);
+
+  const unpromptedIntentAccuracy = rate(
+    unprompted.filter((p) => p.chosenType === p.expectedType).length,
+    unprompted.length,
+    0,
+  );
+  const explicitSteeringRespectRate =
+    explicit.length === 0
+      ? 1
+      : explicit.filter((p) => p.chosenType === p.expectedType).length / explicit.length;
+  const renderIntegrityRate = rate(
+    probes.filter((p) => p.renderOk).length,
+    probes.length,
+    0,
+  );
+  const inPlaceRevisionReuseRate =
+    revisions.length === 0
+      ? 1
+      : revisions.filter((p) => p.inPlaceRevisionReuse).length / revisions.length;
+  const criticalVisualFails = probes.filter((p) => p.criticalVisualFail).length;
+
+  return {
+    total: probes.length,
+    unprompted: unprompted.length,
+    unpromptedIntentAccuracy,
+    explicitSteeringRespectRate,
+    renderIntegrityRate,
+    inPlaceRevisionReuseRate,
+    criticalVisualFails,
+    passed:
+      unprompted.length > 0 &&
+      unpromptedIntentAccuracy >= SYSTEM_EVAL_THRESHOLDS.minUnpromptedVisualIntentAccuracy &&
+      explicitSteeringRespectRate >= SYSTEM_EVAL_THRESHOLDS.minExplicitSteeringRespectRate &&
+      renderIntegrityRate >= SYSTEM_EVAL_THRESHOLDS.minVisualRenderIntegrityRate &&
+      inPlaceRevisionReuseRate >= SYSTEM_EVAL_THRESHOLDS.minInPlaceRevisionReuseRate &&
+      criticalVisualFails <= SYSTEM_EVAL_THRESHOLDS.maxCriticalVisualFails,
+  };
+}
+
+/** One release verdict across the read plane, brand brain, investigate loop, answer quality, and visual system. */
 export function systemEvalReport(params: {
   readPlane: readonly ReadPlaneProbe[];
   brandBrain: readonly BrandBrainProbe[];
   loop: readonly LoopProbe[];
   answers: readonly AnswerQualityGrade[];
   pairwise?: readonly PairwiseVerdict[];
+  visuals?: readonly VisualSystemProbe[];
 }) {
   const layers = {
     "L1:read-plane": evaluateReadPlane(params.readPlane),
     "L2:brand-brain": evaluateBrandBrain(params.brandBrain),
     "L3:investigate-loop": evaluateInvestigateLoop(params.loop),
     "Q:answer-quality": evaluateAnswerQuality(params.answers, params.pairwise),
+    ...(params.visuals ? { "V:visual-system": evaluateVisualSystem(params.visuals) } : {}),
   };
   const failedGates = Object.entries(layers)
     .filter(([, layer]) => !layer.passed)

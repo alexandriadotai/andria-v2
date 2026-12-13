@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { recordThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import type {
@@ -939,6 +940,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             await platform.adapter.postMessage(thread.id, card).catch(() => undefined);
             return;
           }
+        }
+        if (event.content) {
+          recordThreadQuestion(thread.id, event.content);
         }
         try {
           await this.sink?.(event);

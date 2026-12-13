@@ -13,6 +13,7 @@ import {
   buildQuickChartUrl,
   computePacingSummary,
   validateVisualFidelity,
+  buildSlackChartMessageBlocks,
 } from "./slack-charts.js";
 
 describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound Honesty (E6) & Routing", () => {
@@ -173,5 +174,22 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
       unit: "$",
     });
     expect(decodeURIComponent(stackedUrl)).toContain("stacked:true");
+  });
+
+  it("auto-upgrades lazy horizontalBar on scale-vs-cut spend+CAC question into a live scatter block", () => {
+    const body = [
+      "*Scale Retargeting, cut Prospecting Test*",
+      '[CHART:{"type":"horizontalBar","title":"Retargeting beats prospecting by 2x on CAC","labels":["Retargeting 30D · $11.9K (7%)","Prospecting Scale · $12.4K (8%)","Prospecting Test · $7.2K (5%)"],"values":[158,366,1029],"unit":"$"}]',
+    ].join("\n");
+    const blocks = buildSlackChartMessageBlocks(body, {
+      question: "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?",
+      threadId: "slack:D0TEST:1700000001.000100",
+    }) as Array<{ type?: string; image_url?: string }>;
+    const img = blocks.find((b) => b.type === "image");
+    expect(img?.image_url).toBeTruthy();
+    expect(img!.image_url!.length).toBeLessThanOrEqual(3000);
+    const decoded = decodeURIComponent(img!.image_url!);
+    expect(decoded).toContain("type:'scatter'");
+    expect(decoded).toContain('"x":11900,"y":158');
   });
 });

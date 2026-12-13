@@ -1,3 +1,11 @@
+import { planVisual } from "@rakazo/core/visual-planner";
+import { recordThreadVisual } from "@rakazo/core/visual-thread-state";
+
+export interface SlackChartBlockContext {
+  question?: string;
+  threadId?: string;
+}
+
 export interface SlackChartAnnotation {
   label: string;
   dateOrIndex: string | number;
@@ -711,7 +719,10 @@ export function hasRichSlackFormatting(body: string): boolean {
   return false;
 }
 
-export function buildSlackChartMessageBlocks(body: string): unknown[] {
+export function buildSlackChartMessageBlocks(
+  body: string,
+  context: SlackChartBlockContext = {},
+): unknown[] {
   const blocks: unknown[] = [];
   const textBuffer: string[] = [];
   let emittedTableCount = 0;
@@ -753,14 +764,19 @@ export function buildSlackChartMessageBlocks(body: string): unknown[] {
         (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
         (parsed?.type === "scatter" && extractScatterPoints(parsed).length > 0);
       if (parsed?.title && hasData) {
-        const url = buildQuickChartUrl(parsed);
+        const planned = planVisual(parsed, { question: context.question });
+        const compiled = planned.spec;
+        if (context.threadId) {
+          recordThreadVisual(context.threadId, compiled);
+        }
+        const url = buildQuickChartUrl(compiled);
         if (url.length <= 3000) {
           flushText();
           blocks.push({
             type: "image",
-            title: { type: "plain_text", text: parsed.title.slice(0, 120) },
+            title: { type: "plain_text", text: compiled.title.slice(0, 120) },
             image_url: url,
-            alt_text: parsed.title.slice(0, 120),
+            alt_text: compiled.title.slice(0, 120),
           });
           continue;
         }
