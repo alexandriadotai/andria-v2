@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { messageSteersRun } from "../../../../../core/src/runs/run-state.js";
+import fs from "node:fs";
+import path from "node:path";
+const promptFileText = fs.readFileSync(path.resolve("packages/core/src/messaging/messaging.prompt.ts"), "utf8");
+import { classifyQueryDifficulty } from "./model-routing.js";
+import {
+  buildQuickChartUrl,
+  computePacingSummary,
+  validateVisualFidelity,
+} from "./slack-charts.js";
+
+describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound Honesty (E6) & Routing", () => {
+  it("Eval E1: Slack in-thread follow-up steers active Slack run in same channel; separate channels stay independent", () => {
+    expect(messageSteersRun("messaging", "messaging", "D0CRXEPMJP4", "D0CRXEPMJP4")).toBe(true);
+    expect(messageSteersRun("messaging", "messaging", "C_OTHER", "D0CRXEPMJP4")).toBe(false);
+    expect(messageSteersRun("webhook", "messaging", "D0CRXEPMJP4", "D0CRXEPMJP4")).toBe(false);
+    expect(promptFileText).toContain("drop superseded sources from the final reply and chart");
+  });
+
+  it("Eval E2: Complete pacing computes exact 101.7% / 80.0% while keeping Meta conversions separate; partial refuses overall pace", () => {
+    const complete = computePacingSummary({
+      spendActualUsd: 61_000,
+      spendPlanUsd: 60_000,
+      posthogMembersActual: 240,
+      posthogMembersPlan: 300,
+      metaConversions: 185,
+    });
+    expect(complete.spendPacePct).toBe(101.7);
+    expect(complete.membersPacePct).toBe(80.0);
+    expect(complete.metaConversionsSeparate).toBe(185);
+    expect(complete.overallPaceStatus).toBe("behind");
+    expect(complete.verifiedSliceNote).toContain("Meta pixel conversions reported separately: 185");
+
+    const partial = computePacingSummary({
+      spendActualUsd: 61_000,
+      missingAccounts: ["tiktok_print"],
+    });
+    expect(partial.overallPaceStatus).toBe("undetermined");
+    expect(partial.missingInputs).toContain("spend_plan");
+    expect(partial.missingInputs).toContain("missing_accounts:tiktok_print");
+  });
+
+  it("Eval E3 (Grok Visual Fidelity): fails missing partial-day marker, unlabeled stretch goal, or dropped gate; passes compliant chart", () => {
+    const bad = validateVisualFidelity(
+      {
+        type: "bar",
+        title: "Dec Pacing",
+        labels: ["Dec 1-11", "Dec 12"],
+        values: [560, 210],
+        stretchGoalValue: 700,
+        stretchGoalLabel: "Target",
+      },
+      {
+        hasPartialDay: true,
+        hasStretchGoal: true,
+        requiredGates: ["Compliance", "Budget Cap", "Spend Floor", "Paused Launch"],
+        renderedText: "Compliance and Budget Cap verified.",
+      },
+    );
+    expect(bad.passed).toBe(false);
+    expect(bad.violations.some((v) => v.includes("Partial day"))).toBe(true);
+    expect(bad.violations.some((v) => v.includes("Stretch goal"))).toBe(true);
+    expect(bad.violations.some((v) => v.includes("Spend Floor"))).toBe(true);
+    expect(bad.violations.some((v) => v.includes("Paused Launch"))).toBe(true);
+
+    const goodSpec = {
+      type: "bar" as const,
+      title: "Dec Pacing",
+      subtitle: "Spend vs Plan",
+      labels: ["Dec 1-11", "Dec 12"],
+      values: [560, 210],
+      targetValue: 500,
+      targetLabel: "Plan target",
+      stretchGoalValue: 700,
+      stretchGoalLabel: "Stretch goal",
+      partialDayIndex: 1,
+      annotations: [{ label: "Price drop $499→$199", dateOrIndex: "2026-09-18", kind: "price_change" as const }],
+    };
+    const good = validateVisualFidelity(goodSpec, {
+      hasPartialDay: true,
+      hasStretchGoal: true,
+      requiredGates: ["Compliance", "Budget Cap"],
+      renderedText: "Compliance and Budget Cap enforced.",
+    });
+    expect(good.passed).toBe(true);
+
+    const url = decodeURIComponent(buildQuickChartUrl(goodSpec));
+    expect(url).toContain("Dec 12 (partial)");
+    expect(url).toContain("#f59e0b");
+    expect(url).toContain("Plan target");
+    expect(url).toContain("Stretch goal");
+    expect(url).toContain("2026-09-18: Price drop");
+  });
+
+  it("Eval E6 + Difficulty Routing: routes routine lookups fast and causal/confound questions frontier", () => {
+    expect(classifyQueryDifficulty("What was yesterday's Meta spend?").tier).toBe("fast");
+    expect(classifyQueryDifficulty("What drove the shift in volume in Sep and Oct?").tier).toBe("frontier");
+    expect(promptFileText).toContain("INDEXED BUSINESS EVENTS & CONFOUNDS");
+  });
+});

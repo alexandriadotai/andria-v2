@@ -494,3 +494,28 @@ export function getBrandBrainStore(workspaceId = "default"): BrandBrainStore {
   }
   return store;
 }
+
+export function getIndexedBusinessEventsForBrand(
+  brandSlug: string,
+  workspaceId?: string,
+): BusinessEventRecord[] {
+  const slug = sanitizeBrandSlug(brandSlug);
+  if (workspaceId) {
+    const direct = getBrandBrainStore(workspaceId).getBusinessEvents(slug);
+    if (direct.length > 0) return direct;
+  }
+  const dir = resolveBrainDataDir();
+  try {
+    if (!fs.existsSync(dir)) return [];
+    const results: BusinessEventRecord[] = [];
+    for (const entry of fs.readdirSync(dir)) {
+      if (!entry.endsWith(".json")) continue;
+      const ws = entry.slice(0, -5);
+      const evts = loadBrainState(ws).events.filter((e) => e.brandSlug === slug);
+      results.push(...evts);
+    }
+    return results.sort((a, b) => a.effectiveAt.localeCompare(b.effectiveAt));
+  } catch {
+    return [];
+  }
+}
