@@ -210,7 +210,7 @@ export class BrandBrainStore {
     const prev = this.state.ontologies[slug];
     const next: BrandOntologyRecord = {
       brandSlug: slug,
-      productType: input.productType.trim() || prev?.productType || "Unspecified",
+      productType: input.productType?.trim() || prev?.productType || "Unspecified",
       primaryMetric: input.primaryMetric?.trim() || prev?.primaryMetric,
       targetCacUsd: input.targetCacUsd ?? prev?.targetCacUsd,
       angleTaxonomy:
