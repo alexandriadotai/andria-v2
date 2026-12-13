@@ -392,8 +392,10 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
     const allLean = buildScatterUrlFor(basePts, false, false);
     if (allLean.length <= 3000) return allLean;
 
-    // Compact step 3: trim to top-8 highest-spend points without labels so URL always fits <= 3000 chars.
+    // Compact step 3: trim to top-8 highest-spend points, keeping the target line if it fits <= 3000 chars.
     const top8 = [...basePts].sort((a, b) => b.x - a.x).slice(0, 8);
+    const top8WithTarget = buildScatterUrlFor(top8, true, false);
+    if (top8WithTarget.length <= 3000) return top8WithTarget;
     return buildScatterUrlFor(top8, false, false);
   }
 
