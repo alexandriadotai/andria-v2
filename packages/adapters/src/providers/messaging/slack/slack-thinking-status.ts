@@ -85,3 +85,43 @@ export function buildSlackThinkingStatus(question?: string): SlackThinkingStatus
     ],
   };
 }
+
+const TRIVIAL_ACK_RE =
+  /^(?:hi|hey|hello|ok|okay|k|yes|yep|yeah|no|nope|thanks|thank you|thx|ty|done|cool|got it|sounds good|sure|approved?|cancel|stop)[!.?]*$/i;
+
+/**
+ * Build an immediate (<3s) Slack acknowledgement echoing the user's question,
+ * inferred time window, and realistic ETA — returns null for short/trivial messages.
+ */
+export function buildSlackQuestionAck(question?: string): string | null {
+  if (!question) return null;
+  const cleaned = question
+    .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/g, " ")
+    .replace(/^\s*[-:–—]\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length < 18 || TRIVIAL_ACK_RE.test(cleaned)) return null;
+
+  const lower = cleaned.toLowerCase();
+  const hasExplicitWindow =
+    /\b(last \d+\s*(?:days?|d|weeks?|w|months?|m)|past \d+\s*(?:days?|d|weeks?|w)|yesterday|today|this week|last week|mtd|ytd|q[1-4]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s+\d{1,2})\b/i.test(
+      cleaned,
+    );
+  const windowNote = hasExplicitWindow ? "" : ", using the default window";
+
+  const isDeepAnalysis =
+    /\b(angle|creative|funnel|reconcile|cohort|1,?000|ship|audit|compare|attribution|breakdown|across|all ads|posthog)\b/.test(
+      lower,
+    );
+  const eta = isDeepAnalysis ? "This usually takes 45–90 seconds." : "This usually takes 15–30 seconds.";
+
+  // Trim politely to a crisp 1-line summary
+  const focus = cleaned
+    .replace(/^(?:can you |could you |please |hey |what'?s |whats |show me |tell me |give me )/i, "")
+    .replace(/[?.!]+$/, "")
+    .slice(0, 110)
+    .trim();
+  if (!focus) return null;
+
+  return `Looking into ${focus}${windowNote}. ${eta}`;
+}

@@ -10,6 +10,11 @@
       "development": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./entity-enrichment": {
+      "types": "./src/enrichment/entity-enrichment.ts",
+      "development": "./src/enrichment/entity-enrichment.ts",
+      "default": "./src/enrichment/entity-enrichment.ts"
+    },
     "./user-device-client": {
       "types": "./src/devices/user-device-client.ts",
       "development": "./src/devices/user-device-client.ts",

@@ -1,5 +1,11 @@
 import { planVisual } from "@rakazo/core/visual-planner";
 import { recordThreadVisual } from "@rakazo/core/visual-thread-state";
+import {
+  buildAnalyticalActionBlocks,
+  extractActionButtonsSpec,
+  parseActionButtonsLine,
+  stripActionButtonTags,
+} from "./slack-routine-actions";
 
 export interface SlackChartBlockContext {
   question?: string;
@@ -632,11 +638,13 @@ function toSlackMrkdwn(md: string): string {
 }
 
 export function stripChartTags(body: string): string {
-  return body
-    .split("\n")
-    .filter((l) => !CHART_LINE_RE.test(l.trim()))
-    .join("\n")
-    .trim();
+  return stripActionButtonTags(
+    body
+      .split("\n")
+      .filter((l) => !CHART_LINE_RE.test(l.trim()) && !parseActionButtonsLine(l))
+      .join("\n")
+      .trim(),
+  );
 }
 
 function splitMarkdownTableRow(line: string): string[] {
@@ -802,6 +810,11 @@ export function buildSlackChartMessageBlocks(
     const rawLine = lines[i] ?? "";
     const trimmed = rawLine.trim();
 
+    // 0. Inline [ACTION_BUTTONS:{...}] -> parsed separately, never leaked as text
+    if (parseActionButtonsLine(trimmed)) {
+      continue;
+    }
+
     // 1. Inline [CHART:{...}] -> native Slack image block
     const chartMatch = CHART_LINE_RE.exec(trimmed);
     if (chartMatch) {
@@ -916,6 +929,16 @@ export function buildSlackChartMessageBlocks(
     textBuffer.push(rawLine);
   }
   flushText();
+  const explicitActionSpec = extractActionButtonsSpec(body);
+  const hasChartOrTable = blocks.some((b) => b.type === "image" || b.type === "table");
+  const actionBlocks = buildAnalyticalActionBlocks({
+    question: context?.question,
+    spec: explicitActionSpec,
+    hasChartOrTable,
+  });
+  if (actionBlocks.length > 0 && blocks.length + actionBlocks.length <= 50) {
+    blocks.push(...actionBlocks);
+  }
   // Slack allows up to 50 blocks per message; surface truncation explicitly and keep any trailing caveat
   if (blocks.length <= 50) return blocks;
   const lastBlock = blocks[blocks.length - 1] as { type?: string } | undefined;

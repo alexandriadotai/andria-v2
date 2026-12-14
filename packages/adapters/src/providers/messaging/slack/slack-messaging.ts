@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
-import { buildSlackThinkingStatus } from "./slack-thinking-status";
+import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
 import type {
@@ -79,6 +79,16 @@ export const slackMessaging = defineMessagingPlatform({
       const addReaction = slack.addReaction.bind(slack);
       const origPostMessage = slack.postMessage.bind(slack);
       const activeStatusTs = new Map<string, string>();
+      const ackedMessages = new Set<string>();
+      const markAcked = (key: string): boolean => {
+        if (ackedMessages.has(key)) return false;
+        ackedMessages.add(key);
+        if (ackedMessages.size > 200) {
+          const first = ackedMessages.values().next().value;
+          if (first) ackedMessages.delete(first);
+        }
+        return true;
+      };
       // Dynamic per-question status copy is computed in startTyping via buildSlackThinkingStatus.
       const setAssistantStatus = async (
         channelId: string,
@@ -124,8 +134,37 @@ export const slackMessaging = defineMessagingPlatform({
           const threadTs = parts[2] || status;
           if (!channelId || !threadTs) return;
           activeStatusTs.set(channelId, threadTs);
-          const thinking = buildSlackThinkingStatus(getLastThreadQuestion(threadId));
-          await setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages);
+          const question = getLastThreadQuestion(threadId);
+          const thinking = buildSlackThinkingStatus(question);
+          const messageTs = status && SLACK_MESSAGE_TS_RE.test(status) ? status : threadTs;
+          const isFirstAck = markAcked(`${channelId}:${messageTs}`);
+          const ops: Promise<unknown>[] = [
+            setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages),
+          ];
+          if (isFirstAck) {
+            ops.push(
+              addReaction(threadId, messageTs, "eyes").catch(() => undefined),
+            );
+            const ackText = buildSlackQuestionAck(question);
+            if (ackText) {
+              ops.push(
+                fetch("https://slack.com/api/chat.postMessage", {
+                  method: "POST",
+                  headers: {
+                    authorization: `Bearer ${env.slackBotToken}`,
+                    "content-type": "application/json; charset=utf-8",
+                  },
+                  body: JSON.stringify({
+                    channel: channelId,
+                    ...(parts[2] ? { thread_ts: parts[2] } : {}),
+                    text: ackText,
+                  }),
+                  signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
+                }).catch(() => undefined),
+              );
+            }
+          }
+          await Promise.allSettled(ops);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {
