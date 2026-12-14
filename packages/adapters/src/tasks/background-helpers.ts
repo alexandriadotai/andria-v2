@@ -386,13 +386,80 @@ export async function returnHelperOutcome(
       }),
     ]);
     if (!member || !bot) return { threadId: card.threadId, eventSeq: event.seq };
+    // Join barrier for parallel fan-out: if sibling subagents from the same parent turn
+    // are still running, settle this card silently and wait so the parent wakes ONCE with
+    // all sibling results combined (eliminating premature partial replies and extra LLM turns).
+    let combinedPrompt = resultPrompt(helper.name, outcome.status, result);
+    const currentHelperMeta =
+      typeof tx.run.findUnique === "function"
+        ? await tx.run.findUnique({
+            where: { id: run.id },
+            select: { delegatedFromRunId: true },
+          })
+        : null;
+    const parentRunId = currentHelperMeta?.delegatedFromRunId ?? null;
+    if (parentRunId && typeof tx.run.count === "function" && typeof tx.run.findMany === "function") {
+      const pendingSiblings = await tx.run.count({
+        where: {
+          delegatedFromRunId: parentRunId,
+          trigger: BACKGROUND_HELPER_TRIGGER,
+          id: { not: run.id },
+          botOutcomeReturnedAt: null,
+          status: { in: [...ACTIVE_RUN_STATUSES] },
+        },
+      });
+      if (pendingSiblings > 0) {
+        return { threadId: card.threadId, eventSeq: event.seq };
+      }
+      const siblings = await tx.run.findMany({
+        where: {
+          delegatedFromRunId: parentRunId,
+          trigger: BACKGROUND_HELPER_TRIGGER,
+          id: { not: run.id },
+          sourceMessageId: { not: null },
+        },
+        select: { id: true, sourceMessageId: true },
+      });
+      const siblingMsgIds = siblings
+        .map((s) => s.sourceMessageId)
+        .filter((id): id is string => Boolean(id));
+      if (siblingMsgIds.length > 0 && typeof tx.message.findMany === "function") {
+        const siblingCards = await tx.message.findMany({
+          where: { id: { in: siblingMsgIds }, threadId: card.threadId },
+          orderBy: { seq: "asc" },
+          select: { id: true, blocks: true },
+        });
+        const parts: string[] = [];
+        for (const sCard of siblingCards) {
+          const sBlock = storedMessageBlocks(sCard).find(
+            (b): b is HelperBlock => b.kind === "subagent" && b.status !== "running",
+          );
+          if (sBlock) {
+            parts.push(
+              resultPrompt(
+                sBlock.name,
+                sBlock.status === "completed" ? "completed" : "failed",
+                sBlock.result ?? "done.",
+              ),
+            );
+          }
+        }
+        parts.push(combinedPrompt);
+        if (parts.length > 1) {
+          combinedPrompt = [
+            "All " + parts.length + " parallel subagents finished. Combine their results into ONE complete, structured final answer (with [CHART:{...}], Markdown table, and [ACTION_BUTTONS:{...}] where applicable):",
+            ...parts,
+          ].join("\n\n");
+        }
+      }
+    }
     const task = await tx.task.create({
       data: {
         spaceId: run.spaceId,
         botId: run.botId,
         threadId: card.threadId,
         userId: run.userId,
-        prompt: resultPrompt(helper.name, outcome.status, result),
+        prompt: combinedPrompt,
         status: "queued",
       },
     });

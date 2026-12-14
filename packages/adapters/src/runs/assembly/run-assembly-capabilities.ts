@@ -321,7 +321,20 @@ export async function prepareRunComputer(
   );
   const computerKind =
     (await deps.sandbox.provisionKind?.(storedComputer.homeKey)) ?? storedComputer.kind;
-  const computerAvailable = !computerOff && !sandboxKindCapabilities(computerKind).unavailable;
+  // Read-only analytics/connector subagents should aggregate connector JSON directly
+  // in-context rather than booting a Daytona sandbox just to write a summing script.
+  const isReadOnlyAnalyticsSubagent =
+    run.trigger === BACKGROUND_HELPER_TRIGGER &&
+    /\b(?:meta|zernio|posthog|analytics|ads|spend|cac|cpa|roas|angle|conversions?|insights|metrics|funnel|revenue|stripe|query|fetch)\b/i.test(
+      task.prompt,
+    ) &&
+    !/\b(?:sandbox|write_file|run_command|python|bash|script|edit\s+code|git|repo|browser|screenshot|csv|pdf|generate_image|save_page)\b/i.test(
+      task.prompt,
+    );
+  const computerAvailable =
+    !computerOff &&
+    !isReadOnlyAnalyticsSubagent &&
+    !sandboxKindCapabilities(computerKind).unavailable;
   const workspaceCheckpoint = createRunWorkspaceCheckpoint(
     async () => {
       // A save would close the browsers on the user who has the screen.
