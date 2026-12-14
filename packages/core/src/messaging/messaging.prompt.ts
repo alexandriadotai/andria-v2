@@ -37,11 +37,11 @@ export function growthAnalyticsSurfaceNote(): string {
 export function analyticalTurnIntentDirective(userText: string): string | undefined {
   const q = userText.trim().toLowerCase();
   if (!q || q.length > 600) return undefined;
-  if (/\b(?:recap|summarize\s+(?:what\s+you\s+said|earlier)|repeat\s+that|make\s+(?:that|it)\s+a|switch\s+to)\b/.test(q)) {
+  if (/\b(?:recap|summarize\s+(?:what\s+you\s+said|earlier)|repeat\s+that|make\s+(?:that|it)\s+a|switch\s+to|funnel|drop[- ]?off|checkout|waterfall|variance\s+bridge|scatter)\b/.test(q)) {
     return undefined;
   }
   const isAnalytical =
-    /\b(?:angle|angles|creative|creatives|campaign|campaigns|ad\s+performance|top\s+performing|best\s+performing|spend|cac|cpa|roas|conversions?|funnel)\b/.test(
+    /\b(?:angle|angles|creative|creatives|campaign|campaigns|ad\s+performance|top\s+performing|best\s+performing|spend|cac|cpa|roas|conversions?)\b/.test(
       q,
     );
   const isMultiDayWindow =
