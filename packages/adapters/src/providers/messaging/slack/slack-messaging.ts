@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
+import { buildSlackThinkingStatus } from "./slack-thinking-status";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
 import type {
@@ -78,12 +79,7 @@ export const slackMessaging = defineMessagingPlatform({
       const addReaction = slack.addReaction.bind(slack);
       const origPostMessage = slack.postMessage.bind(slack);
       const activeStatusTs = new Map<string, string>();
-      const SHIMMER_LOADING_MESSAGES = [
-        "Reviewing your request...",
-        "Checking brand ontology & live metrics...",
-        "Running creator due-diligence checks...",
-        "Synthesizing the answer...",
-      ];
+      // Dynamic per-question status copy is computed in startTyping via buildSlackThinkingStatus.
       const setAssistantStatus = async (
         channelId: string,
         threadTs: string,
@@ -128,7 +124,8 @@ export const slackMessaging = defineMessagingPlatform({
           const threadTs = parts[2] || status;
           if (!channelId || !threadTs) return;
           activeStatusTs.set(channelId, threadTs);
-          await setAssistantStatus(channelId, threadTs, "is thinking...", SHIMMER_LOADING_MESSAGES);
+          const thinking = buildSlackThinkingStatus(getLastThreadQuestion(threadId));
+          await setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {
