@@ -323,12 +323,16 @@ export async function prepareRunComputer(
     (await deps.sandbox.provisionKind?.(storedComputer.homeKey)) ?? storedComputer.kind;
   // Read-only analytics/connector subagents should aggregate connector JSON directly
   // in-context rather than booting a Daytona sandbox just to write a summing script.
+  const hasAttachedFiles =
+    Boolean(turnBlocks?.some((block) => block.kind === "file")) ||
+    historyMessages.some((msg) => storedMessageBlocks(msg).some((block) => block.kind === "file"));
   const isReadOnlyAnalyticsSubagent =
     run.trigger === BACKGROUND_HELPER_TRIGGER &&
+    !hasAttachedFiles &&
     /\b(?:meta|zernio|posthog|analytics|ads|spend|cac|cpa|roas|angle|conversions?|insights|metrics|funnel|revenue|stripe|query|fetch)\b/i.test(
       task.prompt,
     ) &&
-    !/\b(?:sandbox|write_file|run_command|python|bash|script|edit\s+code|git|repo|browser|screenshot|csv|pdf|generate_image|save_page)\b/i.test(
+    !/\b(?:sandbox|write_file|run_command|python|bash|script|edit\s+code|git|repo|browser|screenshot|csv|pdf|xlsx|xls|excel|workbook|spreadsheet|attached|attachment|file|document|generate_image|save_page)\b/i.test(
       task.prompt,
     );
   const computerAvailable =

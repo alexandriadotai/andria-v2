@@ -380,7 +380,8 @@ export async function returnHelperOutcome(
     // the parent once with all sibling results and attachments combined.
     let combinedPrompt =
       outcome.status === "stopped" ? "" : resultPrompt(helper.name, outcome.status, result);
-    const allHelperRunIds = [run.id];
+    const allHelperRunIds = outcome.status === "stopped" ? [] : [run.id];
+    let wakeOriginRunId = run.id;
     const currentHelperMeta =
       typeof tx.run.findUnique === "function"
         ? await tx.run.findUnique({
@@ -410,10 +411,11 @@ export async function returnHelperOutcome(
         },
         select: { id: true, sourceMessageId: true },
       });
-      for (const s of siblings) allHelperRunIds.push(s.id);
-      const siblingMsgIds = siblings
-        .map((s) => s.sourceMessageId)
-        .filter((id): id is string => Boolean(id));
+      const siblingRunByMsgId = new Map<string, string>();
+      for (const s of siblings) {
+        if (s.sourceMessageId) siblingRunByMsgId.set(s.sourceMessageId, s.id);
+      }
+      const siblingMsgIds = [...siblingRunByMsgId.keys()];
       if (siblingMsgIds.length > 0 && typeof tx.message.findMany === "function") {
         const siblingCards = await tx.message.findMany({
           where: { id: { in: siblingMsgIds }, threadId: card.threadId },
@@ -429,6 +431,11 @@ export async function returnHelperOutcome(
               sBlockResultValid(b),
           );
           if (sBlock) {
+            const sibRunId = siblingRunByMsgId.get(sCard.id);
+            if (sibRunId) {
+              allHelperRunIds.push(sibRunId);
+              if (outcome.status === "stopped") wakeOriginRunId = sibRunId;
+            }
             parts.push(
               resultPrompt(
                 sBlock.name,
@@ -482,7 +489,7 @@ export async function returnHelperOutcome(
         userId: run.userId,
         status: "queued",
         trigger: HELPER_RESULT_TRIGGER,
-        delegatedFromRunId: run.id,
+        delegatedFromRunId: wakeOriginRunId,
         clientNonce: `helper-result:${run.id}`,
       },
       select: { id: true },
