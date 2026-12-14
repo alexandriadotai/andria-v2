@@ -497,7 +497,7 @@ export async function returnHelperOutcome(
     // Only the helpers' own threads: whatever they already posted to this chat (an ask) is there.
     const replies = await tx.message.findMany({
       where: {
-        runId: allHelperRunIds.length === 1 ? run.id : { in: allHelperRunIds },
+        runId: allHelperRunIds.length === 1 ? allHelperRunIds[0]! : { in: allHelperRunIds },
         role: "bot",
         threadId: { not: card.threadId },
       },
