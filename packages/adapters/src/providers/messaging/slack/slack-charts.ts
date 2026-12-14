@@ -308,7 +308,19 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
           .filter(Boolean)
           .join(" · ")
       : "";
-  const combinedSubtitle = [spec.subtitle, annotationNote].filter(Boolean).join(" · ");
+  const subtitleParts = [spec.subtitle, annotationNote]
+    .filter(Boolean)
+    .flatMap((part) => String(part).split(" · ").map((s) => s.trim()))
+    .filter(Boolean);
+  const seenSubtitle = new Set<string>();
+  const combinedSubtitle = subtitleParts
+    .filter((part) => {
+      const key = part.toLowerCase();
+      if (seenSubtitle.has(key)) return false;
+      seenSubtitle.add(key);
+      return true;
+    })
+    .join(" · ");
   const subtitleBlock = combinedSubtitle
     ? `subtitle:{display:true,text:${JSON.stringify(combinedSubtitle)},align:'start',color:'#64748b',font:{size:12,weight:'normal'},padding:{bottom:14}},`
     : "";
@@ -840,7 +852,41 @@ export function buildSlackChartMessageBlocks(
         if (context.threadId) {
           recordThreadVisual(context.threadId, compiled);
         }
-        const url = buildQuickChartUrl(compiled);
+        let url = buildQuickChartUrl(compiled);
+        if (
+          url.length > 3000 &&
+          (compiled.type === "line" || compiled.type === "combo") &&
+          Array.isArray(compiled.labels) &&
+          compiled.labels.length > 5
+        ) {
+          const n = compiled.labels.length;
+          for (const maxPts of [10, 7, 5]) {
+            if (url.length <= 3000 || n <= maxPts) break;
+            const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
+            const indices: number[] = [];
+            for (let idx = n - 1; idx >= 0; idx -= stride) {
+              indices.unshift(idx);
+            }
+            const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
+              Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
+            const remappedPartial =
+              typeof compiled.partialDayIndex === "number"
+                ? indices.indexOf(compiled.partialDayIndex)
+                : -1;
+            const downsampled: SlackChartSpec = {
+              ...compiled,
+              labels: indices.map((idx) => compiled.labels[idx] ?? ""),
+              values: pick(compiled.values),
+              datasets: compiled.datasets?.map((ds) => ({
+                ...ds,
+                data: pick(ds.data),
+                values: pick(ds.values),
+              })),
+              partialDayIndex: remappedPartial >= 0 ? remappedPartial : undefined,
+            };
+            url = buildQuickChartUrl(downsampled);
+          }
+        }
         if (url.length <= 3000) {
           flushText();
           blocks.push({

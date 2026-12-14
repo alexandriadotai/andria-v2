@@ -1,5 +1,6 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import {
+  analyticalTurnIntentDirective,
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
   formatSkillsCatalogInstruction,
@@ -365,12 +366,14 @@ export async function buildTurnPrompt(
       ((ownerStartedRun && run.trigger !== "routine") || skill.userId === run.userId) &&
       promptInvokesSkill(taskPrompt, skill.name || skill.goal),
   );
+  const analyticalDirective = analyticalTurnIntentDirective(task.prompt);
+  const effectiveTaskPrompt = [taskPrompt, analyticalDirective].filter(Boolean).join("\n\n");
   const basePrompt = invokedSkill
     ? `${formatSkillRunPrompt(
         invokedSkill.name || invokedSkill.goal.slice(0, 80),
         parsePlaybook(invokedSkill.playbook),
-      )}\n\n${taskPrompt}`
-    : taskPrompt;
+      )}\n\n${effectiveTaskPrompt}`
+    : effectiveTaskPrompt;
   if (turnCheckpoint) {
     const model = { provider: runModelProvider, id: runModelId };
     // Computer tools are offered by what is paired, so a paused call checks its computer is up.

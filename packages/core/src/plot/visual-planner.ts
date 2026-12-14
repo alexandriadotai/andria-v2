@@ -154,7 +154,7 @@ export function inferVisualIntent(question?: string, title?: string): VisualInte
   )
     return "tradeoff";
   if (
-    /\b(?:daily|weekly|monthly|day\s+by\s+day|week\s+over\s+week|over\s+time|trend|trajectory|move(?:d)?\s+from)\b/.test(
+    /\b(?:daily|weekly|monthly|day\s+by\s+day|week\s+over\s+week|over\s+time|over\s+(?:the\s+)?(?:last|past)\s+\d+\s*(?:days?|weeks?|months?)|trend|trajectory|move(?:d)?\s+from)\b/.test(
       combined,
     )
   ) {
