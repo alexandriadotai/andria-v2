@@ -308,7 +308,19 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
           .filter(Boolean)
           .join(" · ")
       : "";
-  const combinedSubtitle = [spec.subtitle, annotationNote].filter(Boolean).join(" · ");
+  const subtitleParts = [spec.subtitle, annotationNote]
+    .filter(Boolean)
+    .flatMap((part) => String(part).split(" · ").map((s) => s.trim()))
+    .filter(Boolean);
+  const seenSubtitle = new Set<string>();
+  const combinedSubtitle = subtitleParts
+    .filter((part) => {
+      const key = part.toLowerCase();
+      if (seenSubtitle.has(key)) return false;
+      seenSubtitle.add(key);
+      return true;
+    })
+    .join(" · ");
   const subtitleBlock = combinedSubtitle
     ? `subtitle:{display:true,text:${JSON.stringify(combinedSubtitle)},align:'start',color:'#64748b',font:{size:12,weight:'normal'},padding:{bottom:14}},`
     : "";
