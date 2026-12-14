@@ -50,6 +50,11 @@ describe("Pillar 2 & 3: Slack <3s question ack + 1-click governed actions & opt-
     expect(actRes.gated).toBe(true);
     expect(actRes.text).toContain("Action Gate");
     expect(actRes.text).toContain("SP_Static_PriceValue_Burner");
+    const gateActions = actRes.blocks.find((b) => b.type === "actions") as { elements?: Array<{ action_id: string }> } | undefined;
+    expect(gateActions?.elements?.map((e) => e.action_id)).toEqual([
+      "andria_governed_approve:pause_burners",
+      "andria_governed_cancel:pause_burners",
+    ]);
 
     // Opt-in routine click stores subscription and supports immediate cancellation
     const rtnRes = handleRoutinePromoteInteraction(actionsBlock!.elements![1]!.value, "dq");

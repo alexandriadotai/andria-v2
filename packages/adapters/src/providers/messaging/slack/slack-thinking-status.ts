@@ -116,11 +116,14 @@ export function buildSlackQuestionAck(question?: string): string | null {
   const eta = isDeepAnalysis ? "This usually takes 45–90 seconds." : "This usually takes 15–30 seconds.";
 
   // Trim politely to a crisp 1-line summary
-  const focus = cleaned
+  const rawFocus = cleaned
     .replace(/^(?:can you |could you |please |hey |what'?s |whats |show me |tell me |give me )/i, "")
     .replace(/[?.!]+$/, "")
-    .slice(0, 110)
     .trim();
+  const focus =
+    rawFocus.length <= 105
+      ? rawFocus
+      : rawFocus.slice(0, 105).replace(/\s+\S*$/, "").replace(/[,;:\-–—(]+$/, "").trim();
   if (!focus) return null;
 
   return `Looking into ${focus}${windowNote}. ${eta}`;

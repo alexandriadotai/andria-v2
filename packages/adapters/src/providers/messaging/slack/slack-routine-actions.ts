@@ -204,31 +204,67 @@ export function clearRoutineSubscriptionsForTest(): void {
   routineRegistry.clear();
 }
 
-export function handleGovernedActionInteraction(
-  rawValue: string,
-  actor: string,
-): { text: string; gated: true; entity: string; impact: string } {
+export function parseGovernedActionPayload(rawValue: string): {
+  id: string;
+  label: string;
+  entity: string;
+  impact: string;
+  kind: string;
+} {
+  let id = "act_" + Date.now().toString(36);
   let label = "Proposed action";
   let entity = "unspecified";
   let impact = "unspecified";
   let kind = "investigate";
   try {
     const parsed = JSON.parse(rawValue) as Partial<SlackGovernedActionProposal>;
-    if (parsed.label) label = String(parsed.label);
-    if (parsed.entity) entity = String(parsed.entity);
-    if (parsed.impact) impact = String(parsed.impact);
-    if (parsed.kind) kind = String(parsed.kind);
+    if (parsed.id) id = String(parsed.id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || id;
+    if (parsed.label) label = String(parsed.label).slice(0, 120);
+    if (parsed.entity) entity = String(parsed.entity).slice(0, 180);
+    if (parsed.impact) impact = String(parsed.impact).slice(0, 120);
+    if (parsed.kind) kind = String(parsed.kind).slice(0, 32);
   } catch {
-    if (rawValue.trim()) label = rawValue.trim();
+    if (rawValue.trim()) label = rawValue.trim().slice(0, 120);
   }
+  return { id, label, entity, impact, kind };
+}
+
+export function handleGovernedActionInteraction(
+  rawValue: string,
+  actor: string,
+): { text: string; blocks: Record<string, unknown>[]; gated: true; entity: string; impact: string } {
+  const payload = parseGovernedActionPayload(rawValue);
+  const serialized = JSON.stringify(payload).slice(0, 1800);
 
   const text = [
     "*Queued behind Action Gate (`Day 1: Human Approve`)* — requested by @" + actor,
-    "• *Action:* " + label + " (`" + kind + "`)",
-    "• *Target entity:* `" + entity + "`",
-    "• *Expected impact:* " + impact,
-    '_No live ad/budget change was executed yet. Reply "approve" in thread to execute._',
+    "• *Action:* " + payload.label + " (`" + payload.kind + "`)",
+    "• *Target entity:* `" + payload.entity + "`",
+    "• *Expected impact:* " + payload.impact,
+    "_No live ad/budget change was executed yet. Click Approve & Execute or Cancel below._",
   ].join("\n");
 
-  return { text, gated: true, entity, impact };
+  const blocks: Record<string, unknown>[] = [
+    { type: "section", text: { type: "mrkdwn", text } },
+    {
+      type: "actions",
+      elements: [
+        {
+          type: "button",
+          text: { type: "plain_text", text: "Approve & Execute", emoji: true },
+          style: "primary",
+          action_id: "andria_governed_approve:" + payload.id,
+          value: serialized,
+        },
+        {
+          type: "button",
+          text: { type: "plain_text", text: "Cancel", emoji: true },
+          style: "danger",
+          action_id: "andria_governed_cancel:" + payload.id,
+          value: serialized,
+        },
+      ],
+    },
+  ];
+  return { text, blocks, gated: true, entity: payload.entity, impact: payload.impact };
 }
