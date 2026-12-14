@@ -853,15 +853,28 @@ export function buildSlackChartMessageBlocks(
           recordThreadVisual(context.threadId, compiled);
         }
         let url = buildQuickChartUrl(compiled);
-        if (url.length > 3000 && Array.isArray(compiled.labels) && compiled.labels.length > 10) {
+        if (
+          url.length > 3000 &&
+          (compiled.type === "line" || compiled.type === "combo") &&
+          Array.isArray(compiled.labels) &&
+          compiled.labels.length > 10
+        ) {
           const maxPts = 10;
           const n = compiled.labels.length;
+          const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
           const indices: number[] = [];
-          for (let k = 0; k < maxPts; k++) {
-            indices.push(Math.round((k * (n - 1)) / (maxPts - 1)));
+          for (let idx = 0; idx < n; idx += stride) {
+            indices.push(idx);
+          }
+          if (indices[indices.length - 1] !== n - 1 && (n - 1) - (indices[indices.length - 1] ?? 0) === stride) {
+            indices.push(n - 1);
           }
           const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
             Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
+          const remappedPartial =
+            typeof compiled.partialDayIndex === "number"
+              ? indices.indexOf(compiled.partialDayIndex)
+              : -1;
           const downsampled: SlackChartSpec = {
             ...compiled,
             labels: indices.map((idx) => compiled.labels[idx] ?? ""),
@@ -871,6 +884,7 @@ export function buildSlackChartMessageBlocks(
               data: pick(ds.data),
               values: pick(ds.values),
             })),
+            partialDayIndex: remappedPartial >= 0 ? remappedPartial : undefined,
           };
           url = buildQuickChartUrl(downsampled);
         }
