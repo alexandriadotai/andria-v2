@@ -26,6 +26,26 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     expect(res.inferredIntent).toBe("pacing");
   });
 
+  it("infers trend intent for multi-day 'over last N days' performance questions and renders time-series line", () => {
+    const res = planVisual(
+      {
+        type: "horizontalBar",
+        title: "Superpower Angle Daily CAC (Dec 8-14)",
+        labels: ["Dec 8", "Dec 9", "Dec 10", "Dec 11", "Dec 12", "Dec 13", "Dec 14"],
+        datasets: [
+          { label: "Catch it early", data: [215, 208, 199, 204, 210, 198, 206] },
+          { label: "Physical comparison", data: [295, 310, 322, 318, 330, 324, 316] },
+        ],
+        unit: "$",
+        targetValue: 300,
+      },
+      { question: "whats the top performing angle for superpower over last 7 days" },
+    );
+    expect(res.inferredIntent).toBe("trend");
+    expect(res.chosenType).toBe("line");
+    expect(res.upgraded).toBe(true);
+  });
+
   it("upgrades lazy bar on time-indexed dual-scale metrics to dual-axis combo", () => {
     const res = planVisual(
       {
