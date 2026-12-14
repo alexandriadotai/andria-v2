@@ -1549,10 +1549,70 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     }
 
     // 1d-2. Governed Entity-Level Action buttons (always gated behind Human Approve)
-    if (actionId.startsWith("andria_governed_act:")) {
-      const { handleGovernedActionInteraction } = await import(
+    if (
+      actionId.startsWith("andria_governed_act:") ||
+      actionId.startsWith("andria_governed_approve:") ||
+      actionId.startsWith("andria_governed_cancel:")
+    ) {
+      const { handleGovernedActionInteraction, parseGovernedActionPayload } = await import(
         "../providers/messaging/slack/slack-routine-actions.js"
       );
+      if (actionId.startsWith("andria_governed_cancel:")) {
+        const parsed = parseGovernedActionPayload(rawValue);
+        const cancelText = "*Cancelled by @" + actor + "* — " + parsed.label + " was not executed.";
+        if (isTrustedSlackResponseUrl(payload.response_url)) {
+          await fetch(payload.response_url, {
+            method: "POST",
+            headers: { "content-type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ replace_original: true, text: cancelText }),
+            signal: AbortSignal.timeout(5_000),
+          }).catch(() => undefined);
+        }
+        return new Response("", { status: 200 });
+      }
+      if (actionId.startsWith("andria_governed_approve:")) {
+        const parsed = parseGovernedActionPayload(rawValue);
+        const approvedText =
+          "*Approved by @" + actor + "* — executing *" + parsed.label + "* (" + parsed.entity + ") via Action Gate now...";
+        if (isTrustedSlackResponseUrl(payload.response_url)) {
+          await fetch(payload.response_url, {
+            method: "POST",
+            headers: { "content-type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ replace_original: true, text: approvedText }),
+            signal: AbortSignal.timeout(5_000),
+          }).catch(() => undefined);
+        }
+        const channelId = payload.channel?.id;
+        if (channelId) {
+          const isDirect = channelId.startsWith("D") || payload.channel?.type === "im";
+          const threadTs = payload.message?.thread_ts;
+          const adapterThreadId = threadTs ? "slack:" + channelId + ":" + threadTs : "slack:" + channelId;
+          const fromLabel = payload.user?.name || payload.user?.username || null;
+          const userId = payload.user?.id ?? actor;
+          const event: MessagingInboundMessage = {
+            type: "message",
+            provider: "slack",
+            handle: String(payload.message?.ts ?? Date.now()) + "-governed-approve-" + parsed.id,
+            threadId: toProviderThreadId(mounted, adapterThreadId),
+            isDirect,
+            from: userId,
+            fromLabel: fromLabel === userId ? null : fromLabel,
+            channelName: null,
+            participants: [],
+            content:
+              "Operator @" + actor + " explicitly APPROVED Action Gate execution: " + parsed.label +
+              " (kind: " + parsed.kind + ", target: " + parsed.entity + ", expected impact: " + parsed.impact + "). " +
+              "Execute this approved action now via the connected tool (if target is a group like multi_ad, resolve the exact ad IDs from this thread first), then confirm the exact modified entity IDs in <=4 lines. If write permission is unavailable, report the exact error honestly.",
+            mediaUrl: null,
+            ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+            conversationKey: channelId,
+            replyThreadId: threadTs ?? null,
+            ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+          };
+          await this.sink?.(event);
+        }
+        return new Response("", { status: 200 });
+      }
       const res = handleGovernedActionInteraction(rawValue, actor);
       if (isTrustedSlackResponseUrl(payload.response_url)) {
         await fetch(payload.response_url, {
@@ -1562,6 +1622,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             response_type: "in_channel",
             replace_original: false,
             text: res.text,
+            blocks: res.blocks,
           }),
           signal: AbortSignal.timeout(5_000),
         }).catch(() => undefined);
