@@ -1514,13 +1514,20 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       }
       return new Response("", { status: 200 });
     }
-    // 1d-1. Opt-in Routine Promotion & Cancellation buttons
+    // 1d-1. Opt-in Routine Promotion & Cancellation buttons (persists durably via create_child_routine)
     if (actionId.startsWith("andria_routine_promote:") || actionId.startsWith("andria_routine_cancel:")) {
       const { cancelRoutineSubscription, handleRoutinePromoteInteraction } = await import(
         "../providers/messaging/slack/slack-routine-actions.js"
       );
+      const channelId = payload.channel?.id;
+      const isDirect = Boolean(channelId && (channelId.startsWith("D") || payload.channel?.type === "im"));
+      const threadTs = payload.message?.thread_ts;
+      const fromLabel = payload.user?.name || payload.user?.username || null;
+      const userId = payload.user?.id ?? actor;
+
       if (actionId.startsWith("andria_routine_cancel:")) {
-        const cancelText = cancelRoutineSubscription(rawValue.trim(), actor);
+        const routineId = rawValue.trim();
+        const cancelText = cancelRoutineSubscription(routineId, actor);
         if (isTrustedSlackResponseUrl(payload.response_url)) {
           await fetch(payload.response_url, {
             method: "POST",
@@ -1529,8 +1536,31 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             signal: AbortSignal.timeout(5_000),
           }).catch(() => undefined);
         }
+        if (channelId) {
+          const adapterThreadId = threadTs ? "slack:" + channelId + ":" + threadTs : "slack:" + channelId;
+          await this.sink?.({
+            type: "message",
+            provider: "slack",
+            handle: String(payload.message?.ts ?? Date.now()) + "-routine-cancel-" + routineId,
+            threadId: toProviderThreadId(mounted, adapterThreadId),
+            isDirect,
+            from: userId,
+            fromLabel: fromLabel === userId ? null : fromLabel,
+            channelName: null,
+            participants: [],
+            content:
+              "Operator @" + actor + " cancelled opt-in routine " + routineId +
+              ". If a durable child routine was created for this check, pause or disable it now and confirm in 1 line.",
+            mediaUrl: null,
+            ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+            conversationKey: channelId,
+            replyThreadId: threadTs ?? null,
+            ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+          });
+        }
         return new Response("", { status: 200 });
       }
+
       const promoted = handleRoutinePromoteInteraction(rawValue, actor);
       if (isTrustedSlackResponseUrl(payload.response_url)) {
         await fetch(payload.response_url, {
@@ -1544,6 +1574,30 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }),
           signal: AbortSignal.timeout(5_000),
         }).catch(() => undefined);
+      }
+      if (channelId) {
+        const adapterThreadId = threadTs ? "slack:" + channelId + ":" + threadTs : "slack:" + channelId;
+        await this.sink?.({
+          type: "message",
+          provider: "slack",
+          handle: String(payload.message?.ts ?? Date.now()) + "-routine-promote-" + promoted.subscription.id,
+          threadId: toProviderThreadId(mounted, adapterThreadId),
+          isDirect,
+          from: userId,
+          fromLabel: fromLabel === userId ? null : fromLabel,
+          channelName: null,
+          participants: [],
+          content:
+            "Operator @" + actor + " opted in to turn this analysis into a durable recurring routine (" +
+            promoted.subscription.id + "). Cadence: " + promoted.subscription.cadence +
+            ". Check prompt: " + promoted.subscription.prompt +
+            ". Persist this durably using create_child_routine (read-only reporting by default; any mutating actions stay behind Human Approve), then reply with the saved routine ID and next run time in <=2 lines.",
+          mediaUrl: null,
+          ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
+          conversationKey: channelId,
+          replyThreadId: threadTs ?? null,
+          ...(!isDirect ? { kind: "mention" as const, mentionsBot: true } : {}),
+        });
       }
       return new Response("", { status: 200 });
     }

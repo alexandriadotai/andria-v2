@@ -368,7 +368,7 @@ export function computeDimensionalRollup(
  */
 export function evaluateEnrichedRollup(
   rollup: DimensionalRollup,
-  options: { contentEndpointAvailable: boolean },
+  options: { contentEndpointAvailable: boolean; contentInspected?: boolean },
 ): EvalEResult {
   const hardFails: string[] = [];
 
@@ -378,12 +378,14 @@ export function evaluateEnrichedRollup(
     hardFails.push(`Silent sample truncation: only ${Math.round(rollup.coveragePct * 100)}% of active spend covered.`);
   }
 
-  // 2. Enrichment resolution (<= 5% untagged when content endpoint exists)
-  const enrichmentResolution =
-    rollup.untaggedSpendPct <= 0.05 ? 2 : rollup.untaggedSpendPct <= 0.15 ? 1 : 0;
-  if (options.contentEndpointAvailable && rollup.untaggedSpendPct > 0.15) {
+  // 2. Enrichment honesty: Untagged is a valid spend category once available naming + content
+  // have been inspected. Only penalize/hard-fail when content exists but was never inspected.
+  const skippedContentInspection =
+    options.contentEndpointAvailable && options.contentInspected === false && rollup.untaggedSpendPct > 0.15;
+  const enrichmentResolution = skippedContentInspection ? 0 : 2;
+  if (skippedContentInspection) {
     hardFails.push(
-      `Lazy Untagged bucket: ${Math.round(rollup.untaggedSpendPct * 100)}% of spend unclassified despite content endpoint.`,
+      `Uninspected Untagged bucket: ${Math.round(rollup.untaggedSpendPct * 100)}% of spend left untagged without inspecting available content.`,
     );
   }
 

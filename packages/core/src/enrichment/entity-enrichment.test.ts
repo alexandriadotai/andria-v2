@@ -115,7 +115,49 @@ describe("General 3rd-Party Entity Enrichment System & Eval-E / Eval-A", () => {
     expect(evalE.hardFails).toEqual([]);
   });
 
-  it("Eval-E hard-fails silent top-N truncation and lazy Untagged buckets", () => {
+  it("Eval-E accepts Untagged as a valid spend category when inspected, and hard-fails truncation or uninspected lazy Untagged", () => {
+    // Valid case: 25% of spend is genuinely Untagged after inspecting available creative content
+    const validUntaggedRollup = computeDimensionalRollup(
+      [
+        {
+          id: "ad_named",
+          connector: "zernio:meta",
+          name: "SP_Static_15kVs199_V2",
+          spend: 15000,
+          conversions: 50,
+          priorSpend: 14000,
+          priorConversions: 44,
+          primaryValue: "Physical comparison",
+          subDimension: "15kVs199",
+          format: "Static",
+          provenance: "named",
+          confidence: 0.95,
+          evidence: 'from name ("15kVs199")',
+        },
+        {
+          id: "ad_untagged",
+          connector: "zernio:meta",
+          name: "SP_Evergreen_Brand_Retargeting",
+          spend: 5000,
+          conversions: 20,
+          primaryValue: "Untagged",
+          subDimension: "General",
+          format: "Mixed",
+          provenance: "unclassified",
+          confidence: 0,
+          evidence: "no naming or content match",
+        },
+      ],
+      { totalAccountSpend: 20000 },
+    );
+    const validEval = evaluateEnrichedRollup(validUntaggedRollup, {
+      contentEndpointAvailable: true,
+      contentInspected: true,
+    });
+    expect(validEval.passed).toBe(true);
+    expect(validEval.hardFails).toEqual([]);
+
+    // Failure case: silent top-N truncation AND uninspected lazy Untagged
     const badRollup = computeDimensionalRollup(
       [
         {
@@ -134,7 +176,10 @@ describe("General 3rd-Party Entity Enrichment System & Eval-E / Eval-A", () => {
       ],
       { totalAccountSpend: 30000 },
     );
-    const evalE = evaluateEnrichedRollup(badRollup, { contentEndpointAvailable: true });
+    const evalE = evaluateEnrichedRollup(badRollup, {
+      contentEndpointAvailable: true,
+      contentInspected: false,
+    });
     expect(evalE.passed).toBe(false);
     expect(evalE.hardFails.length).toBe(2);
   });
