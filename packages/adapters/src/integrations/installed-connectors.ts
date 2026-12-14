@@ -21,7 +21,10 @@ const TRANSIENT_READ_ONLY_MCP_ERROR_RE =
 const PARAMETER_VALIDATION_MCP_ERROR_RE =
   /missing_required_field|invalid_field_value|is required\b|missing required/i;
 
+const RATE_LIMIT_COOLDOWN_RE = /rate_limited|rate limit|retry in \d+s|wait \d+ seconds/i;
+
 export function isTransientReadOnlyMcpError(message: string): boolean {
+  if (RATE_LIMIT_COOLDOWN_RE.test(message)) return false;
   return TRANSIENT_READ_ONLY_MCP_ERROR_RE.test(message);
 }
 

@@ -287,7 +287,20 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
 
   const annotationNote =
     spec.annotations && spec.annotations.length > 0
-      ? spec.annotations.map((a) => `[${a.dateOrIndex}: ${a.label}]`).join(" · ")
+      ? spec.annotations
+          .map((a) => {
+            const label = typeof a.label === "string" ? a.label.trim() : "";
+            if (!label) return "";
+            const loc =
+              a.dateOrIndex !== undefined &&
+              a.dateOrIndex !== null &&
+              String(a.dateOrIndex).trim() !== ""
+                ? String(a.dateOrIndex).trim()
+                : "";
+            return loc ? `[${loc}: ${label}]` : label;
+          })
+          .filter(Boolean)
+          .join(" · ")
       : "";
   const combinedSubtitle = [spec.subtitle, annotationNote].filter(Boolean).join(" · ");
   const subtitleBlock = combinedSubtitle
