@@ -1,5 +1,6 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import {
+  analyticalTurnIntentDirective,
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
   formatSkillsCatalogInstruction,
@@ -354,8 +355,11 @@ export async function buildTurnPrompt(
   );
   const agentSkillsLine = formatSkillsCatalogInstruction(runAgentSkills);
   const missingImagesInstruction = missingTurnImagesInstruction(turnBlocks, currentTurnImages);
+  const analyticalDirective = analyticalTurnIntentDirective(task.prompt);
   const taskPrompt = expandSkillReferencesInPrompt(
-    [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
+    [task.prompt, analyticalDirective, attachedFilesPrompt, missingImagesInstruction]
+      .filter(Boolean)
+      .join("\n\n"),
     runAgentSkills,
   );
   const invokedSkill = runSavedSkills.find(

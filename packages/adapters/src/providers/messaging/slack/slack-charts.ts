@@ -857,33 +857,35 @@ export function buildSlackChartMessageBlocks(
           url.length > 3000 &&
           (compiled.type === "line" || compiled.type === "combo") &&
           Array.isArray(compiled.labels) &&
-          compiled.labels.length > 10
+          compiled.labels.length > 5
         ) {
-          const maxPts = 10;
           const n = compiled.labels.length;
-          const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
-          const indices: number[] = [];
-          for (let idx = n - 1; idx >= 0; idx -= stride) {
-            indices.unshift(idx);
+          for (const maxPts of [10, 7, 5]) {
+            if (url.length <= 3000 || n <= maxPts) break;
+            const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
+            const indices: number[] = [];
+            for (let idx = n - 1; idx >= 0; idx -= stride) {
+              indices.unshift(idx);
+            }
+            const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
+              Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
+            const remappedPartial =
+              typeof compiled.partialDayIndex === "number"
+                ? indices.indexOf(compiled.partialDayIndex)
+                : -1;
+            const downsampled: SlackChartSpec = {
+              ...compiled,
+              labels: indices.map((idx) => compiled.labels[idx] ?? ""),
+              values: pick(compiled.values),
+              datasets: compiled.datasets?.map((ds) => ({
+                ...ds,
+                data: pick(ds.data),
+                values: pick(ds.values),
+              })),
+              partialDayIndex: remappedPartial >= 0 ? remappedPartial : undefined,
+            };
+            url = buildQuickChartUrl(downsampled);
           }
-          const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
-            Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
-          const remappedPartial =
-            typeof compiled.partialDayIndex === "number"
-              ? indices.indexOf(compiled.partialDayIndex)
-              : -1;
-          const downsampled: SlackChartSpec = {
-            ...compiled,
-            labels: indices.map((idx) => compiled.labels[idx] ?? ""),
-            values: pick(compiled.values),
-            datasets: compiled.datasets?.map((ds) => ({
-              ...ds,
-              data: pick(ds.data),
-              values: pick(ds.values),
-            })),
-            partialDayIndex: remappedPartial >= 0 ? remappedPartial : undefined,
-          };
-          url = buildQuickChartUrl(downsampled);
         }
         if (url.length <= 3000) {
           flushText();
