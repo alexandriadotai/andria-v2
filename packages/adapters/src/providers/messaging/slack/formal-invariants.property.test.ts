@@ -382,4 +382,21 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
     const url = buildQuickChartUrl(spec);
     expect(url.length, "Long title/subtitle counterexample: " + url.length).toBeLessThanOrEqual(3000);
   });
+
+  // INV-10: Annotations missing dateOrIndex never leak "[undefined:" into chart subtitles
+  it("INV-10: annotations without dateOrIndex render cleanly without [undefined: ...] leaks", () => {
+    const spec = {
+      type: "horizontalBar" as const,
+      title: "Angle CAC",
+      subtitle: "Dec 7–13 (7d)",
+      labels: ["Told it's normal", "Physical comparison"],
+      values: [197, 282],
+      unit: "$",
+      annotations: [{ label: "$300 target" } as unknown as { dateOrIndex: string; label: string }],
+    };
+    const url = buildQuickChartUrl(spec);
+    const decoded = decodeURIComponent(url);
+    expect(decoded).not.toContain("undefined");
+    expect(decoded).toContain("$300 target");
+  });
 });
