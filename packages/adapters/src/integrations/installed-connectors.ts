@@ -14,6 +14,13 @@ import { allowedCapabilityInstallWhere, availableInSpace, itemSecretIn } from "@
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { inferReadOnlyFromToolName } from "./read-only-tool-name.js";
+
+const TRANSIENT_READ_ONLY_MCP_ERROR_RE =
+  /intermittent error|please retry|econnreset|etimedout|socket hang up|\[(?:429|502|503|504)\]/i;
+
+export function isTransientReadOnlyMcpError(message: string): boolean {
+  return TRANSIENT_READ_ONLY_MCP_ERROR_RE.test(message);
+}
 import { sharedReadOnlyMcpCache } from "./read-only-mcp-cache.js";
 import { readMcpApp } from "../mcp/mcp-app.js";
 import { mcpContinuationApproval } from "../mcp/mcp-tool-permissions.js";
@@ -390,13 +397,54 @@ export class InstalledConnectorProvider implements ConnectorProvider {
         const isReadOnlyCall =
           call.route?.readOnly === true ||
           inferReadOnlyFromToolName(resolvedToolName, install.source) === true;
+        const runMcpWithRetry = async () => {
+          try {
+            return await callRemoteMcpTool(session, resolvedToolName, call.args);
+          } catch (firstError) {
+            const msg = firstError instanceof Error ? firstError.message : String(firstError);
+            const argKeys =
+              call.args && typeof call.args === "object" && !Array.isArray(call.args)
+                ? Object.keys(call.args as Record<string, unknown>).slice(0, 20)
+                : [];
+            if (isReadOnlyCall && isTransientReadOnlyMcpError(msg)) {
+              await new Promise((resolve) => setTimeout(resolve, 750));
+              try {
+                return await callRemoteMcpTool(session, resolvedToolName, call.args);
+              } catch (retryError) {
+                const retryMsg = retryError instanceof Error ? retryError.message : String(retryError);
+                console.warn(
+                  JSON.stringify({
+                    event: "installed_mcp.tool_error",
+                    install: install.name,
+                    tool: resolvedToolName,
+                    argKeys,
+                    retried: true,
+                    error: retryMsg.slice(0, 300),
+                  }),
+                );
+                throw retryError;
+              }
+            }
+            console.warn(
+              JSON.stringify({
+                event: "installed_mcp.tool_error",
+                install: install.name,
+                tool: resolvedToolName,
+                argKeys,
+                retried: false,
+                error: msg.slice(0, 300),
+              }),
+            );
+            throw firstError;
+          }
+        };
         const result = await sharedReadOnlyMcpCache.execute({
           spaceId: context.spaceId,
           installId: install.id,
           toolName: resolvedToolName,
           args: call.args,
           readOnly: isReadOnlyCall,
-          run: () => callRemoteMcpTool(session, resolvedToolName, call.args),
+          run: runMcpWithRetry,
         });
         yield {
           type: "result",
