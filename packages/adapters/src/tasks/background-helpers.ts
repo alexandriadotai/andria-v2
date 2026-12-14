@@ -265,6 +265,10 @@ export async function startBackgroundHelper(
  * Settle a finished helper's card and bring its result back to the chat that started it as a
  * new turn. Each helper returns once; a helper the user stopped only settles its card.
  */
+function sBlockResultValid(block: HelperBlock): boolean {
+  return block.result !== STOPPED_HELPER_RESULT;
+}
+
 export async function returnHelperOutcome(
   deps: HelperDeps,
   run: {
@@ -368,28 +372,15 @@ export async function returnHelperOutcome(
       type: "thread.message.updated",
       payload: { messageId: card.id, role: "bot", blocks: nextBlocks },
     });
-    if (
-      outcome.status === "stopped" ||
-      (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
-    )
+    if (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
       return { threadId: card.threadId, eventSeq: event.seq };
-    // Like the cloud-agent wake: only for a person still in the space and a bot still active
-    // there. In a shared space that bot may be another member's; the turn runs as this person.
-    const [member, bot] = await Promise.all([
-      tx.spaceMember.findUnique({
-        where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
-        select: { id: true },
-      }),
-      tx.bot.findFirst({
-        where: { id: run.botId, spaceId: run.spaceId, archivedAt: null },
-        select: { id: true },
-      }),
-    ]);
-    if (!member || !bot) return { threadId: card.threadId, eventSeq: event.seq };
-    // Join barrier for parallel fan-out: if sibling subagents from the same parent turn
-    // are still running, settle this card silently and wait so the parent wakes ONCE with
-    // all sibling results combined (eliminating premature partial replies and extra LLM turns).
-    let combinedPrompt = resultPrompt(helper.name, outcome.status, result);
+    // Join barrier for parallel fan-out: check sibling subagents from the same parent turn.
+    // Any sibling with botOutcomeReturnedAt === null (whether still active or just finished and
+    // awaiting its own returnHelperOutcome lock) holds the barrier so only the final helper wakes
+    // the parent once with all sibling results and attachments combined.
+    let combinedPrompt =
+      outcome.status === "stopped" ? "" : resultPrompt(helper.name, outcome.status, result);
+    const allHelperRunIds = [run.id];
     const currentHelperMeta =
       typeof tx.run.findUnique === "function"
         ? await tx.run.findUnique({
@@ -405,7 +396,6 @@ export async function returnHelperOutcome(
           trigger: BACKGROUND_HELPER_TRIGGER,
           id: { not: run.id },
           botOutcomeReturnedAt: null,
-          status: { in: [...ACTIVE_RUN_STATUSES] },
         },
       });
       if (pendingSiblings > 0) {
@@ -420,6 +410,7 @@ export async function returnHelperOutcome(
         },
         select: { id: true, sourceMessageId: true },
       });
+      for (const s of siblings) allHelperRunIds.push(s.id);
       const siblingMsgIds = siblings
         .map((s) => s.sourceMessageId)
         .filter((id): id is string => Boolean(id));
@@ -432,7 +423,10 @@ export async function returnHelperOutcome(
         const parts: string[] = [];
         for (const sCard of siblingCards) {
           const sBlock = storedMessageBlocks(sCard).find(
-            (b): b is HelperBlock => b.kind === "subagent" && b.status !== "running",
+            (b): b is HelperBlock =>
+              b.kind === "subagent" &&
+              b.status !== "running" &&
+              sBlockResultValid(b),
           );
           if (sBlock) {
             parts.push(
@@ -444,15 +438,31 @@ export async function returnHelperOutcome(
             );
           }
         }
-        parts.push(combinedPrompt);
+        if (combinedPrompt) parts.push(combinedPrompt);
         if (parts.length > 1) {
           combinedPrompt = [
             "All " + parts.length + " parallel subagents finished. Combine their results into ONE complete, structured final answer (with [CHART:{...}], Markdown table, and [ACTION_BUTTONS:{...}] where applicable):",
             ...parts,
           ].join("\n\n");
+        } else if (parts.length === 1) {
+          combinedPrompt = parts[0]!;
         }
       }
     }
+    if (!combinedPrompt) return { threadId: card.threadId, eventSeq: event.seq };
+    // Like the cloud-agent wake: only for a person still in the space and a bot still active
+    // there. In a shared space that bot may be another member's; the turn runs as this person.
+    const [member, bot] = await Promise.all([
+      tx.spaceMember.findUnique({
+        where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
+        select: { id: true },
+      }),
+      tx.bot.findFirst({
+        where: { id: run.botId, spaceId: run.spaceId, archivedAt: null },
+        select: { id: true },
+      }),
+    ]);
+    if (!member || !bot) return { threadId: card.threadId, eventSeq: event.seq };
     const task = await tx.task.create({
       data: {
         spaceId: run.spaceId,
@@ -477,9 +487,13 @@ export async function returnHelperOutcome(
       },
       select: { id: true },
     });
-    // Only the helper's own thread: whatever it already posted to this chat (an ask) is there.
+    // Only the helpers' own threads: whatever they already posted to this chat (an ask) is there.
     const replies = await tx.message.findMany({
-      where: { runId: run.id, role: "bot", threadId: { not: card.threadId } },
+      where: {
+        runId: allHelperRunIds.length === 1 ? run.id : { in: allHelperRunIds },
+        role: "bot",
+        threadId: { not: card.threadId },
+      },
       orderBy: { seq: "asc" },
       select: { id: true, blocks: true },
     });
