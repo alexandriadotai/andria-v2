@@ -52,7 +52,7 @@ export function analyticalTurnIntentDirective(userText: string): string | undefi
   return [
     "[Turn execution contract — do not echo this note]",
     "1. Pull FRESH live data from connected ad/analytics tools for the current window. Do NOT recite an earlier DM reply or ask 'Want me to pull fresh data?'.",
-    "2. Multi-day window detected: pull daily-granularity insights (e.g. timeIncrement='1' for 7-14d, or weekly buckets for 30+d) and emit a time-series [CHART:{"type":"line",...}] showing how the top 3-4 categories/angles trended across the window (with targetValue if known) ABOVE a full Markdown pipe table of full-window totals (format/hook nuance, Spend, Share, Conv, CAC, Hit Rate, $0 Waste).",
+    '2. Multi-day window detected: pull daily-granularity insights (e.g. timeIncrement="1" for 7-14d, or weekly buckets for 30+d) and emit a time-series [CHART:{"type":"line",...}] showing how the top 3-4 categories/angles trended across the window (with targetValue if known) ABOVE a full Markdown pipe table of full-window totals (format/hook nuance, Spend, Share, Conv, CAC, Hit Rate, $0 Waste).',
     "3. Keep prose tight (1-line bold verdict, max 3 bullets, Source caveat footer) and end with [ACTION_BUTTONS:{...}] if concrete actions or a routine apply.",
   ].join("\n");
 }
