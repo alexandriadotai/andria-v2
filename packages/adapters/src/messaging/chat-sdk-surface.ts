@@ -1514,6 +1514,61 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       }
       return new Response("", { status: 200 });
     }
+    // 1d-1. Opt-in Routine Promotion & Cancellation buttons
+    if (actionId.startsWith("andria_routine_promote:") || actionId.startsWith("andria_routine_cancel:")) {
+      const { cancelRoutineSubscription, handleRoutinePromoteInteraction } = await import(
+        "../providers/messaging/slack/slack-routine-actions.js"
+      );
+      if (actionId.startsWith("andria_routine_cancel:")) {
+        const cancelText = cancelRoutineSubscription(rawValue.trim(), actor);
+        if (isTrustedSlackResponseUrl(payload.response_url)) {
+          await fetch(payload.response_url, {
+            method: "POST",
+            headers: { "content-type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ replace_original: true, text: cancelText }),
+            signal: AbortSignal.timeout(5_000),
+          }).catch(() => undefined);
+        }
+        return new Response("", { status: 200 });
+      }
+      const promoted = handleRoutinePromoteInteraction(rawValue, actor);
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            response_type: "in_channel",
+            replace_original: false,
+            text: promoted.text,
+            blocks: promoted.blocks,
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+      return new Response("", { status: 200 });
+    }
+
+    // 1d-2. Governed Entity-Level Action buttons (always gated behind Human Approve)
+    if (actionId.startsWith("andria_governed_act:")) {
+      const { handleGovernedActionInteraction } = await import(
+        "../providers/messaging/slack/slack-routine-actions.js"
+      );
+      const res = handleGovernedActionInteraction(rawValue, actor);
+      if (isTrustedSlackResponseUrl(payload.response_url)) {
+        await fetch(payload.response_url, {
+          method: "POST",
+          headers: { "content-type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            response_type: "in_channel",
+            replace_original: false,
+            text: res.text,
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined);
+      }
+      return new Response("", { status: 200 });
+    }
+
     // 1d. Actionable Viktor Insight buttons
     if (actionId.startsWith("andria_insight_act:")) {
       const actionKey = rawValue.trim() || actionId.slice("andria_insight_act:".length);
