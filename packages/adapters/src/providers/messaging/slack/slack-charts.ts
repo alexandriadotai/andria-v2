@@ -863,11 +863,8 @@ export function buildSlackChartMessageBlocks(
           const n = compiled.labels.length;
           const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
           const indices: number[] = [];
-          for (let idx = 0; idx < n; idx += stride) {
-            indices.push(idx);
-          }
-          if (indices[indices.length - 1] !== n - 1 && (n - 1) - (indices[indices.length - 1] ?? 0) === stride) {
-            indices.push(n - 1);
+          for (let idx = n - 1; idx >= 0; idx -= stride) {
+            indices.unshift(idx);
           }
           const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
             Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
