@@ -145,6 +145,16 @@ function unwrapMcpPayload(raw: unknown): unknown {
   }
   if (raw && typeof raw === "object") {
     const obj = raw as Record<string, unknown>;
+    if (obj.isError === true) {
+      const msg =
+        (Array.isArray(obj.content)
+          ? obj.content
+              .map((p) => (p && typeof p === "object" ? String((p as Record<string, unknown>).text ?? "") : ""))
+              .filter(Boolean)
+              .join(" ")
+          : "") || String(obj.error ?? "Connector tool returned isError=true");
+      throw new Error(msg.slice(0, 300));
+    }
     if (obj.structuredContent !== undefined) return unwrapMcpPayload(obj.structuredContent);
     if (Array.isArray(obj.content)) {
       const textPart = obj.content.find(
