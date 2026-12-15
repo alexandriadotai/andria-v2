@@ -1,0 +1,54 @@
+import type { ConnectorTool } from "@rakazo/adapter-kit";
+
+export const SYNC_BRAND_WAREHOUSE_TOOL = "sync_brand_warehouse";
+export const QUERY_BRAND_WAREHOUSE_TOOL = "query_brand_warehouse";
+
+export const brandWarehouseTools: ConnectorTool[] = [
+  {
+    name: SYNC_BRAND_WAREHOUSE_TOOL,
+    description:
+      "Deterministically sync connected analytics sources (e.g. Meta Ads via Zernio, PostHog conversions) in parallel into this brand's isolated embedded DuckDB + Parquet warehouse. Instant (<10ms) when already fresh within 15 minutes; otherwise pulls all sources in parallel without LLM pagination.",
+    parameters: {
+      type: "object",
+      properties: {
+        sources: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional list of sources to sync (default: all connected sources, e.g. ['meta', 'posthog']).",
+        },
+        days: {
+          type: "integer",
+          description: "Lookback window in days (default: 7, max: 90).",
+        },
+        force: {
+          type: "boolean",
+          description: "Set true to bypass the 15-minute freshness cache and force a live refresh.",
+        },
+      },
+    },
+    readOnly: true,
+    concurrencySafe: true,
+  },
+  {
+    name: QUERY_BRAND_WAREHOUSE_TOOL,
+    description:
+      "Execute a read-only DuckDB SQL query (SELECT / WITH / DESCRIBE / SHOW) against this brand's physically isolated Parquet tables in milliseconds. Returns exact SQL aggregations, row counts, and table freshness metadata.",
+    parameters: {
+      type: "object",
+      required: ["sql"],
+      properties: {
+        sql: {
+          type: "string",
+          description:
+            "Single read-only DuckDB SQL query against synced views (e.g. meta__ad_insights, meta__account_totals, meta__daily_insights, posthog__conversions_daily, posthog__conversions_by_utm).",
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum rows to return (default: 200, max: 1000).",
+        },
+      },
+    },
+    readOnly: true,
+    concurrencySafe: true,
+  },
+];
