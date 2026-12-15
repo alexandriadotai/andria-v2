@@ -393,7 +393,9 @@ async function syncPostHogToWarehouse(
         const listProjSlug = uniqueSlugs.find((s) =>
           /PROJECTS?_LIST|LIST_PROJECTS|RETRIEVE_PROJECTS|GET_PROJECTS/i.test(s),
         );
+        const mcpExecSlug = uniqueSlugs.find((s) => s === "POSTHOG_MCP_EXEC");
         const querySlug =
+          mcpExecSlug ??
           uniqueSlugs.find((s) => /CREATE_QUERY|PROJECT_QUERY|QUERY_CREATE|RUN_QUERY|HOGQL/i.test(s)) ??
           uniqueSlugs.find((s) => /QUERY/i.test(s)) ??
           "POSTHOG_CREATE_PROJECT_QUERY";
@@ -446,7 +448,59 @@ async function syncPostHogToWarehouse(
           projCount,
           chosenProjectId: projectId ? String(projectId) : null,
         });
-        if (projectId !== undefined && projectId !== null) {
+        if (mcpExecSlug) {
+          const composioSchema = helper.tools.find(
+            (t) =>
+              t.name === "COMPOSIO_GET_TOOL_SCHEMAS" ||
+              t.route?.toolName === "COMPOSIO_GET_TOOL_SCHEMAS",
+          );
+          let toolKey = "tool_name";
+          let argsKey = "arguments";
+          if (composioSchema) {
+            const schemaRes = await helper
+              .callTool(composioSchema, { tool_slugs: [mcpExecSlug] }, "posthog-mcp-schema")
+              .catch(() => null);
+            const schemaText = JSON.stringify(schemaRes ?? "");
+            if (/"name"s*:/.test(schemaText) && !/"tool_name"s*:/.test(schemaText)) toolKey = "name";
+            else if (/"tool"s*:/.test(schemaText) && !/"tool_name"s*:/.test(schemaText)) toolKey = "tool";
+            if (/"params"s*:/.test(schemaText) && !/"arguments"s*:/.test(schemaText)) argsKey = "params";
+            else if (/"args"s*:/.test(schemaText) && !/"arguments"s*:/.test(schemaText)) argsKey = "args";
+            getLogger().info("brand_warehouse.posthog_mcp_schema", {
+              "space.id": spaceId,
+              toolKey,
+              argsKey,
+              schemaPreview: schemaText.slice(0, 400),
+            });
+          }
+          const batchRes = await helper.callTool(
+            composioExec,
+            {
+              tools: [
+                {
+                  tool_slug: mcpExecSlug,
+                  arguments: {
+                    [toolKey]: "query-run",
+                    [argsKey]: { query: { kind: "HogQLQuery", query: dailyHogql } },
+                  },
+                },
+                {
+                  tool_slug: mcpExecSlug,
+                  arguments: {
+                    [toolKey]: "query-run",
+                    [argsKey]: { query: { kind: "HogQLQuery", query: utmHogql } },
+                  },
+                },
+              ],
+            },
+            "posthog-composio-mcp-hogql",
+          );
+          const batchEntries = unwrapComposioBatch(batchRes);
+          if (batchEntries.length >= 2) {
+            dailyRows = parseHogqlMcpResult(batchEntries[0]);
+            utmRows = parseHogqlMcpResult(batchEntries[1]);
+            composioSynced = dailyRows.length > 0 || utmRows.length > 0;
+          }
+        } else if (projectId !== undefined && projectId !== null) {
           const batchRes = await helper.callTool(
             composioExec,
             {
@@ -592,15 +646,32 @@ async function syncZernioMetaToWarehouse(
   });
   if (!directAcctId && !zernioExecId) return [];
 
+  // 1a. Fetch connected Zernio social accounts to obtain account_id required by ad_accounts_list_ad_accounts
+  const socialPayload = await callZernioOp("accounts_list", "", {}, "zernio-social-accounts").catch(
+    () => null,
+  );
+  const socialAccounts = findRowsArray(socialPayload);
+  const metaSocial =
+    socialAccounts.find((a) => /facebook|meta|instagram/i.test(String(a.platform ?? a.provider ?? ""))) ??
+    socialAccounts[0];
+  const socialAccountId = metaSocial ? String(metaSocial._id ?? metaSocial.id ?? "") : "";
+
+  // 1b. Fetch Meta ad accounts using account_id
   const accountsPayload = await callZernioOp(
     "ad_accounts_list_ad_accounts",
     directAcctId,
-    {},
+    socialAccountId ? { account_id: socialAccountId } : {},
     "zernio-accounts",
   );
   const accounts = findRowsArray(accountsPayload);
   const account = accounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? accounts[0];
   const accountId = account ? String(account.id ?? account.accountId ?? account._id ?? "") : "";
+  getLogger().info("brand_warehouse.zernio_accounts", {
+    "space.id": spaceId,
+    socialAccountId: socialAccountId || null,
+    adAccountId: accountId || null,
+    adAccountCount: accounts.length,
+  });
   if (!accountId) return [];
 
   const rangeArgs: Record<string, unknown> = {
@@ -616,7 +687,8 @@ async function syncZernioMetaToWarehouse(
         "ad_insights_query_ad_insights",
         directInsightsId,
         {
-          objectId: accountId,
+          ...(socialAccountId ? { account_id: socialAccountId } : {}),
+          ad_account_id: accountId,
           level: "ad",
           ...rangeArgs,
           fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
@@ -649,7 +721,8 @@ async function syncZernioMetaToWarehouse(
       "ad_insights_query_ad_insights",
       directInsightsId,
       {
-        objectId: accountId,
+        ...(socialAccountId ? { account_id: socialAccountId } : {}),
+        ad_account_id: accountId,
         level: "account",
         ...rangeArgs,
         fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
@@ -662,10 +735,11 @@ async function syncZernioMetaToWarehouse(
       "ad_insights_query_ad_insights",
       directInsightsId,
       {
-        objectId: accountId,
+        ...(socialAccountId ? { account_id: socialAccountId } : {}),
+        ad_account_id: accountId,
         level: "account",
         ...rangeArgs,
-        timeIncrement: "1",
+        time_increment: "1",
         fields: "spend,impressions,clicks,actions,date_start,date_stop",
         limit: 100,
       },
