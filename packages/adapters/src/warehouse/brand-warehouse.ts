@@ -84,6 +84,15 @@ function normalizeCell(value: unknown): unknown {
     return Number.isSafeInteger(asNum) ? asNum : value.toString();
   }
   if (value instanceof Date) return value.toISOString();
+  if (
+    value &&
+    typeof value === "object" &&
+    "days" in value &&
+    typeof (value as { days: unknown }).days === "number" &&
+    Object.keys(value).length === 1
+  ) {
+    return new Date((value as { days: number }).days * 86_400_000).toISOString().slice(0, 10);
+  }
   if (Array.isArray(value)) return value.map(normalizeCell);
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};

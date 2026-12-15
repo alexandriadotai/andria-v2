@@ -55,22 +55,31 @@ function extractConversions(row: Record<string, unknown>): number {
     row.conversions ?? row.purchases ?? row.purchase ?? row.subscription_created ?? row.orders;
   if (direct !== undefined && direct !== null) return asNumber(direct);
   const actions = Array.isArray(row.actions) ? row.actions : [];
-  let total = 0;
+  let purchaseTotal = 0;
+  let customOrSubTotal = 0;
   for (const a of actions) {
     if (!a || typeof a !== "object") continue;
     const rec = a as Record<string, unknown>;
     const type = String(rec.action_type ?? rec.type ?? "").toLowerCase();
+    const val = asNumber(rec.value ?? rec.count);
     if (
       type === "purchase" ||
       type === "omni_purchase" ||
-      type === "offsite_conversion.fb_pixel_purchase" ||
-      type.includes("subscription_created") ||
-      type === "subscribe"
+      type === "offsite_conversion.fb_pixel_purchase"
     ) {
-      total = Math.max(total, asNumber(rec.value ?? rec.count));
+      purchaseTotal = Math.max(purchaseTotal, val);
+    } else if (
+      type.includes("subscription_created") ||
+      type === "subscribe" ||
+      type === "subscribe_total" ||
+      type === "offsite_conversion.fb_pixel_subscribe" ||
+      type === "offsite_conversion.fb_pixel_custom" ||
+      type.startsWith("offsite_conversion.custom.")
+    ) {
+      customOrSubTotal = Math.max(customOrSubTotal, val);
     }
   }
-  return total;
+  return purchaseTotal > 0 ? purchaseTotal : customOrSubTotal;
 }
 
 function classifyAdRow(row: Record<string, unknown>): Record<string, unknown> {
@@ -788,7 +797,7 @@ async function syncZernioMetaToWarehouse(
     Math.round(
       (Date.parse(`${windowEnd}T00:00:00Z`) - Date.parse(`${windowStart}T00:00:00Z`)) /
         86_400_000,
-    ) + 1,
+    ),
   );
   const datePreset =
     windowDays <= 7
