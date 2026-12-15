@@ -416,7 +416,11 @@ async function syncPostHogToWarehouse(
           });
         };
 
-        const pinnedProjId = process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim();
+        const pinnedSpace = process.env.ANDRIA_POSTHOG_SPACE_ID?.trim();
+        const pinnedProjId =
+          pinnedSpace && pinnedSpace === spaceId
+            ? process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim()
+            : undefined;
         let projectId: unknown = pinnedProjId || undefined;
         let projCount = 0;
         if (!projectId && listProjSlug) {
