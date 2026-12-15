@@ -452,8 +452,8 @@ async function syncPostHogToWarehouse(
           // PostHog's MCP exec tool takes { command: "..." } (shell-style CLI subcommands).
           // Escape single quotes safely for CLI JSON argument.
           const shSingleQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
-          const dailyCmd = `query-run --query ${shSingleQuote(JSON.stringify({ kind: "HogQLQuery", query: dailyHogql }))}`;
-          const utmCmd = `query-run --query ${shSingleQuote(JSON.stringify({ kind: "HogQLQuery", query: utmHogql }))}`;
+          const dailyCmd = `call query-run ${shSingleQuote(JSON.stringify({ query: { kind: "HogQLQuery", query: dailyHogql } }))}`;
+          const utmCmd = `call query-run ${shSingleQuote(JSON.stringify({ query: { kind: "HogQLQuery", query: utmHogql } }))}`;
           const batchRes = await helper.callTool(
             composioExec,
             {
@@ -630,8 +630,9 @@ async function syncZernioMetaToWarehouse(
   }
   const socialAccounts = findRowsArray(socialPayload);
   const metaSocial =
-    socialAccounts.find((a) => /facebook|meta/i.test(String(a.platform ?? a.provider ?? ""))) ??
-    socialAccounts[0];
+    socialAccounts.find((a) =>
+      /facebook|meta|instagram/i.test(String(a.platform ?? a.provider ?? "")),
+    ) ?? socialAccounts[0];
   const socialAccountId = metaSocial
     ? String(metaSocial._id ?? metaSocial.id ?? metaSocial.accountId ?? metaSocial.account_id ?? "")
     : "";
