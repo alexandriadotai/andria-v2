@@ -1,6 +1,7 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
+import { storedMessageBlocks } from "@rakazo/db";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
