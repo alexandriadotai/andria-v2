@@ -27,7 +27,6 @@ export const brandWarehouseTools: ConnectorTool[] = [
       },
     },
     readOnly: true,
-    concurrencySafe: true,
   },
   {
     name: QUERY_BRAND_WAREHOUSE_TOOL,
@@ -49,6 +48,5 @@ export const brandWarehouseTools: ConnectorTool[] = [
       },
     },
     readOnly: true,
-    concurrencySafe: true,
   },
 ];

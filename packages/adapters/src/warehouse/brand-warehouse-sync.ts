@@ -1,3 +1,4 @@
+import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
 import { getLogger } from "@rakazo/logging";
 import { withAllowedConnections } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -7,13 +8,17 @@ import {
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
 
+const DEFAULT_SYNC_DAYS = 7;
+const MAX_SYNC_DAYS = 90;
+const FRESHNESS_TTL_MS = 15 * 60 * 1000;
+
 export interface BrandWarehouseSyncInput {
   sources?: string[];
   days?: number;
   force?: boolean;
 }
 
-export interface BrandWarehouseSyncSummary {
+export interface BrandWarehouseSyncResult {
   spaceId: string;
   windowStart: string;
   windowEnd: string;
@@ -31,227 +36,328 @@ export interface BrandWarehouseSyncSummary {
   errors: Array<{ source: string; error: string }>;
 }
 
-const DEFAULT_SYNC_TTL_MS = 15 * 60 * 1000;
-const DEFAULT_SYNC_DAYS = 7;
-const MAX_SYNC_DAYS = 90;
-
 function isoDateDaysAgo(daysAgo: number): string {
   const d = new Date(Date.now() - daysAgo * 86_400_000);
   return d.toISOString().slice(0, 10);
 }
 
-function asNumber(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string") {
-    const parsed = Number(value.replace(/[^0-9.-]/g, ""));
-    return Number.isFinite(parsed) ? parsed : 0;
+function asNumber(v: unknown): number {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string") {
+    const n = Number(v.replace(/[$,%\s,]/g, ""));
+    return Number.isFinite(n) ? n : 0;
   }
   return 0;
 }
 
 function extractConversions(row: Record<string, unknown>): number {
-  if (typeof row.conversions === "number") return row.conversions;
+  const direct =
+    row.conversions ?? row.purchases ?? row.purchase ?? row.subscription_created ?? row.orders;
+  if (direct !== undefined && direct !== null) return asNumber(direct);
   const actions = Array.isArray(row.actions) ? row.actions : [];
-  let best = 0;
-  for (const act of actions) {
-    if (!act || typeof act !== "object") continue;
-    const entry = act as Record<string, unknown>;
-    const type = String(entry.action_type ?? "").toLowerCase();
+  let total = 0;
+  for (const a of actions) {
+    if (!a || typeof a !== "object") continue;
+    const rec = a as Record<string, unknown>;
+    const type = String(rec.action_type ?? rec.type ?? "").toLowerCase();
     if (
       type === "purchase" ||
+      type === "omni_purchase" ||
       type === "offsite_conversion.fb_pixel_purchase" ||
-      type === "omni_purchase"
+      type.includes("subscription_created") ||
+      type === "subscribe"
     ) {
-      best = Math.max(best, asNumber(entry.value));
+      total = Math.max(total, asNumber(rec.value ?? rec.count));
     }
   }
-  return best || asNumber(row.purchases ?? row.conversions);
+  return total;
 }
 
 function classifyAdRow(row: Record<string, unknown>): Record<string, unknown> {
-  const adName = String(row.ad_name ?? row.name ?? "");
-  const campaignName = String(row.campaign_name ?? "");
-  const adsetName = String(row.adset_name ?? "");
+  const adName = String(row.ad_name ?? row.adName ?? row.name ?? "");
+  const campaignName = String(row.campaign_name ?? row.campaignName ?? "");
+  const adsetName = String(row.adset_name ?? row.adsetName ?? "");
   const spend = asNumber(row.spend);
   const impressions = asNumber(row.impressions);
   const clicks = asNumber(row.clicks);
   const conversions = extractConversions(row);
-  const tokens = adName.split(/[\s_|/-]+/).filter(Boolean);
-  const lower = adName.toLowerCase();
+  const lower = `${adName} ${adsetName} ${campaignName}`.toLowerCase();
 
   let angle = "Untagged";
-  if (/physical|15k|199|biomarker|price|vs|compare/i.test(lower)) angle = "Physical comparison";
-  else if (/catch.?it|early|prevent|silent/i.test(lower)) angle = "Catch it early";
-  else if (/normal|gyno|dismiss|doctor|told/i.test(lower)) angle = "Told it's normal";
-  else if (/measure|work|track|optimize|data/i.test(lower)) angle = "Measure the work";
+  let angleSource: "named" | "inferred" | "untagged" = "untagged";
+  const tokens = adName.split(/[\s_|/-]+/).filter(Boolean);
+  if (/physical[-_\s]?comp|15k[-_\s]?vs[-_\s]?199|price[-_\s]?value|blood[-_\s]?panel/i.test(lower)) {
+    angle = "Physical comparison";
+    angleSource = "named";
+  } else if (/catch[-_\s]?it[-_\s]?early|early[-_\s]?detect|prevent|silent/i.test(lower)) {
+    angle = "Catch it early";
+    angleSource = "named";
+  } else if (/told[-_\s]?it.?s[-_\s]?normal|gynowrong|doctor[-_\s]?said[-_\s]?normal|dismissed/i.test(lower)) {
+    angle = "Told it's normal";
+    angleSource = "named";
+  } else if (/measure[-_\s]?the[-_\s]?work|bio[-_\s]?age|track[-_\s]?progress|ranking/i.test(lower)) {
+    angle = "Measure the work";
+    angleSource = "named";
+  } else if (/longevity|biomarker|100\+?[-_\s]?labs|health[-_\s]?score/i.test(lower)) {
+    angle = "Biomarkers / longevity";
+    angleSource = "inferred";
+  } else if (tokens.length >= 2) {
+    const candidate = tokens.find(
+      (t) => t.length >= 4 && !/^(sp|v\d+|vid|img|ugc|static|reel|ad|meta|fb|ig|\d+)$/i.test(t),
+    );
+    if (candidate) {
+      angle = candidate;
+      angleSource = "inferred";
+    }
+  }
 
   let format = "Unknown";
-  if (/static|img|image|card/i.test(lower)) format = "Image";
-  else if (/ugc|video|vid|reel|founder|talking/i.test(lower)) format = "Video";
-
-  const hook = tokens.find((t) => t.length >= 4 && !/^(?:sp|ad|img|vid|ugc|static|video|image|\d+)$/i.test(t)) ?? "";
+  if (/\b(?:ugc|creator|talking|founder|testimonial|selfie)\b/i.test(lower)) format = "UGC / Talking Head";
+  else if (/\b(?:static|img|image|graphic|infographic|carousel|card)\b/i.test(lower)) format = "Static";
+  else if (/\b(?:vid|video|reel|motion|vsl)\b/i.test(lower)) format = "Video";
 
   return {
-    ad_id: String(row.ad_id ?? row.id ?? ""),
+    ad_id: String(row.ad_id ?? row.adId ?? row.id ?? ""),
     ad_name: adName,
     campaign_name: campaignName,
     adset_name: adsetName,
-    date_start: String(row.date_start ?? ""),
-    date_stop: String(row.date_stop ?? ""),
-    angle,
-    hook,
-    format,
+    date_start: String(row.date_start ?? row.dateStart ?? ""),
+    date_stop: String(row.date_stop ?? row.dateStop ?? ""),
     spend: Math.round(spend * 100) / 100,
     impressions,
     clicks,
     conversions,
     cac: conversions > 0 ? Math.round((spend / conversions) * 100) / 100 : null,
-    is_zero_conv_waste: spend > 0 && conversions === 0,
-    zero_conv_waste: spend > 0 && conversions === 0 ? Math.round(spend * 100) / 100 : 0,
+    zero_conv_waste: conversions === 0 && spend > 0 ? Math.round(spend * 100) / 100 : 0,
+    angle,
+    angle_source: angleSource,
+    format,
   };
 }
 
 function unwrapMcpPayload(raw: unknown): unknown {
-  if (!raw || typeof raw !== "object") return raw;
-  const obj = raw as Record<string, unknown>;
-  if (Array.isArray(obj.content)) {
-    for (const block of obj.content) {
-      if (block && typeof block === "object" && typeof (block as Record<string, unknown>).text === "string") {
-        const txt = String((block as Record<string, unknown>).text).trim();
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  }
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if (Array.isArray(obj.content)) {
+      const textPart = obj.content.find(
+        (p) => p && typeof p === "object" && typeof (p as Record<string, unknown>).text === "string",
+      ) as { text?: string } | undefined;
+      if (textPart?.text) {
         try {
-          return JSON.parse(txt);
+          return JSON.parse(textPart.text);
         } catch {
-          return txt;
+          return textPart.text;
         }
       }
     }
+    if (obj.result !== undefined) return unwrapMcpPayload(obj.result);
+    if (obj.data !== undefined && typeof obj.data === "string") {
+      try {
+        return JSON.parse(obj.data);
+      } catch {
+        return obj;
+      }
+    }
   }
-  if (obj.structuredContent) return obj.structuredContent;
   return raw;
 }
 
 function findRowsArray(payload: unknown): Record<string, unknown>[] {
-  if (Array.isArray(payload)) {
-    return payload.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"));
+  const unwrapped = unwrapMcpPayload(payload);
+  if (Array.isArray(unwrapped)) {
+    return unwrapped.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === "object"));
   }
-  if (!payload || typeof payload !== "object") return [];
-  const obj = payload as Record<string, unknown>;
-  for (const key of ["tools", "data", "insights", "ads", "accounts", "adAccounts", "items", "results", "rows"]) {
-    const candidate = obj[key];
-    if (Array.isArray(candidate)) {
-      return candidate.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"));
+  if (!unwrapped || typeof unwrapped !== "object") return [];
+  const obj = unwrapped as Record<string, unknown>;
+  for (const key of ["tools", "data", "insights", "ads", "accounts", "adAccounts", "items", "results", "rows", "projects"]) {
+    const val = obj[key];
+    if (Array.isArray(val)) {
+      return val.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === "object"));
     }
-    if (candidate && typeof candidate === "object") {
-      const nested = findRowsArray(candidate);
+    if (val && typeof val === "object") {
+      const nested = findRowsArray(val);
       if (nested.length > 0) return nested;
     }
   }
   return [];
 }
 
-async function runConnectorTool(
-  ctx: RunContext,
-  tool: string,
-  args: Record<string, unknown>,
-  execSuffix: string,
-  connectorId = "installed",
-): Promise<unknown> {
+interface DiscoveredConnectorHelper {
+  allowedContext: AdapterContext;
+  tools: ConnectorTool[];
+  callTool: (tool: ConnectorTool, args: Record<string, unknown>, suffix: string) => Promise<unknown>;
+  searchInstalled: (query: string, suffix: string) => Promise<Record<string, unknown>[]>;
+  executeInstalled: (toolId: string, args: Record<string, unknown>, suffix: string) => Promise<unknown>;
+}
+
+async function createConnectorHelper(ctx: RunContext): Promise<DiscoveredConnectorHelper> {
   if (!ctx.deps.connector) throw new Error("No connector runtime available.");
   const allowedContext = await withAllowedConnections(ctx.deps.prisma, ctx.context);
-  let out: unknown;
-  for await (const event of ctx.deps.connector.execute(
-    {
-      tool,
-      args,
-      route: { connectorId, toolName: tool },
-      executionId: `warehouse-${ctx.run.id}-${execSuffix}`,
-      withApp: false,
-    },
-    allowedContext,
-  )) {
-    if (event.type === "result") out = event.data;
-    if (event.type === "error") throw new Error(event.message);
+  const discovered = await ctx.deps.connector.discoverTools(allowedContext);
+
+  const callTool = async (
+    tool: ConnectorTool,
+    args: Record<string, unknown>,
+    suffix: string,
+  ): Promise<unknown> => {
+    let out: unknown;
+    for await (const event of ctx.deps.connector!.execute(
+      {
+        tool: tool.name,
+        args,
+        route: tool.route,
+        executionId: `warehouse-${ctx.run.id}-${suffix}`,
+        withApp: false,
+      },
+      allowedContext,
+    )) {
+      if (event.type === "error") throw new Error(event.message);
+      if (event.type === "result") out = event.data;
+    }
+    return unwrapMcpPayload(out);
+  };
+
+  const searchTool = discovered.find((t) => t.name === "installed_search_tools");
+  const execTool = discovered.find((t) => t.name === "installed_execute_tool");
+
+  const searchInstalled = async (query: string, suffix: string): Promise<Record<string, unknown>[]> => {
+    if (!searchTool) return [];
+    const res = await callTool(searchTool, { query }, `search-${suffix}`);
+    return findRowsArray(res);
+  };
+
+  const executeInstalled = async (
+    toolId: string,
+    args: Record<string, unknown>,
+    suffix: string,
+  ): Promise<unknown> => {
+    // Prefer direct discovered tool if already promoted; otherwise call via installed_execute_tool
+    const direct = discovered.find((t) => t.name === toolId || t.route?.toolName === toolId);
+    if (direct) return callTool(direct, args, suffix);
+    if (!execTool) throw new Error(`Tool ${toolId} not available in installed connectors.`);
+    return callTool(execTool, { toolId, arguments: args }, suffix);
+  };
+
+  return { allowedContext, tools: discovered, callTool, searchInstalled, executeInstalled };
+}
+
+function parseHogqlMcpResult(raw: unknown): Record<string, unknown>[] {
+  const unwrapped = unwrapMcpPayload(raw);
+  if (!unwrapped || typeof unwrapped !== "object") return [];
+  const obj = unwrapped as Record<string, unknown>;
+  const cols = Array.isArray(obj.columns) ? obj.columns.map(String) : [];
+  const results = Array.isArray(obj.results) ? obj.results : [];
+  if (cols.length > 0 && results.length > 0 && Array.isArray(results[0])) {
+    return results.map((arr) => {
+      const row: Record<string, unknown> = {};
+      const cells = arr as unknown[];
+      for (let i = 0; i < cols.length; i++) row[cols[i]!] = cells[i];
+      return row;
+    });
   }
-  return unwrapMcpPayload(out);
+  return findRowsArray(unwrapped);
 }
 
 async function syncPostHogToWarehouse(
+  helper: DiscoveredConnectorHelper,
   spaceId: string,
   days: number,
   windowStart: string,
   windowEnd: string,
 ): Promise<BrandTableManifestEntry[]> {
-  const apiKey = process.env.ANDRIA_POSTHOG_API_KEY?.trim();
-  const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.posthog.com").replace(/\/$/, "");
-  if (!apiKey) return [];
+  const dailyHogql = `
+    SELECT
+      toDate(timestamp) AS day,
+      count() AS conversions,
+      count(DISTINCT distinct_id) AS unique_buyers,
+      countIf(
+        coalesce(properties._fbp, '') != ''
+        OR coalesce(properties._fbc, '') != ''
+        OR coalesce(properties.fbclid, '') != ''
+        OR lower(coalesce(properties.utm_source, '')) IN ('fb', 'facebook', 'ig', 'instagram', 'meta')
+      ) AS meta_tracked_conversions,
+      countIf(
+        coalesce(properties._fbp, '') = ''
+        AND coalesce(properties._fbc, '') = ''
+        AND coalesce(properties.fbclid, '') = ''
+        AND lower(coalesce(properties.utm_source, '')) NOT IN ('fb', 'facebook', 'ig', 'instagram', 'meta')
+      ) AS dark_unattributed_conversions
+    FROM events
+    WHERE event = 'ORDER_PAID'
+      AND timestamp >= now() - INTERVAL ${days} DAY
+    GROUP BY day
+    ORDER BY day ASC
+  `;
+  const utmHogql = `
+    SELECT
+      coalesce(nullIf(properties.utm_source, ''), '(none)') AS utm_source,
+      coalesce(nullIf(properties.utm_campaign, ''), '(none)') AS utm_campaign,
+      coalesce(nullIf(properties.utm_content, ''), '(none)') AS utm_content,
+      count() AS conversions,
+      count(DISTINCT distinct_id) AS unique_buyers
+    FROM events
+    WHERE event = 'ORDER_PAID'
+      AND timestamp >= now() - INTERVAL ${days} DAY
+    GROUP BY utm_source, utm_campaign, utm_content
+    ORDER BY conversions DESC
+    LIMIT 250
+  `;
 
-  const headers = {
-    Authorization: `Bearer ${apiKey}`,
-    "Content-Type": "application/json",
-  };
-  const projResp = await fetch(`${host}/api/projects/`, { headers });
-  if (!projResp.ok) throw new Error(`PostHog /api/projects HTTP ${projResp.status}`);
-  const projJson = (await projResp.json()) as { results?: Array<{ id: number; name?: string }> };
-  const projectId = projJson.results?.[0]?.id;
-  if (!projectId) throw new Error("No PostHog project found for configured API key.");
+  // 1. Primary path: Space's own installed PostHog MCP connector (tenant-isolated, zero env key needed!)
+  const phTools = await helper.searchInstalled("query-run", "posthog");
+  const queryRunEntry = phTools.find((t) =>
+    `${t.id ?? ""} ${t.name ?? ""}`.toLowerCase().includes("query-run"),
+  );
+  const queryRunToolId = String(queryRunEntry?.id ?? queryRunEntry?.name ?? "");
 
-  const runHogql = async (query: string): Promise<Record<string, unknown>[]> => {
-    const resp = await fetch(`${host}/api/projects/${projectId}/query/`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
-    });
-    if (!resp.ok) throw new Error(`PostHog HogQL HTTP ${resp.status}`);
-    const data = (await resp.json()) as { columns?: string[]; results?: unknown[][] };
-    const cols = data.columns ?? [];
-    const rows = data.results ?? [];
-    return rows.map((arr) => {
-      const obj: Record<string, unknown> = {};
-      for (let i = 0; i < cols.length; i++) obj[cols[i]!] = arr[i];
-      return obj;
-    });
-  };
+  let dailyRows: Record<string, unknown>[] = [];
+  let utmRows: Record<string, unknown>[] = [];
 
-  // Run daily ORDER_PAID + attribution split AND UTM campaign/content breakdown in parallel.
-  const [dailyRows, utmRows] = await Promise.all([
-    runHogql(`
-      SELECT
-        toDate(timestamp) AS day,
-        count() AS conversions,
-        count(DISTINCT distinct_id) AS unique_buyers,
-        countIf(
-          coalesce(properties._fbp, '') != ''
-          OR coalesce(properties._fbc, '') != ''
-          OR coalesce(properties.fbclid, '') != ''
-          OR lower(coalesce(properties.utm_source, '')) IN ('fb', 'facebook', 'ig', 'instagram', 'meta')
-        ) AS meta_tracked_conversions,
-        countIf(
-          coalesce(properties._fbp, '') = ''
-          AND coalesce(properties._fbc, '') = ''
-          AND coalesce(properties.fbclid, '') = ''
-          AND lower(coalesce(properties.utm_source, '')) NOT IN ('fb', 'facebook', 'ig', 'instagram', 'meta')
-        ) AS dark_unattributed_conversions
-      FROM events
-      WHERE event = 'ORDER_PAID'
-        AND timestamp >= now() - INTERVAL ${days} DAY
-      GROUP BY day
-      ORDER BY day ASC
-    `),
-    runHogql(`
-      SELECT
-        coalesce(nullIf(properties.utm_source, ''), '(none)') AS utm_source,
-        coalesce(nullIf(properties.utm_campaign, ''), '(none)') AS utm_campaign,
-        coalesce(nullIf(properties.utm_content, ''), '(none)') AS utm_content,
-        count() AS conversions,
-        count(DISTINCT distinct_id) AS unique_buyers
-      FROM events
-      WHERE event = 'ORDER_PAID'
-        AND timestamp >= now() - INTERVAL ${days} DAY
-      GROUP BY utm_source, utm_campaign, utm_content
-      ORDER BY conversions DESC
-      LIMIT 250
-    `),
-  ]);
+  if (queryRunToolId) {
+    const [dailyRaw, utmRaw] = await Promise.all([
+      helper.executeInstalled(
+        queryRunToolId,
+        { query: { kind: "HogQLQuery", query: dailyHogql } },
+        "posthog-daily",
+      ),
+      helper.executeInstalled(
+        queryRunToolId,
+        { query: { kind: "HogQLQuery", query: utmHogql } },
+        "posthog-utm",
+      ),
+    ]);
+    dailyRows = parseHogqlMcpResult(dailyRaw);
+    utmRows = parseHogqlMcpResult(utmRaw);
+  } else {
+    // 2. Fallback: explicit Space-pinned env key (only if ANDRIA_POSTHOG_SPACE_ID matches this Space)
+    const pinnedSpaceId = process.env.ANDRIA_POSTHOG_SPACE_ID?.trim();
+    const apiKey = process.env.ANDRIA_POSTHOG_API_KEY?.trim();
+    if (!apiKey || !pinnedSpaceId || pinnedSpaceId !== spaceId) return [];
+    const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.posthog.com").replace(/\/$/, "");
+    const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
+    const projResp = await fetch(`${host}/api/projects/`, { headers });
+    if (!projResp.ok) throw new Error(`PostHog /api/projects HTTP ${projResp.status}`);
+    const projJson = (await projResp.json()) as { results?: Array<{ id: number }> };
+    const projectId = projJson.results?.[0]?.id;
+    if (!projectId) throw new Error("No PostHog project found.");
+    const runHttp = async (q: string) => {
+      const r = await fetch(`${host}/api/projects/${projectId}/query/`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ query: { kind: "HogQLQuery", query: q } }),
+      });
+      if (!r.ok) throw new Error(`PostHog HogQL HTTP ${r.status}`);
+      return parseHogqlMcpResult(await r.json());
+    };
+    [dailyRows, utmRows] = await Promise.all([runHttp(dailyHogql), runHttp(utmHogql)]);
+  }
 
   const [t1, t2] = await Promise.all([
     writeBrandParquetTable({
@@ -275,40 +381,31 @@ async function syncPostHogToWarehouse(
 }
 
 async function syncZernioMetaToWarehouse(
-  ctx: RunContext,
-  days: number,
+  helper: DiscoveredConnectorHelper,
+  spaceId: string,
   windowStart: string,
   windowEnd: string,
 ): Promise<BrandTableManifestEntry[]> {
-  if (!ctx.deps.connector) return [];
-
-  // Discover Zernio's call_tool ID once via installed_search_tools.
-  const found = await runConnectorTool(ctx, "installed_search_tools", { query: "zernio call_tool" }, "search-zernio");
-  const candidates = findRowsArray(found);
-  const callToolEntry = candidates.find((c) => {
-    const id = String(c.id ?? c.name ?? "").toLowerCase();
-    return id.includes("zernio") && id.includes("call_tool");
-  });
-  const callToolId = callToolEntry ? String(callToolEntry.id ?? callToolEntry.name) : "";
-  if (!callToolId) return [];
-
-  const callZernio = async (toolName: string, args: Record<string, unknown>, suffix: string) =>
-    runConnectorTool(
-      ctx,
-      "installed_execute_tool",
-      { id: callToolId, arguments: { name: toolName, arguments: args } },
-      `zernio-${suffix}`,
+  const [acctSearch, insightsSearch] = await Promise.all([
+    helper.searchInstalled("ad_accounts_list_ad_accounts", "zernio-acct"),
+    helper.searchInstalled("ad_insights_query_ad_insights", "zernio-insights"),
+  ]);
+  const resolveId = (list: Record<string, unknown>[], needle: string): string => {
+    const match = list.find((t) =>
+      `${t.id ?? ""} ${t.name ?? ""}`.toLowerCase().includes(needle.toLowerCase()),
     );
+    return String(match?.id ?? match?.name ?? "");
+  };
+  const acctToolId = resolveId(acctSearch, "ad_accounts_list_ad_accounts");
+  const insightsToolId = resolveId(insightsSearch, "ad_insights_query_ad_insights");
+  if (!acctToolId || !insightsToolId) return [];
 
-  // 1. Fetch ad accounts
-  const accountsPayload = await callZernio("ad_accounts_list_ad_accounts", {}, "accounts");
+  const accountsPayload = await helper.executeInstalled(acctToolId, {}, "zernio-accounts");
   const accounts = findRowsArray(accountsPayload);
   const account = accounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? accounts[0];
   const accountId = account ? String(account.id ?? account.accountId ?? account._id ?? "") : "";
   if (!accountId) return [];
 
-  const dateRange = { since: windowStart, until: windowEnd };
-  // Use explicit since/until dates so any lookback (7d, 14d, 30d, 90d) matches the exact manifest window.
   const rangeArgs: Record<string, unknown> = {
     since: windowStart,
     until: windowEnd,
@@ -318,23 +415,28 @@ async function syncZernioMetaToWarehouse(
     const all: Record<string, unknown>[] = [];
     let after: string | undefined;
     for (let page = 1; page <= 10; page++) {
-      const pageRaw = await callZernio(
-        "ad_insights_query_ad_insights",
-        {
-          objectId: accountId,
-          level: "ad",
-          ...rangeArgs,
-          fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-          limit: 100,
-          ...(after ? { after } : {}),
-        },
-        `ads-p${page}`,
-      ).catch(() => null);
+      const pageRaw = await helper
+        .executeInstalled(
+          insightsToolId,
+          {
+            objectId: accountId,
+            level: "ad",
+            ...rangeArgs,
+            fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+            limit: 100,
+            ...(after ? { after } : {}),
+          },
+          `zernio-ads-p${page}`,
+        )
+        .catch(() => null);
       const rows = findRowsArray(pageRaw);
       all.push(...rows);
       const obj = pageRaw && typeof pageRaw === "object" ? (pageRaw as Record<string, unknown>) : null;
       const paging = obj?.paging && typeof obj.paging === "object" ? (obj.paging as Record<string, unknown>) : null;
-      const cursors = paging?.cursors && typeof paging.cursors === "object" ? (paging.cursors as Record<string, unknown>) : null;
+      const cursors =
+        paging?.cursors && typeof paging.cursors === "object"
+          ? (paging.cursors as Record<string, unknown>)
+          : null;
       const nextCursor =
         (typeof cursors?.after === "string" && cursors.after) ||
         (typeof obj?.nextCursor === "string" && obj.nextCursor) ||
@@ -346,38 +448,41 @@ async function syncZernioMetaToWarehouse(
     return all;
   };
 
-  // 2. Pull account-level totals, full paginated ad-level insights, and daily series in PARALLEL.
   const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
-    callZernio(
-      "ad_insights_query_ad_insights",
-      {
-        objectId: accountId,
-        level: "account",
-        ...rangeArgs,
-        fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
-        limit: 50,
-      },
-      "acct-totals",
-    ).catch(() => null),
+    helper
+      .executeInstalled(
+        insightsToolId,
+        {
+          objectId: accountId,
+          level: "account",
+          ...rangeArgs,
+          fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
+          limit: 50,
+        },
+        "zernio-acct-totals",
+      )
+      .catch(() => null),
     fetchAllAdPages(),
-    callZernio(
-      "ad_insights_query_ad_insights",
-      {
-        objectId: accountId,
-        level: "account",
-        ...rangeArgs,
-        timeIncrement: "1",
-        fields: "spend,impressions,clicks,actions,date_start,date_stop",
-        limit: 100,
-      },
-      "acct-daily",
-    ).catch(() => null),
+    helper
+      .executeInstalled(
+        insightsToolId,
+        {
+          objectId: accountId,
+          level: "account",
+          ...rangeArgs,
+          timeIncrement: "1",
+          fields: "spend,impressions,clicks,actions,date_start,date_stop",
+          limit: 100,
+        },
+        "zernio-acct-daily",
+      )
+      .catch(() => null),
   ]);
 
   const accountTotalRows = findRowsArray(accountTotalsRaw).map((r) => ({
     account_id: accountId,
-    window_start: dateRange.since,
-    window_end: dateRange.until,
+    window_start: windowStart,
+    window_end: windowEnd,
     spend: Math.round(asNumber(r.spend) * 100) / 100,
     impressions: asNumber(r.impressions),
     clicks: asNumber(r.clicks),
@@ -406,7 +511,7 @@ async function syncZernioMetaToWarehouse(
   if (accountTotalRows.length > 0) {
     writes.push(
       writeBrandParquetTable({
-        spaceId: ctx.run.spaceId,
+        spaceId,
         source: "meta",
         table: "account_totals",
         rows: accountTotalRows,
@@ -418,7 +523,7 @@ async function syncZernioMetaToWarehouse(
   if (adRows.length > 0) {
     writes.push(
       writeBrandParquetTable({
-        spaceId: ctx.run.spaceId,
+        spaceId,
         source: "meta",
         table: "ad_insights",
         rows: adRows,
@@ -430,7 +535,7 @@ async function syncZernioMetaToWarehouse(
   if (dailyRows.length > 0) {
     writes.push(
       writeBrandParquetTable({
-        spaceId: ctx.run.spaceId,
+        spaceId,
         source: "meta",
         table: "daily_insights",
         rows: dailyRows,
@@ -445,30 +550,29 @@ async function syncZernioMetaToWarehouse(
 export async function syncBrandWarehouse(
   ctx: RunContext,
   input: BrandWarehouseSyncInput = {},
-): Promise<BrandWarehouseSyncSummary> {
+): Promise<BrandWarehouseSyncResult> {
   const t0 = performance.now();
   const spaceId = ctx.run.spaceId;
-  const days = Math.max(1, Math.min(MAX_SYNC_DAYS, Math.floor(input.days ?? DEFAULT_SYNC_DAYS)));
-  const windowStart = isoDateDaysAgo(days);
+  const days = Math.min(Math.max(1, Math.floor(input.days ?? DEFAULT_SYNC_DAYS)), MAX_SYNC_DAYS);
   const windowEnd = isoDateDaysAgo(0);
+  const windowStart = isoDateDaysAgo(days);
   const requestedSources = new Set(
-    (input.sources?.length ? input.sources : ["posthog", "meta"]).map((s) => s.trim().toLowerCase()),
+    (input.sources?.length ? input.sources : ["meta", "posthog"]).map((s) => s.toLowerCase()),
   );
 
-  // Fast path: if all requested sources are already fresh (< 15 min) for this window, skip API calls!
-  if (!input.force) {
-    const existing = await getBrandWarehouseManifest(spaceId);
-    const entries = Object.values(existing.tables);
-    const nowMs = Date.now();
-    const hasFreshForSource = (src: string) =>
-      entries.some(
+  const existing = await getBrandWarehouseManifest(spaceId);
+  const existingEntries = Object.values(existing.tables);
+  if (!input.force && existingEntries.length > 0) {
+    const now = Date.now();
+    const allFresh = [...requestedSources].every((src) =>
+      existingEntries.some(
         (e) =>
           e.source === src &&
-          e.rowCount > 0 &&
-          nowMs - Date.parse(e.syncedAt) < DEFAULT_SYNC_TTL_MS &&
-          e.windowStart === windowStart,
-      );
-    if (entries.length > 0 && [...requestedSources].every(hasFreshForSource)) {
+          e.windowStart === windowStart &&
+          now - Date.parse(e.syncedAt) < FRESHNESS_TTL_MS,
+      ),
+    );
+    if (allFresh) {
       return {
         spaceId,
         windowStart,
@@ -476,7 +580,7 @@ export async function syncBrandWarehouse(
         days,
         skippedFresh: true,
         durationMs: Math.round((performance.now() - t0) * 10) / 10,
-        tables: entries.map((e) => ({
+        tables: existingEntries.map((e) => ({
           viewName: e.viewName,
           source: e.source,
           table: e.table,
@@ -489,17 +593,18 @@ export async function syncBrandWarehouse(
     }
   }
 
+  const helper = await createConnectorHelper(ctx);
   const tasks: Array<{ source: string; run: Promise<BrandTableManifestEntry[]> }> = [];
   if (requestedSources.has("posthog")) {
     tasks.push({
       source: "posthog",
-      run: syncPostHogToWarehouse(ctx, spaceId, days, windowStart, windowEnd),
+      run: syncPostHogToWarehouse(helper, spaceId, days, windowStart, windowEnd),
     });
   }
   if (requestedSources.has("meta") || requestedSources.has("zernio")) {
     tasks.push({
       source: "meta",
-      run: syncZernioMetaToWarehouse(ctx, days, windowStart, windowEnd),
+      run: syncZernioMetaToWarehouse(helper, spaceId, windowStart, windowEnd),
     });
   }
 
