@@ -6,6 +6,7 @@ import {
   computeCreativeAssetKey,
   enrichCreativeAsset,
   evaluateCreativeEnrichment,
+  extractOrthogonalMetadata,
   selectUnenrichedUniqueAssets,
 } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
@@ -160,12 +161,17 @@ async function loadExistingCreativeEnrichmentCache(
 ): Promise<Map<string, CreativeEnrichmentRecord>> {
   const cache = new Map<string, CreativeEnrichmentRecord>();
   try {
-    const res = await queryBrandWarehouseSql({
-      spaceId,
-      sql: "SELECT * FROM meta__creative_enrichments",
-      limit: 1000,
-    });
-    for (const r of res.rows) {
+    const allRows: Record<string, unknown>[] = [];
+    for (let page = 0; page < 10; page++) {
+      const res = await queryBrandWarehouseSql({
+        spaceId,
+        sql: `SELECT * FROM meta__creative_enrichments LIMIT 1000 OFFSET ${page * 1000}`,
+        limit: 1000,
+      });
+      allRows.push(...res.rows);
+      if (res.rows.length < 1000) break;
+    }
+    for (const r of allRows) {
       const assetKey = String(r.asset_key ?? "").trim();
       if (!assetKey) continue;
       cache.set(assetKey, {
@@ -1079,7 +1085,15 @@ async function syncZernioMetaToWarehouse(
   const adRows = adRawRows.map((r, idx) => {
     const asset = creativeInputs[idx]!;
     const assetKey = computeCreativeAssetKey(asset);
-    const enriched = enrichmentCache.get(assetKey) ?? enrichCreativeAsset(asset, { nowIso });
+    const cached = enrichmentCache.get(assetKey) ?? enrichCreativeAsset(asset, { nowIso });
+    const variantOrtho = extractOrthogonalMetadata(asset);
+    const enriched: CreativeEnrichmentRecord = {
+      ...cached,
+      adId: asset.adId,
+      format: variantOrtho.format !== "Unknown" ? variantOrtho.format : cached.format,
+      aspectRatio:
+        variantOrtho.aspectRatio !== "Unknown" ? variantOrtho.aspectRatio : cached.aspectRatio,
+    };
     const bd = extractMetaActionBreakdown(r);
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     evalCRecords.push({ ...enriched, spend });

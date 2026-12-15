@@ -122,6 +122,9 @@ const BARE_SINGLE_NAME_RE = /^[A-Z][a-z]{2,14}$/;
 const NON_ANGLE_GENERIC_WORD_RE =
   /^(?:general|evergreen|control|winner|winning|iteration|iter|variant|hook\d*|angle\d*|concept\d*|batch\d*|creative\d*|asset\d*|creator\d*|influencer\d*|bringback|relaunch|refresh|scale|scaling)$/i;
 
+const NON_CREATOR_DOMAIN_WORD_RE =
+  /^(?:performance|prevention|hormones?|clinician|multiply|health|blood|labs?|panel|doctor|doctors|member|members|women|men|annual|physical|biomarkers?|longevity|energy|sleep|fatigue|weight|normal|early|hidden|silent|compare|comparison|price|value|offer|promo|launch|measure|work|catch|told|check|score|ranking|results?|report|testing|tests?|clinic|medical|body|heart|brain|gut|aging|age|fitness|wellness|lifestyle|science|data|proof|review|reviews|story|stories|myth|truth|secret|mistake|warning|update|summer|winter|spring|fall|holiday)$/i;
+
 export function isNonAngleToken(raw: string, knownCreator?: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed) return true;
@@ -191,9 +194,10 @@ export function computeCreativeAssetKey(asset: CreativeAssetInput): string {
 
   const strippedName = asset.adName
     .toLowerCase()
+    .replace(/[\s_|/-]+/g, " ")
     .replace(/\b(?:9x16|4x5|1x1|16x9|v\d+|ver\d+|copy|final|broad|lal|cbo|abo)\b/g, " ")
     .replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\d{1,2}\b/g, " ")
-    .replace(/[\s_|/-]+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   return "nh:" + fnv1aHex(strippedName || asset.adId);
 }
@@ -254,7 +258,8 @@ export function extractOrthogonalMetadata(asset: CreativeAssetInput): Orthogonal
         !NON_ANGLE_FORMAT_RE.test(t) &&
         !NON_ANGLE_CODE_RE.test(t) &&
         !NON_ANGLE_GENERIC_WORD_RE.test(t) &&
-        !NON_ANGLE_OFFER_RE.test(t),
+        !NON_ANGLE_OFFER_RE.test(t) &&
+        !NON_CREATOR_DOMAIN_WORD_RE.test(t),
     );
     if (bareName) creator = bareName;
   }
