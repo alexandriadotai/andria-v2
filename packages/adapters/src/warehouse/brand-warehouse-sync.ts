@@ -449,11 +449,9 @@ async function syncPostHogToWarehouse(
           chosenProjectId: projectId ? String(projectId) : null,
         });
         if (mcpExecSlug) {
-          // PostHog's MCP exec tool takes { command: "..." } (shell-style CLI subcommands).
-          // Escape single quotes safely for CLI JSON argument.
-          const shSingleQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
-          const dailyCmd = `call query-run ${shSingleQuote(JSON.stringify({ query: { kind: "HogQLQuery", query: dailyHogql } }))}`;
-          const utmCmd = `call query-run ${shSingleQuote(JSON.stringify({ query: { kind: "HogQLQuery", query: utmHogql } }))}`;
+          // PostHog's MCP exec tool parses 'call <tool> <raw-json>' directly (no outer shell quotes).
+          const dailyCmd = `call query-run ${JSON.stringify({ query: { kind: "HogQLQuery", query: dailyHogql } })}`;
+          const utmCmd = `call query-run ${JSON.stringify({ query: { kind: "HogQLQuery", query: utmHogql } })}`;
           const batchRes = await helper.callTool(
             composioExec,
             {
@@ -629,22 +627,36 @@ async function syncZernioMetaToWarehouse(
     }
   }
   const socialAccounts = findRowsArray(socialPayload);
-  const metaSocial =
-    socialAccounts.find((a) =>
-      /facebook|meta|instagram/i.test(String(a.platform ?? a.provider ?? "")),
-    ) ?? socialAccounts[0];
-  const socialAccountId = metaSocial
-    ? String(metaSocial._id ?? metaSocial.id ?? metaSocial.accountId ?? metaSocial.account_id ?? "")
-    : "";
-
-  // 1b. Fetch Meta ad accounts using account_id
-  const accountsPayload = await callZernioOp(
-    "ad_accounts_list_ad_accounts",
-    directAcctId,
-    socialAccountId ? { account_id: socialAccountId } : {},
-    "zernio-accounts",
+  const fbFirst = socialAccounts.filter((a) =>
+    /facebook|meta/i.test(String(a.platform ?? a.provider ?? "")),
   );
-  const accounts = findRowsArray(accountsPayload);
+  const igNext = socialAccounts.filter(
+    (a) =>
+      /instagram/i.test(String(a.platform ?? a.provider ?? "")) && !fbFirst.includes(a),
+  );
+  const orderedSocial = [...fbFirst, ...igNext, ...socialAccounts.filter((a) => !fbFirst.includes(a) && !igNext.includes(a))];
+
+  // 1b. Fetch Meta ad accounts by trying eligible social accounts (facebook/meta before instagram) until one returns ad accounts
+  let socialAccountId = "";
+  let accounts: Record<string, unknown>[] = [];
+  for (const candidate of orderedSocial.slice(0, 6)) {
+    const cid = String(
+      candidate._id ?? candidate.id ?? candidate.accountId ?? candidate.account_id ?? "",
+    );
+    if (!cid) continue;
+    const payload = await callZernioOp(
+      "ad_accounts_list_ad_accounts",
+      directAcctId,
+      { account_id: cid },
+      "zernio-accounts",
+    ).catch(() => null);
+    const rows = findRowsArray(payload);
+    if (rows.length > 0) {
+      socialAccountId = cid;
+      accounts = rows;
+      break;
+    }
+  }
   const account = accounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? accounts[0];
   const accountId = account ? String(account.id ?? account.accountId ?? account._id ?? "") : "";
   getLogger().info("brand_warehouse.zernio_accounts", {
