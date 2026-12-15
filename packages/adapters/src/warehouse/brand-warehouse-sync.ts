@@ -137,10 +137,25 @@ function classifyAdRow(row: Record<string, unknown>): Record<string, unknown> {
 
 function unwrapMcpPayload(raw: unknown): unknown {
   if (typeof raw === "string") {
+    const cleaned = raw.replace(/<taxonomy_warnings>[\s\S]*?<\/taxonomy_warnings>\s*/gi, "").trim();
     try {
-      return JSON.parse(raw);
+      return JSON.parse(cleaned);
     } catch {
-      return raw;
+      const objIdx = cleaned.indexOf("{");
+      const arrIdx = cleaned.indexOf("[");
+      const start =
+        objIdx >= 0 && arrIdx >= 0 ? Math.min(objIdx, arrIdx) : Math.max(objIdx, arrIdx);
+      if (start >= 0) {
+        const end = Math.max(cleaned.lastIndexOf("}"), cleaned.lastIndexOf("]"));
+        if (end > start) {
+          try {
+            return JSON.parse(cleaned.slice(start, end + 1));
+          } catch {
+            // fall through
+          }
+        }
+      }
+      return cleaned;
     }
   }
   if (raw && typeof raw === "object") {
@@ -710,21 +725,56 @@ async function syncZernioMetaToWarehouse(
     const spentA = Number(a.amount_spent ?? a.spend ?? 0) || 0;
     return spentB - spentA;
   });
-  const account =
-    rankedAccounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? rankedAccounts[0];
-  const accountId = account ? String(account.id ?? account.accountId ?? account._id ?? "") : "";
+  const rangeArgs: Record<string, unknown> = {
+    since: windowStart,
+    until: windowEnd,
+  };
+  const candidateAccountIds = rankedAccounts
+    .map((a) => String(a.id ?? a.accountId ?? a._id ?? ""))
+    .filter(Boolean)
+    .slice(0, 12);
+  if (candidateAccountIds.length === 0) return [];
+
+  // Probe account-level totals in parallel across active ad accounts so multi-account spaces
+  // automatically pick the ad account with real spend in the requested window.
+  let accountId = candidateAccountIds[0]!;
+  let preFetchedTotalRows: Record<string, unknown>[] | null = null;
+  if (candidateAccountIds.length > 1) {
+    const probes = await Promise.all(
+      candidateAccountIds.map(async (id) => {
+        const res = await callZernioOp(
+          "ad_insights_query_ad_insights",
+          directInsightsId,
+          {
+            ...(socialAccountId ? { account_id: socialAccountId } : {}),
+            objectId: id,
+            level: "account",
+            ...rangeArgs,
+            fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
+            limit: 50,
+          },
+          "zernio-probe",
+        ).catch(() => null);
+        const rows = findRowsArray(res);
+        const spend = rows.reduce((s, r) => s + (Number(r.spend ?? 0) || 0), 0);
+        return { id, rows, spend };
+      }),
+    );
+    probes.sort((a, b) => b.spend - a.spend);
+    if (probes[0] && (probes[0].spend > 0 || probes[0].rows.length > 0)) {
+      accountId = probes[0].id;
+      preFetchedTotalRows = probes[0].rows;
+    }
+  }
   getLogger().info("brand_warehouse.zernio_accounts", {
     "space.id": spaceId,
     socialAccountId: socialAccountId || null,
     adAccountId: accountId || null,
     adAccountCount: accounts.length,
+    probedSpend: preFetchedTotalRows
+      ? preFetchedTotalRows.reduce((s, r) => s + (Number(r.spend ?? 0) || 0), 0)
+      : null,
   });
-  if (!accountId) return [];
-
-  const rangeArgs: Record<string, unknown> = {
-    since: windowStart,
-    until: windowEnd,
-  };
 
   const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
     const all: Record<string, unknown>[] = [];
@@ -764,19 +814,28 @@ async function syncZernioMetaToWarehouse(
   };
 
   const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
-    callZernioOp(
-      "ad_insights_query_ad_insights",
-      directInsightsId,
-      {
-        ...(socialAccountId ? { account_id: socialAccountId } : {}),
-        objectId: accountId,
-        level: "account",
-        ...rangeArgs,
-        fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
-        limit: 50,
-      },
-      "zernio-acct-totals",
-    ).catch(() => null),
+    preFetchedTotalRows
+      ? Promise.resolve(preFetchedTotalRows)
+      : callZernioOp(
+          "ad_insights_query_ad_insights",
+          directInsightsId,
+          {
+            ...(socialAccountId ? { account_id: socialAccountId } : {}),
+            objectId: accountId,
+            level: "account",
+            ...rangeArgs,
+            fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
+            limit: 50,
+          },
+          "zernio-acct-totals",
+        ).catch((err) => {
+          getLogger().warn("brand_warehouse.zernio_insights_err", {
+            "space.id": spaceId,
+            adAccountId: accountId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+          return null;
+        }),
     fetchAllAdPages(),
     callZernioOp(
       "ad_insights_query_ad_insights",
