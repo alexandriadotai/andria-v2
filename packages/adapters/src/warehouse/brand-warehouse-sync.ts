@@ -417,7 +417,22 @@ async function syncPostHogToWarehouse(
         );
         const projEntries = unwrapComposioBatch(projRes);
         const projRows = findRowsArray(projEntries[0] ?? projRes);
-        const projectId = projRows[0]?.id ?? projRows[0]?.project_id;
+        const pinnedProjId = process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim();
+        const chosenProj =
+          (pinnedProjId
+            ? projRows.find((r) => String(r.id ?? r.project_id ?? "") === pinnedProjId)
+            : undefined) ??
+          (projRows.length === 1 ? projRows[0] : undefined) ??
+          projRows.find((r) => /superpower/i.test(String(r.name ?? ""))) ??
+          projRows[0];
+        const projectId = chosenProj?.id ?? chosenProj?.project_id;
+        getLogger().info("brand_warehouse.posthog_composio_diag", {
+          "space.id": spaceId,
+          listProjSlug,
+          querySlug,
+          projCount: projRows.length,
+          chosenProjectId: projectId ? String(projectId) : null,
+        });
         if (projectId !== undefined && projectId !== null) {
           const batchRes = await helper.callTool(
             composioExec,
@@ -448,8 +463,11 @@ async function syncPostHogToWarehouse(
             composioSynced = dailyRows.length > 0 || utmRows.length > 0;
           }
         }
-      } catch {
-        // Fall through to optional Space-pinned env fallback if configured.
+      } catch (err) {
+        getLogger().warn("brand_warehouse.posthog_composio_failed", {
+          "space.id": spaceId,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
 
@@ -505,11 +523,13 @@ async function syncZernioMetaToWarehouse(
   windowStart: string,
   windowEnd: string,
 ): Promise<BrandTableManifestEntry[]> {
-  const [acctSearch, insightsSearch, dynamicExecSearch] = await Promise.all([
+  const [acctSearch, insightsSearch, dynamicExecSearch, zernioServerSearch] = await Promise.all([
     helper.searchInstalled("ad_accounts_list_ad_accounts", "zernio-acct"),
     helper.searchInstalled("ad_insights_query_ad_insights", "zernio-insights"),
     helper.searchInstalled("execute_tool", "zernio-dynamic"),
+    helper.searchInstalled("zernio", "zernio-server"),
   ]);
+  const allExecCandidates = [...zernioServerSearch, ...dynamicExecSearch];
   const resolveId = (list: Record<string, unknown>[], needle: string): string => {
     const match = list.find((t) =>
       `${t.id ?? ""} ${t.name ?? ""} ${t.routeToolName ?? ""}`
@@ -521,7 +541,7 @@ async function syncZernioMetaToWarehouse(
   const directAcctId = resolveId(acctSearch, "ad_accounts_list_ad_accounts");
   const directInsightsId = resolveId(insightsSearch, "ad_insights_query_ad_insights");
   // Zernio's MCP server exposes its own dynamic catalog gateway (execute_tool) when top-level ops aren't listed directly.
-  const zernioExecEntry = dynamicExecSearch.find((t) => {
+  const zernioExecEntry = allExecCandidates.find((t) => {
     const text = `${t.id ?? ""} ${t.name ?? ""} ${t.group ?? ""} ${t.description ?? ""}`.toLowerCase();
     return (
       text.includes("execute_tool") &&
@@ -543,6 +563,14 @@ async function syncZernioMetaToWarehouse(
     return helper.executeInstalled(zernioExecId, { name: opName, arguments: args }, suffix);
   };
 
+  getLogger().info("brand_warehouse.zernio_diag", {
+    "space.id": spaceId,
+    directAcctId: directAcctId || null,
+    directInsightsId: directInsightsId || null,
+    zernioExecId: zernioExecId || null,
+    candidateCount: allExecCandidates.length,
+    discoveredSample: helper.tools.slice(0, 12).map((t) => t.name),
+  });
   if (!directAcctId && !zernioExecId) return [];
 
   const accountsPayload = await callZernioOp(
