@@ -123,4 +123,20 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       "SELECT * FROM meta__ad_insights",
     );
   });
+
+  it("preserves every table under concurrent parallel writes without losing metadata", async () => {
+    await Promise.all([
+      writeBrandParquetTable({ spaceId: "brand-par", source: "meta", table: "t1", baseDir, rows: [{ v: 1 }] }),
+      writeBrandParquetTable({ spaceId: "brand-par", source: "meta", table: "t2", baseDir, rows: [{ v: 2 }] }),
+      writeBrandParquetTable({ spaceId: "brand-par", source: "posthog", table: "t3", baseDir, rows: [{ v: 3 }] }),
+      writeBrandParquetTable({ spaceId: "brand-par", source: "posthog", table: "t4", baseDir, rows: [{ v: 4 }] }),
+    ]);
+    const manifest = await getBrandWarehouseManifest("brand-par", baseDir);
+    expect(Object.keys(manifest.tables).sort()).toEqual([
+      "meta__t1",
+      "meta__t2",
+      "posthog__t3",
+      "posthog__t4",
+    ]);
+  });
 });

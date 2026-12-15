@@ -136,7 +136,7 @@ function findRowsArray(payload: unknown): Record<string, unknown>[] {
   }
   if (!payload || typeof payload !== "object") return [];
   const obj = payload as Record<string, unknown>;
-  for (const key of ["data", "insights", "ads", "accounts", "adAccounts", "items", "results", "rows"]) {
+  for (const key of ["tools", "data", "insights", "ads", "accounts", "adAccounts", "items", "results", "rows"]) {
     const candidate = obj[key];
     if (Array.isArray(candidate)) {
       return candidate.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"));
@@ -154,12 +154,19 @@ async function runConnectorTool(
   tool: string,
   args: Record<string, unknown>,
   execSuffix: string,
+  connectorId = "installed",
 ): Promise<unknown> {
   if (!ctx.deps.connector) throw new Error("No connector runtime available.");
   const allowedContext = await withAllowedConnections(ctx.deps.prisma, ctx.context);
   let out: unknown;
   for await (const event of ctx.deps.connector.execute(
-    { tool, args, executionId: `warehouse-${ctx.run.id}-${execSuffix}`, withApp: false },
+    {
+      tool,
+      args,
+      route: { connectorId, toolName: tool },
+      executionId: `warehouse-${ctx.run.id}-${execSuffix}`,
+      withApp: false,
+    },
     allowedContext,
   )) {
     if (event.type === "result") out = event.data;
@@ -301,38 +308,64 @@ async function syncZernioMetaToWarehouse(
   if (!accountId) return [];
 
   const dateRange = { since: windowStart, until: windowEnd };
-  const datePreset = days <= 7 ? "last_7d" : days <= 14 ? "last_14d" : "last_30d";
+  // Use explicit since/until dates so any lookback (7d, 14d, 30d, 90d) matches the exact manifest window.
+  const rangeArgs: Record<string, unknown> = {
+    since: windowStart,
+    until: windowEnd,
+  };
 
-  // 2. Pull account-level totals AND ad-level full insights in PARALLEL (no LLM turns!)
-  const [accountTotalsRaw, adPage1Raw, dailyRaw] = await Promise.all([
+  const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
+    const all: Record<string, unknown>[] = [];
+    let after: string | undefined;
+    for (let page = 1; page <= 10; page++) {
+      const pageRaw = await callZernio(
+        "ad_insights_query_ad_insights",
+        {
+          objectId: accountId,
+          level: "ad",
+          ...rangeArgs,
+          fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+          limit: 100,
+          ...(after ? { after } : {}),
+        },
+        `ads-p${page}`,
+      ).catch(() => null);
+      const rows = findRowsArray(pageRaw);
+      all.push(...rows);
+      const obj = pageRaw && typeof pageRaw === "object" ? (pageRaw as Record<string, unknown>) : null;
+      const paging = obj?.paging && typeof obj.paging === "object" ? (obj.paging as Record<string, unknown>) : null;
+      const cursors = paging?.cursors && typeof paging.cursors === "object" ? (paging.cursors as Record<string, unknown>) : null;
+      const nextCursor =
+        (typeof cursors?.after === "string" && cursors.after) ||
+        (typeof obj?.nextCursor === "string" && obj.nextCursor) ||
+        (typeof obj?.after === "string" && obj.after) ||
+        "";
+      if (!nextCursor || rows.length < 100 || nextCursor === after) break;
+      after = nextCursor;
+    }
+    return all;
+  };
+
+  // 2. Pull account-level totals, full paginated ad-level insights, and daily series in PARALLEL.
+  const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
     callZernio(
       "ad_insights_query_ad_insights",
       {
         objectId: accountId,
         level: "account",
-        datePreset,
+        ...rangeArgs,
         fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
         limit: 50,
       },
       "acct-totals",
     ).catch(() => null),
-    callZernio(
-      "ad_insights_query_ad_insights",
-      {
-        objectId: accountId,
-        level: "ad",
-        datePreset,
-        fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-        limit: 100,
-      },
-      "ads-p1",
-    ).catch(() => null),
+    fetchAllAdPages(),
     callZernio(
       "ad_insights_query_ad_insights",
       {
         objectId: accountId,
         level: "account",
-        datePreset,
+        ...rangeArgs,
         timeIncrement: "1",
         fields: "spend,impressions,clicks,actions,date_start,date_stop",
         limit: 100,
@@ -355,7 +388,7 @@ async function syncZernioMetaToWarehouse(
         : null,
   }));
 
-  const adRows = findRowsArray(adPage1Raw).map(classifyAdRow);
+  const adRows = adRawRows.map(classifyAdRow);
   const dailyRows = findRowsArray(dailyRaw).map((r) => ({
     date_start: String(r.date_start ?? ""),
     date_stop: String(r.date_stop ?? ""),
@@ -460,7 +493,7 @@ export async function syncBrandWarehouse(
   if (requestedSources.has("posthog")) {
     tasks.push({
       source: "posthog",
-      run: syncPostHogToWarehouse(spaceId, days, windowStart, windowEnd),
+      run: syncPostHogToWarehouse(ctx, spaceId, days, windowStart, windowEnd),
     });
   }
   if (requestedSources.has("meta") || requestedSources.has("zernio")) {

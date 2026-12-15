@@ -8,7 +8,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
     name: SYNC_BRAND_WAREHOUSE_TOOL,
     description:
       "Deterministically sync connected analytics sources (e.g. Meta Ads via Zernio, PostHog conversions) in parallel into this brand's isolated embedded DuckDB + Parquet warehouse. Instant (<10ms) when already fresh within 15 minutes; otherwise pulls all sources in parallel without LLM pagination.",
-    parameters: {
+    inputSchema: {
       type: "object",
       properties: {
         sources: {
@@ -33,7 +33,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
     name: QUERY_BRAND_WAREHOUSE_TOOL,
     description:
       "Execute a read-only DuckDB SQL query (SELECT / WITH / DESCRIBE / SHOW) against this brand's physically isolated Parquet tables in milliseconds. Returns exact SQL aggregations, row counts, and table freshness metadata.",
-    parameters: {
+    inputSchema: {
       type: "object",
       required: ["sql"],
       properties: {

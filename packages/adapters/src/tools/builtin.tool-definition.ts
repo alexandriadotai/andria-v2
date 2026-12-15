@@ -39,6 +39,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   ...personalCalendarTools,
   phoneAppUsageTool,
   readUsageTool,
+  ...brandWarehouseTools,
   ...fleetTools,
 ];
 

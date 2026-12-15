@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -121,24 +121,45 @@ async function loadDuckDb() {
 }
 
 async function readManifestFile(warehouseDir: string, spaceId: string): Promise<BrandWarehouseManifest> {
-  const manifestPath = path.join(warehouseDir, "manifest.json");
+  const tablesRoot = path.join(warehouseDir, "tables");
+  const tables: Record<string, BrandTableManifestEntry> = {};
+  let latestMs = 0;
   try {
-    const raw = await readFile(manifestPath, "utf8");
-    const parsed = JSON.parse(raw) as BrandWarehouseManifest;
-    if (parsed && typeof parsed === "object" && parsed.tables && typeof parsed.tables === "object") {
-      return parsed;
+    const sourceDirs = await readdir(tablesRoot, { withFileTypes: true });
+    for (const sDir of sourceDirs) {
+      if (!sDir.isDirectory()) continue;
+      const dirPath = path.join(tablesRoot, sDir.name);
+      const files = await readdir(dirPath);
+      for (const file of files) {
+        if (!file.endsWith(".meta.json")) continue;
+        try {
+          const raw = await readFile(path.join(dirPath, file), "utf8");
+          const entry = JSON.parse(raw) as BrandTableManifestEntry;
+          if (entry && typeof entry.viewName === "string" && typeof entry.parquetPath === "string") {
+            tables[entry.viewName] = entry;
+            const ms = Date.parse(entry.syncedAt);
+            if (Number.isFinite(ms) && ms > latestMs) latestMs = ms;
+          }
+        } catch {
+          // Ignore malformed/in-flight temp metadata files.
+        }
+      }
     }
   } catch {
-    // Missing or unreadable manifest starts fresh.
+    // Warehouse directory not created yet.
   }
-  return { spaceId, updatedAt: new Date(0).toISOString(), tables: {} };
+  return {
+    spaceId,
+    updatedAt: latestMs > 0 ? new Date(latestMs).toISOString() : new Date(0).toISOString(),
+    tables,
+  };
 }
 
-async function writeManifestFile(warehouseDir: string, manifest: BrandWarehouseManifest): Promise<void> {
-  const manifestPath = path.join(warehouseDir, "manifest.json");
-  const tmpPath = `${manifestPath}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tmpPath, JSON.stringify(manifest, null, 2), "utf8");
-  await rename(tmpPath, manifestPath);
+async function writeTableMetaFile(sourceDir: string, safeTable: string, entry: BrandTableManifestEntry): Promise<void> {
+  const metaPath = path.join(sourceDir, `${safeTable}.meta.json`);
+  const tmpPath = path.join(sourceDir, `.${safeTable}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.meta.tmp`);
+  await writeFile(tmpPath, JSON.stringify(entry, null, 2), "utf8");
+  await rename(tmpPath, metaPath);
 }
 
 export async function getBrandWarehouseManifest(
@@ -217,10 +238,7 @@ export async function writeBrandParquetTable(input: {
     ...(input.windowEnd ? { windowEnd: input.windowEnd } : {}),
   };
 
-  const manifest = await readManifestFile(warehouseDir, input.spaceId);
-  manifest.updatedAt = syncedAt;
-  manifest.tables[viewName] = entry;
-  await writeManifestFile(warehouseDir, manifest);
+  await writeTableMetaFile(sourceDir, safeTable, entry);
   return entry;
 }
 
