@@ -361,7 +361,77 @@ async function syncPostHogToWarehouse(
     dailyRows = parseHogqlMcpResult(dailyRaw);
     utmRows = parseHogqlMcpResult(utmRaw);
   } else {
-    // 2. Fallback: explicit Space-pinned env key (only if ANDRIA_POSTHOG_SPACE_ID matches this Space)
+    // 2. Composio PostHog connection (Space-authorized via COMPOSIO_SEARCH_TOOLS + COMPOSIO_MULTI_EXECUTE_TOOL)
+    const composioSearch = helper.tools.find((t) => t.name === "COMPOSIO_SEARCH_TOOLS");
+    const composioExec = helper.tools.find((t) => t.name === "COMPOSIO_MULTI_EXECUTE_TOOL");
+    let composioSynced = false;
+    if (composioSearch && composioExec) {
+      try {
+        const found = await helper.callTool(
+          composioSearch,
+          { queries: [{ use_case: "posthog list projects and run hogql query" }] },
+          "posthog-composio-search",
+        );
+        const rawStr = JSON.stringify(found ?? "");
+        const slugMatches = [...rawStr.matchAll(/POSTHOG_[A-Z0-9_]+/g)].map((m) => m[0]);
+        const uniqueSlugs = [...new Set(slugMatches)];
+        const listProjSlug =
+          uniqueSlugs.find((s) => /PROJECTS?_LIST|LIST_PROJECTS|RETRIEVE_PROJECTS/i.test(s)) ??
+          "POSTHOG_RETRIEVE_PROJECTS_LIST";
+        const querySlug =
+          uniqueSlugs.find((s) => /CREATE_PROJECT_QUERY|QUERY_CREATE|RUN_QUERY/i.test(s)) ??
+          "POSTHOG_CREATE_PROJECT_QUERY";
+
+        const projRes = await helper.callTool(
+          composioExec,
+          { tools: [{ tool_slug: listProjSlug, arguments: {} }] },
+          "posthog-composio-projects",
+        );
+        const projRows = findRowsArray(projRes);
+        const projectId = projRows[0]?.id ?? projRows[0]?.project_id;
+        if (projectId !== undefined && projectId !== null) {
+          const batchRes = await helper.callTool(
+            composioExec,
+            {
+              tools: [
+                {
+                  tool_slug: querySlug,
+                  arguments: {
+                    project_id: String(projectId),
+                    query: { kind: "HogQLQuery", query: dailyHogql },
+                  },
+                },
+                {
+                  tool_slug: querySlug,
+                  arguments: {
+                    project_id: String(projectId),
+                    query: { kind: "HogQLQuery", query: utmHogql },
+                  },
+                },
+              ],
+            },
+            "posthog-composio-hogql",
+          );
+          const batchObj =
+            batchRes && typeof batchRes === "object" ? (batchRes as Record<string, unknown>) : null;
+          const resultsArr = Array.isArray(batchObj?.results)
+            ? batchObj.results
+            : Array.isArray((batchObj?.data as Record<string, unknown> | undefined)?.results)
+              ? ((batchObj?.data as Record<string, unknown>).results as unknown[])
+              : [];
+          if (resultsArr.length >= 2) {
+            dailyRows = parseHogqlMcpResult(resultsArr[0]);
+            utmRows = parseHogqlMcpResult(resultsArr[1]);
+            composioSynced = dailyRows.length > 0 || utmRows.length > 0;
+          }
+        }
+      } catch {
+        // Fall through to optional Space-pinned env fallback if configured.
+      }
+    }
+
+    if (!composioSynced) {
+    // 3. Fallback: explicit Space-pinned env key (only if ANDRIA_POSTHOG_SPACE_ID matches this Space)
     const pinnedSpaceId = process.env.ANDRIA_POSTHOG_SPACE_ID?.trim();
     const apiKey = process.env.ANDRIA_POSTHOG_API_KEY?.trim();
     if (!apiKey || !pinnedSpaceId || pinnedSpaceId !== spaceId) return [];
@@ -382,6 +452,7 @@ async function syncPostHogToWarehouse(
       return parseHogqlMcpResult(await r.json());
     };
     [dailyRows, utmRows] = await Promise.all([runHttp(dailyHogql), runHttp(utmHogql)]);
+    }
   }
 
   const [t1, t2] = await Promise.all([
@@ -429,7 +500,12 @@ async function syncZernioMetaToWarehouse(
   // Zernio's MCP server exposes its own dynamic catalog gateway (execute_tool) when top-level ops aren't listed directly.
   const zernioExecEntry = dynamicExecSearch.find((t) => {
     const text = `${t.id ?? ""} ${t.name ?? ""} ${t.group ?? ""} ${t.description ?? ""}`.toLowerCase();
-    return text.includes("execute_tool") && !text.includes("installed_execute_tool");
+    return (
+      text.includes("execute_tool") &&
+      !text.includes("installed_execute_tool") &&
+      !text.includes("composio") &&
+      !text.includes("multi_execute")
+    );
   });
   const zernioExecId = String(zernioExecEntry?.id ?? zernioExecEntry?.name ?? "");
 
