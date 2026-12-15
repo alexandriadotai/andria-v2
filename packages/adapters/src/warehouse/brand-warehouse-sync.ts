@@ -288,8 +288,39 @@ async function createConnectorHelper(ctx: RunContext): Promise<DiscoveredConnect
   return { allowedContext, tools: discovered, callTool, searchInstalled, executeInstalled };
 }
 
+function parseMarkdownPipeTable(text: string): Record<string, unknown>[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("|") && l.endsWith("|"));
+  if (lines.length < 3) return [];
+  const splitRow = (line: string) =>
+    line
+      .slice(1, -1)
+      .split("|")
+      .map((c) => c.trim());
+  const headers = splitRow(lines[0]!);
+  if (!headers.length || !/^\|?[\s:-]+(\|[\s:-]+)*\|?$/.test(lines[1]!)) return [];
+  const rows: Record<string, unknown>[] = [];
+  for (const line of lines.slice(2)) {
+    const cells = splitRow(line);
+    const row: Record<string, unknown> = {};
+    for (let i = 0; i < headers.length; i++) {
+      const h = headers[i]!;
+      const rawVal = cells[i] ?? "";
+      const numVal = rawVal !== "" && /^-?\d+(?:\.\d+)?$/.test(rawVal) ? Number(rawVal) : rawVal;
+      row[h] = numVal;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
 function parseHogqlMcpResult(raw: unknown): Record<string, unknown>[] {
   const unwrapped = unwrapMcpPayload(raw);
+  if (typeof unwrapped === "string") {
+    return parseMarkdownPipeTable(unwrapped);
+  }
   if (!unwrapped || typeof unwrapped !== "object") return [];
   const obj = unwrapped as Record<string, unknown>;
   const cols = Array.isArray(obj.columns) ? obj.columns.map(String) : [];
@@ -496,7 +527,7 @@ async function syncPostHogToWarehouse(
               getLogger().info("brand_warehouse.posthog_exec_shape", {
                 "space.id": spaceId,
                 entryCount: batchEntries.length,
-                preview: JSON.stringify(batchEntries[0] ?? null).slice(0, 500),
+                preview: JSON.stringify(batchEntries[0] ?? null).slice(-500),
               });
             }
           }
@@ -542,7 +573,7 @@ async function syncPostHogToWarehouse(
               getLogger().info("brand_warehouse.posthog_exec_shape", {
                 "space.id": spaceId,
                 entryCount: batchEntries.length,
-                preview: JSON.stringify(batchEntries[0] ?? null).slice(0, 500),
+                preview: JSON.stringify(batchEntries[0] ?? null).slice(-500),
               });
             }
           }
@@ -725,9 +756,10 @@ async function syncZernioMetaToWarehouse(
     const spentA = Number(a.amount_spent ?? a.spend ?? 0) || 0;
     return spentB - spentA;
   });
+  const datePreset =
+    days <= 7 ? "last_7d" : days <= 14 ? "last_14d" : days <= 30 ? "last_30d" : "last_90d";
   const rangeArgs: Record<string, unknown> = {
-    since: windowStart,
-    until: windowEnd,
+    date_preset: datePreset,
   };
   const candidateAccountIds = rankedAccounts
     .map((a) => String(a.id ?? a.accountId ?? a._id ?? ""))
