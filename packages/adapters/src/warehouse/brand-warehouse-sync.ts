@@ -145,6 +145,7 @@ function unwrapMcpPayload(raw: unknown): unknown {
   }
   if (raw && typeof raw === "object") {
     const obj = raw as Record<string, unknown>;
+    if (obj.structuredContent !== undefined) return unwrapMcpPayload(obj.structuredContent);
     if (Array.isArray(obj.content)) {
       const textPart = obj.content.find(
         (p) => p && typeof p === "object" && typeof (p as Record<string, unknown>).text === "string",
@@ -228,9 +229,23 @@ async function createConnectorHelper(ctx: RunContext): Promise<DiscoveredConnect
   const execTool = discovered.find((t) => t.name === "installed_execute_tool");
 
   const searchInstalled = async (query: string, suffix: string): Promise<Record<string, unknown>[]> => {
-    if (!searchTool) return [];
-    const res = await callTool(searchTool, { query }, `search-${suffix}`);
-    return findRowsArray(res);
+    const q = query.toLowerCase();
+    // 1. Check directly advertised tools (e.g. OAuth MCP connections or un-wrapped installed tools)
+    const directMatches: Record<string, unknown>[] = discovered
+      .filter((t) => {
+        if (t.name === "installed_search_tools" || t.name === "installed_execute_tool") return false;
+        const hay = `${t.name} ${t.route?.toolName ?? ""} ${t.route?.catalogGroup ?? ""} ${t.description ?? ""}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .map((t) => ({ id: t.name, name: t.name, routeToolName: t.route?.toolName ?? t.name }));
+
+    // 2. Also query lazy installed catalog when present
+    let catalogMatches: Record<string, unknown>[] = [];
+    if (searchTool) {
+      const res = await callTool(searchTool, { query }, `search-${suffix}`).catch(() => null);
+      catalogMatches = findRowsArray(res);
+    }
+    return [...directMatches, ...catalogMatches];
   };
 
   const executeInstalled = async (
@@ -238,11 +253,11 @@ async function createConnectorHelper(ctx: RunContext): Promise<DiscoveredConnect
     args: Record<string, unknown>,
     suffix: string,
   ): Promise<unknown> => {
-    // Prefer direct discovered tool if already promoted; otherwise call via installed_execute_tool
+    // Prefer direct discovered tool (handles both OAuth MCP and directly exposed installed tools)
     const direct = discovered.find((t) => t.name === toolId || t.route?.toolName === toolId);
     if (direct) return callTool(direct, args, suffix);
     if (!execTool) throw new Error(`Tool ${toolId} not available in installed connectors.`);
-    return callTool(execTool, { toolId, arguments: args }, suffix);
+    return callTool(execTool, { id: toolId, arguments: args }, suffix);
   };
 
   return { allowedContext, tools: discovered, callTool, searchInstalled, executeInstalled };
@@ -386,21 +401,47 @@ async function syncZernioMetaToWarehouse(
   windowStart: string,
   windowEnd: string,
 ): Promise<BrandTableManifestEntry[]> {
-  const [acctSearch, insightsSearch] = await Promise.all([
+  const [acctSearch, insightsSearch, dynamicExecSearch] = await Promise.all([
     helper.searchInstalled("ad_accounts_list_ad_accounts", "zernio-acct"),
     helper.searchInstalled("ad_insights_query_ad_insights", "zernio-insights"),
+    helper.searchInstalled("execute_tool", "zernio-dynamic"),
   ]);
   const resolveId = (list: Record<string, unknown>[], needle: string): string => {
     const match = list.find((t) =>
-      `${t.id ?? ""} ${t.name ?? ""}`.toLowerCase().includes(needle.toLowerCase()),
+      `${t.id ?? ""} ${t.name ?? ""} ${t.routeToolName ?? ""}`
+        .toLowerCase()
+        .includes(needle.toLowerCase()),
     );
     return String(match?.id ?? match?.name ?? "");
   };
-  const acctToolId = resolveId(acctSearch, "ad_accounts_list_ad_accounts");
-  const insightsToolId = resolveId(insightsSearch, "ad_insights_query_ad_insights");
-  if (!acctToolId || !insightsToolId) return [];
+  const directAcctId = resolveId(acctSearch, "ad_accounts_list_ad_accounts");
+  const directInsightsId = resolveId(insightsSearch, "ad_insights_query_ad_insights");
+  // Zernio's MCP server exposes its own dynamic catalog gateway (execute_tool) when top-level ops aren't listed directly.
+  const zernioExecEntry = dynamicExecSearch.find((t) => {
+    const text = `${t.id ?? ""} ${t.name ?? ""} ${t.group ?? ""} ${t.description ?? ""}`.toLowerCase();
+    return text.includes("execute_tool") && !text.includes("installed_execute_tool");
+  });
+  const zernioExecId = String(zernioExecEntry?.id ?? zernioExecEntry?.name ?? "");
 
-  const accountsPayload = await helper.executeInstalled(acctToolId, {}, "zernio-accounts");
+  const callZernioOp = async (
+    opName: string,
+    directId: string,
+    args: Record<string, unknown>,
+    suffix: string,
+  ): Promise<unknown> => {
+    if (directId) return helper.executeInstalled(directId, args, suffix);
+    if (!zernioExecId) throw new Error(`Zernio tool ${opName} unavailable`);
+    return helper.executeInstalled(zernioExecId, { name: opName, arguments: args }, suffix);
+  };
+
+  if (!directAcctId && !zernioExecId) return [];
+
+  const accountsPayload = await callZernioOp(
+    "ad_accounts_list_ad_accounts",
+    directAcctId,
+    {},
+    "zernio-accounts",
+  );
   const accounts = findRowsArray(accountsPayload);
   const account = accounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? accounts[0];
   const accountId = account ? String(account.id ?? account.accountId ?? account._id ?? "") : "";
@@ -415,20 +456,19 @@ async function syncZernioMetaToWarehouse(
     const all: Record<string, unknown>[] = [];
     let after: string | undefined;
     for (let page = 1; page <= 10; page++) {
-      const pageRaw = await helper
-        .executeInstalled(
-          insightsToolId,
-          {
-            objectId: accountId,
-            level: "ad",
-            ...rangeArgs,
-            fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-            limit: 100,
-            ...(after ? { after } : {}),
-          },
-          `zernio-ads-p${page}`,
-        )
-        .catch(() => null);
+      const pageRaw = await callZernioOp(
+        "ad_insights_query_ad_insights",
+        directInsightsId,
+        {
+          objectId: accountId,
+          level: "ad",
+          ...rangeArgs,
+          fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+          limit: 100,
+          ...(after ? { after } : {}),
+        },
+        `zernio-ads-p${page}`,
+      ).catch(() => null);
       const rows = findRowsArray(pageRaw);
       all.push(...rows);
       const obj = pageRaw && typeof pageRaw === "object" ? (pageRaw as Record<string, unknown>) : null;
@@ -449,34 +489,32 @@ async function syncZernioMetaToWarehouse(
   };
 
   const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
-    helper
-      .executeInstalled(
-        insightsToolId,
-        {
-          objectId: accountId,
-          level: "account",
-          ...rangeArgs,
-          fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
-          limit: 50,
-        },
-        "zernio-acct-totals",
-      )
-      .catch(() => null),
+    callZernioOp(
+      "ad_insights_query_ad_insights",
+      directInsightsId,
+      {
+        objectId: accountId,
+        level: "account",
+        ...rangeArgs,
+        fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
+        limit: 50,
+      },
+      "zernio-acct-totals",
+    ).catch(() => null),
     fetchAllAdPages(),
-    helper
-      .executeInstalled(
-        insightsToolId,
-        {
-          objectId: accountId,
-          level: "account",
-          ...rangeArgs,
-          timeIncrement: "1",
-          fields: "spend,impressions,clicks,actions,date_start,date_stop",
-          limit: 100,
-        },
-        "zernio-acct-daily",
-      )
-      .catch(() => null),
+    callZernioOp(
+      "ad_insights_query_ad_insights",
+      directInsightsId,
+      {
+        objectId: accountId,
+        level: "account",
+        ...rangeArgs,
+        timeIncrement: "1",
+        fields: "spend,impressions,clicks,actions,date_start,date_stop",
+        limit: 100,
+      },
+      "zernio-acct-daily",
+    ).catch(() => null),
   ]);
 
   const accountTotalRows = findRowsArray(accountTotalsRaw).map((r) => ({
