@@ -449,9 +449,9 @@ async function syncPostHogToWarehouse(
           chosenProjectId: projectId ? String(projectId) : null,
         });
         if (mcpExecSlug) {
-          // PostHog's MCP exec tool parses 'call <tool> <raw-json>' directly (no outer shell quotes).
-          const dailyCmd = `call query-run ${JSON.stringify({ query: { kind: "HogQLQuery", query: dailyHogql } })}`;
-          const utmCmd = `call query-run ${JSON.stringify({ query: { kind: "HogQLQuery", query: utmHogql } })}`;
+          // PostHog's MCP exec tool parses 'call execute-sql <raw-json>' directly for HogQL.
+          const dailyCmd = `call execute-sql ${JSON.stringify({ query: dailyHogql })}`;
+          const utmCmd = `call execute-sql ${JSON.stringify({ query: utmHogql })}`;
           const batchRes = await helper.callTool(
             composioExec,
             {
@@ -639,25 +639,45 @@ async function syncZernioMetaToWarehouse(
   // 1b. Fetch Meta ad accounts by trying eligible social accounts (facebook/meta before instagram) until one returns ad accounts
   let socialAccountId = "";
   let accounts: Record<string, unknown>[] = [];
+  let lastAcctErr: unknown = null;
   for (const candidate of orderedSocial.slice(0, 6)) {
     const cid = String(
       candidate._id ?? candidate.id ?? candidate.accountId ?? candidate.account_id ?? "",
     );
     if (!cid) continue;
-    const payload = await callZernioOp(
-      "ad_accounts_list_ad_accounts",
-      directAcctId,
-      { account_id: cid },
-      "zernio-accounts",
-    ).catch(() => null);
-    const rows = findRowsArray(payload);
-    if (rows.length > 0) {
-      socialAccountId = cid;
-      accounts = rows;
-      break;
+    try {
+      const payload = await callZernioOp(
+        "ad_accounts_list_ad_accounts",
+        directAcctId,
+        { account_id: cid },
+        "zernio-accounts",
+      );
+      const rows = findRowsArray(payload);
+      if (rows.length > 0) {
+        socialAccountId = cid;
+        accounts = rows;
+        break;
+      }
+    } catch (err) {
+      lastAcctErr = err;
     }
   }
-  const account = accounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? accounts[0];
+  if (accounts.length === 0 && lastAcctErr) {
+    throw lastAcctErr instanceof Error ? lastAcctErr : new Error(String(lastAcctErr));
+  }
+  const isActiveAccount = (a: Record<string, unknown>) => {
+    const st = String(a.account_status ?? a.status ?? "").toLowerCase();
+    return st === "1" || st === "active" || st === "";
+  };
+  const rankedAccounts = [...accounts].sort((a, b) => {
+    const activeDiff = Number(isActiveAccount(b)) - Number(isActiveAccount(a));
+    if (activeDiff !== 0) return activeDiff;
+    const spentB = num(b.amount_spent ?? b.spend ?? 0);
+    const spentA = num(a.amount_spent ?? a.spend ?? 0);
+    return spentB - spentA;
+  });
+  const account =
+    rankedAccounts.find((a) => String(a.id ?? a.accountId ?? a._id ?? "")) ?? rankedAccounts[0];
   const accountId = account ? String(account.id ?? account.accountId ?? account._id ?? "") : "";
   getLogger().info("brand_warehouse.zernio_accounts", {
     "space.id": spaceId,
