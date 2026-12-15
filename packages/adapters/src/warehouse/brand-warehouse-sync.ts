@@ -362,8 +362,18 @@ async function syncPostHogToWarehouse(
     utmRows = parseHogqlMcpResult(utmRaw);
   } else {
     // 2. Composio PostHog connection (Space-authorized via COMPOSIO_SEARCH_TOOLS + COMPOSIO_MULTI_EXECUTE_TOOL)
-    const composioSearch = helper.tools.find((t) => t.name === "COMPOSIO_SEARCH_TOOLS");
-    const composioExec = helper.tools.find((t) => t.name === "COMPOSIO_MULTI_EXECUTE_TOOL");
+    const composioSearch = helper.tools.find(
+      (t) =>
+        t.name === "COMPOSIO_SEARCH_TOOLS" ||
+        t.route?.toolName === "COMPOSIO_SEARCH_TOOLS" ||
+        t.name.endsWith("COMPOSIO_SEARCH_TOOLS"),
+    );
+    const composioExec = helper.tools.find(
+      (t) =>
+        t.name === "COMPOSIO_MULTI_EXECUTE_TOOL" ||
+        t.route?.toolName === "COMPOSIO_MULTI_EXECUTE_TOOL" ||
+        t.name.endsWith("COMPOSIO_MULTI_EXECUTE_TOOL"),
+    );
     let composioSynced = false;
     if (composioSearch && composioExec) {
       try {
@@ -382,12 +392,31 @@ async function syncPostHogToWarehouse(
           uniqueSlugs.find((s) => /CREATE_PROJECT_QUERY|QUERY_CREATE|RUN_QUERY/i.test(s)) ??
           "POSTHOG_CREATE_PROJECT_QUERY";
 
+        const unwrapComposioBatch = (res: unknown): unknown[] => {
+          const obj = res && typeof res === "object" ? (res as Record<string, unknown>) : null;
+          const arr = Array.isArray(obj?.results)
+            ? obj.results
+            : Array.isArray((obj?.data as Record<string, unknown> | undefined)?.results)
+              ? ((obj?.data as Record<string, unknown>).results as unknown[])
+              : [];
+          return arr.map((entry) => {
+            if (!entry || typeof entry !== "object") return entry;
+            const e = entry as Record<string, unknown>;
+            const resp =
+              e.response && typeof e.response === "object"
+                ? (e.response as Record<string, unknown>)
+                : null;
+            return resp?.data ?? resp ?? e.data ?? e;
+          });
+        };
+
         const projRes = await helper.callTool(
           composioExec,
           { tools: [{ tool_slug: listProjSlug, arguments: {} }] },
           "posthog-composio-projects",
         );
-        const projRows = findRowsArray(projRes);
+        const projEntries = unwrapComposioBatch(projRes);
+        const projRows = findRowsArray(projEntries[0] ?? projRes);
         const projectId = projRows[0]?.id ?? projRows[0]?.project_id;
         if (projectId !== undefined && projectId !== null) {
           const batchRes = await helper.callTool(
@@ -412,16 +441,10 @@ async function syncPostHogToWarehouse(
             },
             "posthog-composio-hogql",
           );
-          const batchObj =
-            batchRes && typeof batchRes === "object" ? (batchRes as Record<string, unknown>) : null;
-          const resultsArr = Array.isArray(batchObj?.results)
-            ? batchObj.results
-            : Array.isArray((batchObj?.data as Record<string, unknown> | undefined)?.results)
-              ? ((batchObj?.data as Record<string, unknown>).results as unknown[])
-              : [];
-          if (resultsArr.length >= 2) {
-            dailyRows = parseHogqlMcpResult(resultsArr[0]);
-            utmRows = parseHogqlMcpResult(resultsArr[1]);
+          const batchEntries = unwrapComposioBatch(batchRes);
+          if (batchEntries.length >= 2) {
+            dailyRows = parseHogqlMcpResult(batchEntries[0]);
+            utmRows = parseHogqlMcpResult(batchEntries[1]);
             composioSynced = dailyRows.length > 0 || utmRows.length > 0;
           }
         }
