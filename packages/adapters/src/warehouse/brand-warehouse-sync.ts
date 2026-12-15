@@ -449,47 +449,17 @@ async function syncPostHogToWarehouse(
           chosenProjectId: projectId ? String(projectId) : null,
         });
         if (mcpExecSlug) {
-          const composioSchema = helper.tools.find(
-            (t) =>
-              t.name === "COMPOSIO_GET_TOOL_SCHEMAS" ||
-              t.route?.toolName === "COMPOSIO_GET_TOOL_SCHEMAS",
-          );
-          let toolKey = "tool_name";
-          let argsKey = "arguments";
-          if (composioSchema) {
-            const schemaRes = await helper
-              .callTool(composioSchema, { tool_slugs: [mcpExecSlug] }, "posthog-mcp-schema")
-              .catch(() => null);
-            const schemaText = JSON.stringify(schemaRes ?? "");
-            if (/"name"s*:/.test(schemaText) && !/"tool_name"s*:/.test(schemaText)) toolKey = "name";
-            else if (/"tool"s*:/.test(schemaText) && !/"tool_name"s*:/.test(schemaText)) toolKey = "tool";
-            if (/"params"s*:/.test(schemaText) && !/"arguments"s*:/.test(schemaText)) argsKey = "params";
-            else if (/"args"s*:/.test(schemaText) && !/"arguments"s*:/.test(schemaText)) argsKey = "args";
-            getLogger().info("brand_warehouse.posthog_mcp_schema", {
-              "space.id": spaceId,
-              toolKey,
-              argsKey,
-              schemaPreview: schemaText.slice(0, 400),
-            });
-          }
+          // PostHog's MCP exec tool takes { command: "..." } (shell-style CLI subcommands).
+          // Escape single quotes safely for CLI JSON argument.
+          const shSingleQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+          const dailyCmd = `query-run --query ${shSingleQuote(JSON.stringify({ kind: "HogQLQuery", query: dailyHogql }))}`;
+          const utmCmd = `query-run --query ${shSingleQuote(JSON.stringify({ kind: "HogQLQuery", query: utmHogql }))}`;
           const batchRes = await helper.callTool(
             composioExec,
             {
               tools: [
-                {
-                  tool_slug: mcpExecSlug,
-                  arguments: {
-                    [toolKey]: "query-run",
-                    [argsKey]: { query: { kind: "HogQLQuery", query: dailyHogql } },
-                  },
-                },
-                {
-                  tool_slug: mcpExecSlug,
-                  arguments: {
-                    [toolKey]: "query-run",
-                    [argsKey]: { query: { kind: "HogQLQuery", query: utmHogql } },
-                  },
-                },
+                { tool_slug: mcpExecSlug, arguments: { command: dailyCmd } },
+                { tool_slug: mcpExecSlug, arguments: { command: utmCmd } },
               ],
             },
             "posthog-composio-mcp-hogql",
@@ -647,14 +617,24 @@ async function syncZernioMetaToWarehouse(
   if (!directAcctId && !zernioExecId) return [];
 
   // 1a. Fetch connected Zernio social accounts to obtain account_id required by ad_accounts_list_ad_accounts
-  const socialPayload = await callZernioOp("accounts_list", "", {}, "zernio-social-accounts").catch(
-    () => null,
-  );
+  let socialPayload: unknown = null;
+  for (const op of ["accounts_list_accounts", "accounts_list", "profiles_list_profiles"]) {
+    socialPayload = await callZernioOp(op, "", {}, `zernio-${op}`).catch(() => null);
+    if (findRowsArray(socialPayload).length > 0) break;
+  }
+  if (findRowsArray(socialPayload).length === 0) {
+    const healthId = resolveId(allZernio, "show_account_health");
+    if (healthId) {
+      socialPayload = await helper.executeInstalled(healthId, {}, "zernio-health").catch(() => null);
+    }
+  }
   const socialAccounts = findRowsArray(socialPayload);
   const metaSocial =
-    socialAccounts.find((a) => /facebook|meta|instagram/i.test(String(a.platform ?? a.provider ?? ""))) ??
+    socialAccounts.find((a) => /facebook|meta/i.test(String(a.platform ?? a.provider ?? ""))) ??
     socialAccounts[0];
-  const socialAccountId = metaSocial ? String(metaSocial._id ?? metaSocial.id ?? "") : "";
+  const socialAccountId = metaSocial
+    ? String(metaSocial._id ?? metaSocial.id ?? metaSocial.accountId ?? metaSocial.account_id ?? "")
+    : "";
 
   // 1b. Fetch Meta ad accounts using account_id
   const accountsPayload = await callZernioOp(
@@ -688,7 +668,7 @@ async function syncZernioMetaToWarehouse(
         directInsightsId,
         {
           ...(socialAccountId ? { account_id: socialAccountId } : {}),
-          ad_account_id: accountId,
+          objectId: accountId,
           level: "ad",
           ...rangeArgs,
           fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
@@ -722,7 +702,7 @@ async function syncZernioMetaToWarehouse(
       directInsightsId,
       {
         ...(socialAccountId ? { account_id: socialAccountId } : {}),
-        ad_account_id: accountId,
+        objectId: accountId,
         level: "account",
         ...rangeArgs,
         fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
@@ -736,10 +716,10 @@ async function syncZernioMetaToWarehouse(
       directInsightsId,
       {
         ...(socialAccountId ? { account_id: socialAccountId } : {}),
-        ad_account_id: accountId,
+        objectId: accountId,
         level: "account",
         ...rangeArgs,
-        time_increment: "1",
+        timeIncrement: "1",
         fields: "spend,impressions,clicks,actions,date_start,date_stop",
         limit: 100,
       },
