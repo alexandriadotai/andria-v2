@@ -379,17 +379,23 @@ async function syncPostHogToWarehouse(
       try {
         const found = await helper.callTool(
           composioSearch,
-          { queries: [{ use_case: "posthog list projects and run hogql query" }] },
+          {
+            queries: [
+              { use_case: "posthog run hogql sql query in project" },
+              { use_case: "posthog list projects" },
+            ],
+          },
           "posthog-composio-search",
         );
         const rawStr = JSON.stringify(found ?? "");
         const slugMatches = [...rawStr.matchAll(/POSTHOG_[A-Z0-9_]+/g)].map((m) => m[0]);
         const uniqueSlugs = [...new Set(slugMatches)];
-        const listProjSlug =
-          uniqueSlugs.find((s) => /PROJECTS?_LIST|LIST_PROJECTS|RETRIEVE_PROJECTS/i.test(s)) ??
-          "POSTHOG_RETRIEVE_PROJECTS_LIST";
+        const listProjSlug = uniqueSlugs.find((s) =>
+          /PROJECTS?_LIST|LIST_PROJECTS|RETRIEVE_PROJECTS|GET_PROJECTS/i.test(s),
+        );
         const querySlug =
-          uniqueSlugs.find((s) => /CREATE_PROJECT_QUERY|QUERY_CREATE|RUN_QUERY/i.test(s)) ??
+          uniqueSlugs.find((s) => /CREATE_QUERY|PROJECT_QUERY|QUERY_CREATE|RUN_QUERY|HOGQL/i.test(s)) ??
+          uniqueSlugs.find((s) => /QUERY/i.test(s)) ??
           "POSTHOG_CREATE_PROJECT_QUERY";
 
         const unwrapComposioBatch = (res: unknown): unknown[] => {
@@ -410,27 +416,30 @@ async function syncPostHogToWarehouse(
           });
         };
 
-        const projRes = await helper.callTool(
-          composioExec,
-          { tools: [{ tool_slug: listProjSlug, arguments: {} }] },
-          "posthog-composio-projects",
-        );
-        const projEntries = unwrapComposioBatch(projRes);
-        const projRows = findRowsArray(projEntries[0] ?? projRes);
         const pinnedProjId = process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim();
-        const chosenProj =
-          (pinnedProjId
-            ? projRows.find((r) => String(r.id ?? r.project_id ?? "") === pinnedProjId)
-            : undefined) ??
-          (projRows.length === 1 ? projRows[0] : undefined) ??
-          projRows.find((r) => /superpower/i.test(String(r.name ?? ""))) ??
-          projRows[0];
-        const projectId = chosenProj?.id ?? chosenProj?.project_id;
+        let projectId: unknown = pinnedProjId || undefined;
+        let projCount = 0;
+        if (!projectId && listProjSlug) {
+          const projRes = await helper.callTool(
+            composioExec,
+            { tools: [{ tool_slug: listProjSlug, arguments: {} }] },
+            "posthog-composio-projects",
+          );
+          const projEntries = unwrapComposioBatch(projRes);
+          const projRows = findRowsArray(projEntries[0] ?? projRes);
+          projCount = projRows.length;
+          const chosenProj =
+            (projRows.length === 1 ? projRows[0] : undefined) ??
+            projRows.find((r) => /superpower/i.test(String(r.name ?? ""))) ??
+            projRows[0];
+          projectId = chosenProj?.id ?? chosenProj?.project_id;
+        }
         getLogger().info("brand_warehouse.posthog_composio_diag", {
           "space.id": spaceId,
-          listProjSlug,
+          uniqueSlugs: uniqueSlugs.slice(0, 10),
+          listProjSlug: listProjSlug ?? null,
           querySlug,
-          projCount: projRows.length,
+          projCount,
           chosenProjectId: projectId ? String(projectId) : null,
         });
         if (projectId !== undefined && projectId !== null) {
@@ -538,13 +547,19 @@ async function syncZernioMetaToWarehouse(
     );
     return String(match?.id ?? match?.name ?? "");
   };
-  const directAcctId = resolveId(acctSearch, "ad_accounts_list_ad_accounts");
-  const directInsightsId = resolveId(insightsSearch, "ad_insights_query_ad_insights");
-  // Zernio's MCP server exposes its own dynamic catalog gateway (execute_tool) when top-level ops aren't listed directly.
+  const allZernio = [...acctSearch, ...insightsSearch, ...allExecCandidates];
+  const directAcctId =
+    resolveId(allZernio, "ad_accounts_list_ad_accounts") ||
+    resolveId(allZernio, "list_ad_accounts") ||
+    resolveId(allZernio, "ad_accounts");
+  const directInsightsId =
+    resolveId(allZernio, "ad_insights_query_ad_insights") ||
+    resolveId(allZernio, "query_ad_insights") ||
+    resolveId(allZernio, "ad_insights");
   const zernioExecEntry = allExecCandidates.find((t) => {
-    const text = `${t.id ?? ""} ${t.name ?? ""} ${t.group ?? ""} ${t.description ?? ""}`.toLowerCase();
+    const text = `${t.id ?? ""} ${t.name ?? ""} ${t.group ?? ""} ${t.summary ?? ""} ${t.description ?? ""}`.toLowerCase();
     return (
-      text.includes("execute_tool") &&
+      (text.includes("execute_tool") || text.includes("call_tool") || text.includes("run_tool")) &&
       !text.includes("installed_execute_tool") &&
       !text.includes("composio") &&
       !text.includes("multi_execute")
@@ -569,7 +584,7 @@ async function syncZernioMetaToWarehouse(
     directInsightsId: directInsightsId || null,
     zernioExecId: zernioExecId || null,
     candidateCount: allExecCandidates.length,
-    discoveredSample: helper.tools.slice(0, 12).map((t) => t.name),
+    candidateIds: allExecCandidates.slice(0, 15).map((t) => String(t.id ?? t.name ?? "")),
   });
   if (!directAcctId && !zernioExecId) return [];
 
