@@ -288,27 +288,54 @@ async function createConnectorHelper(ctx: RunContext): Promise<DiscoveredConnect
   return { allowedContext, tools: discovered, callTool, searchInstalled, executeInstalled };
 }
 
-function parseMarkdownPipeTable(text: string): Record<string, unknown>[] {
+function splitUnescapedPipes(line: string): string[] {
+  const trimmed = line.startsWith("|") && line.endsWith("|") ? line.slice(1, -1) : line;
+  const cells: string[] = [];
+  let cur = "";
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i]!;
+    if (ch === "\\" && trimmed[i + 1] === "|") {
+      cur += "|";
+      i++;
+    } else if (ch === "|") {
+      cells.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+const STRING_COL_RE = /^(?:day|date|utm_|campaign|ad_|id$|.*_id$|source|medium|content|term|name)/i;
+
+function parsePipeDelimitedTable(text: string): Record<string, unknown>[] {
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l.startsWith("|") && l.endsWith("|"));
-  if (lines.length < 3) return [];
-  const splitRow = (line: string) =>
-    line
-      .slice(1, -1)
-      .split("|")
-      .map((c) => c.trim());
-  const headers = splitRow(lines[0]!);
-  if (!headers.length || !/^\|?[\s:-]+(\|[\s:-]+)*\|?$/.test(lines[1]!)) return [];
+    .filter((l) => l.includes("|"));
+  if (lines.length < 2) return [];
+  const headers = splitUnescapedPipes(lines[0]!);
+  if (headers.length < 2 || headers.some((h) => !h || h.length > 80)) return [];
+  const hasSep = /^\|?[\s:-]+(\|[\s:-]+)+\|?$/.test(lines[1]!);
+  const dataLines = hasSep ? lines.slice(2) : lines.slice(1);
+  if (dataLines.length === 0) return [];
   const rows: Record<string, unknown>[] = [];
-  for (const line of lines.slice(2)) {
-    const cells = splitRow(line);
+  for (const line of dataLines) {
+    const cells = splitUnescapedPipes(line);
     const row: Record<string, unknown> = {};
     for (let i = 0; i < headers.length; i++) {
       const h = headers[i]!;
       const rawVal = cells[i] ?? "";
-      const numVal = rawVal !== "" && /^-?\d+(?:\.\d+)?$/.test(rawVal) ? Number(rawVal) : rawVal;
+      const keepString =
+        STRING_COL_RE.test(h) ||
+        /^0\d+/.test(rawVal) ||
+        rawVal.replace(/[^0-9]/g, "").length > 15;
+      const numVal =
+        !keepString && rawVal !== "" && /^-?\d+(?:\.\d+)?$/.test(rawVal)
+          ? Number(rawVal)
+          : rawVal;
       row[h] = numVal;
     }
     rows.push(row);
@@ -319,7 +346,7 @@ function parseMarkdownPipeTable(text: string): Record<string, unknown>[] {
 function parseHogqlMcpResult(raw: unknown): Record<string, unknown>[] {
   const unwrapped = unwrapMcpPayload(raw);
   if (typeof unwrapped === "string") {
-    return parseMarkdownPipeTable(unwrapped);
+    return parsePipeDelimitedTable(unwrapped);
   }
   if (!unwrapped || typeof unwrapped !== "object") return [];
   const obj = unwrapped as Record<string, unknown>;
@@ -756,8 +783,21 @@ async function syncZernioMetaToWarehouse(
     const spentA = Number(a.amount_spent ?? a.spend ?? 0) || 0;
     return spentB - spentA;
   });
+  const windowDays = Math.max(
+    1,
+    Math.round(
+      (Date.parse(`${windowEnd}T00:00:00Z`) - Date.parse(`${windowStart}T00:00:00Z`)) /
+        86_400_000,
+    ) + 1,
+  );
   const datePreset =
-    days <= 7 ? "last_7d" : days <= 14 ? "last_14d" : days <= 30 ? "last_30d" : "last_90d";
+    windowDays <= 7
+      ? "last_7d"
+      : windowDays <= 14
+        ? "last_14d"
+        : windowDays <= 30
+          ? "last_30d"
+          : "last_90d";
   const rangeArgs: Record<string, unknown> = {
     date_preset: datePreset,
   };
