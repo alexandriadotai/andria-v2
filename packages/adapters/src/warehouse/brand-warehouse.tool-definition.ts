@@ -39,7 +39,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
         sql: {
           type: "string",
           description:
-            "Single read-only DuckDB SQL query against synced views (e.g. meta__ad_insights, meta__account_totals, meta__daily_insights, posthog__conversions_daily, posthog__conversions_by_utm).",
+            "Single read-only DuckDB SQL query against synced views (e.g. meta__ad_insights, meta__creative_enrichments, meta__ad_actions, meta__account_totals, meta__daily_insights, posthog__conversions_daily, posthog__conversions_by_utm). In meta__ad_insights / meta__creative_enrichments, angle, hook, format, offer, creator, and aspect_ratio are strictly orthogonal columns.",
         },
         limit: {
           type: "integer",

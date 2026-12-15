@@ -1,10 +1,20 @@
 import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
+import {
+  type CreativeAssetInput,
+  type CreativeEnrichmentRecord,
+  type EvalCCreativeReport,
+  computeCreativeAssetKey,
+  enrichCreativeAsset,
+  evaluateCreativeEnrichment,
+  selectUnenrichedUniqueAssets,
+} from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { withAllowedConnections } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import {
   type BrandTableManifestEntry,
   getBrandWarehouseManifest,
+  queryBrandWarehouseSql,
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
 
@@ -34,6 +44,7 @@ export interface BrandWarehouseSyncResult {
     syncedAt: string;
   }>;
   errors: Array<{ source: string; error: string }>;
+  evalC?: EvalCCreativeReport;
 }
 
 function isoDateDaysAgo(daysAgo: number): string {
@@ -50,18 +61,41 @@ function asNumber(v: unknown): number {
   return 0;
 }
 
-function extractConversions(row: Record<string, unknown>): number {
+export interface MetaActionBreakdown {
+  conversions: number;
+  conversionsPurchase: number;
+  conversionsSubscribe: number;
+  conversionsCustom: number;
+  primaryActionType: string;
+  actions: Array<{ action_type: string; value: number }>;
+}
+
+/**
+ * Extracts strictly separated Meta conversion counts by action family:
+ * - purchase (purchase / omni_purchase / offsite_conversion.fb_pixel_purchase)
+ * - subscribe (subscribe / subscribe_total / offsite_conversion.fb_pixel_subscribe / *subscription_created*)
+ * - custom (offsite_conversion.fb_pixel_custom / offsite_conversion.custom.*)
+ *
+ * Generic custom pixel events are stored in conversionsCustom and meta__ad_actions,
+ * NEVER conflated into primary conversions so page-view/micro custom events do not inflate CAC denominators.
+ */
+export function extractMetaActionBreakdown(row: Record<string, unknown>): MetaActionBreakdown {
   const direct =
     row.conversions ?? row.purchases ?? row.purchase ?? row.subscription_created ?? row.orders;
-  if (direct !== undefined && direct !== null) return asNumber(direct);
-  const actions = Array.isArray(row.actions) ? row.actions : [];
+  const rawActions = Array.isArray(row.actions) ? row.actions : [];
+  const actions: Array<{ action_type: string; value: number }> = [];
   let purchaseTotal = 0;
-  let customOrSubTotal = 0;
-  for (const a of actions) {
+  let subscribeTotal = 0;
+  let customTotal = 0;
+
+  for (const a of rawActions) {
     if (!a || typeof a !== "object") continue;
     const rec = a as Record<string, unknown>;
-    const type = String(rec.action_type ?? rec.type ?? "").toLowerCase();
+    const rawType = String(rec.action_type ?? rec.type ?? "").trim();
+    const type = rawType.toLowerCase();
     const val = asNumber(rec.value ?? rec.count);
+    if (!rawType || val <= 0) continue;
+    actions.push({ action_type: rawType, value: val });
     if (
       type === "purchase" ||
       type === "omni_purchase" ||
@@ -72,76 +106,91 @@ function extractConversions(row: Record<string, unknown>): number {
       type.includes("subscription_created") ||
       type === "subscribe" ||
       type === "subscribe_total" ||
-      type === "offsite_conversion.fb_pixel_subscribe" ||
+      type === "offsite_conversion.fb_pixel_subscribe"
+    ) {
+      subscribeTotal = Math.max(subscribeTotal, val);
+    } else if (
       type === "offsite_conversion.fb_pixel_custom" ||
       type.startsWith("offsite_conversion.custom.")
     ) {
-      customOrSubTotal = Math.max(customOrSubTotal, val);
+      customTotal = Math.max(customTotal, val);
     }
   }
-  return purchaseTotal > 0 ? purchaseTotal : customOrSubTotal;
+
+  if (direct !== undefined && direct !== null && purchaseTotal === 0 && subscribeTotal === 0) {
+    const directVal = asNumber(direct);
+    return {
+      conversions: directVal,
+      conversionsPurchase: directVal,
+      conversionsSubscribe: 0,
+      conversionsCustom: customTotal,
+      primaryActionType: directVal > 0 ? "direct" : "none",
+      actions,
+    };
+  }
+
+  const conversions = purchaseTotal > 0 ? purchaseTotal : subscribeTotal;
+  const primaryActionType =
+    purchaseTotal > 0 ? "purchase" : subscribeTotal > 0 ? "subscribe" : "none";
+  return {
+    conversions,
+    conversionsPurchase: purchaseTotal,
+    conversionsSubscribe: subscribeTotal,
+    conversionsCustom: customTotal,
+    primaryActionType,
+    actions,
+  };
 }
 
-function classifyAdRow(row: Record<string, unknown>): Record<string, unknown> {
-  const adName = String(row.ad_name ?? row.adName ?? row.name ?? "");
-  const campaignName = String(row.campaign_name ?? row.campaignName ?? "");
-  const adsetName = String(row.adset_name ?? row.adsetName ?? "");
-  const spend = asNumber(row.spend);
-  const impressions = asNumber(row.impressions);
-  const clicks = asNumber(row.clicks);
-  const conversions = extractConversions(row);
-  const lower = `${adName} ${adsetName} ${campaignName}`.toLowerCase();
+function extractConversions(row: Record<string, unknown>): number {
+  return extractMetaActionBreakdown(row).conversions;
+}
 
-  let angle = "Untagged";
-  let angleSource: "named" | "inferred" | "untagged" = "untagged";
-  const tokens = adName.split(/[\s_|/-]+/).filter(Boolean);
-  if (/physical[-_\s]?comp|15k[-_\s]?vs[-_\s]?199|price[-_\s]?value|blood[-_\s]?panel/i.test(lower)) {
-    angle = "Physical comparison";
-    angleSource = "named";
-  } else if (/catch[-_\s]?it[-_\s]?early|early[-_\s]?detect|prevent|silent/i.test(lower)) {
-    angle = "Catch it early";
-    angleSource = "named";
-  } else if (/told[-_\s]?it.?s[-_\s]?normal|gynowrong|doctor[-_\s]?said[-_\s]?normal|dismissed/i.test(lower)) {
-    angle = "Told it's normal";
-    angleSource = "named";
-  } else if (/measure[-_\s]?the[-_\s]?work|bio[-_\s]?age|track[-_\s]?progress|ranking/i.test(lower)) {
-    angle = "Measure the work";
-    angleSource = "named";
-  } else if (/longevity|biomarker|100\+?[-_\s]?labs|health[-_\s]?score/i.test(lower)) {
-    angle = "Biomarkers / longevity";
-    angleSource = "inferred";
-  } else if (tokens.length >= 2) {
-    const candidate = tokens.find(
-      (t) => t.length >= 4 && !/^(sp|v\d+|vid|img|ugc|static|reel|ad|meta|fb|ig|\d+)$/i.test(t),
-    );
-    if (candidate) {
-      angle = candidate;
-      angleSource = "inferred";
+interface CreativeDetailSnapshot {
+  creativeId?: string;
+  creativeTitle?: string;
+  creativeBody?: string;
+  creativeCta?: string;
+  linkUrl?: string;
+  mediaUrl?: string;
+}
+
+async function loadExistingCreativeEnrichmentCache(
+  spaceId: string,
+): Promise<Map<string, CreativeEnrichmentRecord>> {
+  const cache = new Map<string, CreativeEnrichmentRecord>();
+  try {
+    const res = await queryBrandWarehouseSql({
+      spaceId,
+      sql: "SELECT * FROM meta__creative_enrichments",
+      limit: 1000,
+    });
+    for (const r of res.rows) {
+      const assetKey = String(r.asset_key ?? "").trim();
+      if (!assetKey) continue;
+      cache.set(assetKey, {
+        assetKey,
+        adId: String(r.ad_id ?? ""),
+        creativeId: String(r.creative_id ?? ""),
+        angle: String(r.angle ?? "Untagged"),
+        hook: String(r.hook ?? ""),
+        format: String(r.format ?? "Unknown") as CreativeEnrichmentRecord["format"],
+        offer: String(r.offer ?? ""),
+        creator: String(r.creator ?? ""),
+        aspectRatio: String(r.aspect_ratio ?? "Unknown") as CreativeEnrichmentRecord["aspectRatio"],
+        provenance: String(r.provenance ?? "untagged") as CreativeEnrichmentRecord["provenance"],
+        confidence: asNumber(r.confidence),
+        evidenceQuote: String(r.evidence_quote ?? ""),
+        contentFetched: Boolean(r.content_fetched),
+        creativeTitle: String(r.creative_title ?? ""),
+        creativeBody: String(r.creative_body ?? ""),
+        enrichedAt: String(r.enriched_at ?? new Date().toISOString()),
+      });
     }
+  } catch {
+    // Table does not exist yet on first cold sync
   }
-
-  let format = "Unknown";
-  if (/\b(?:ugc|creator|talking|founder|testimonial|selfie)\b/i.test(lower)) format = "UGC / Talking Head";
-  else if (/\b(?:static|img|image|graphic|infographic|carousel|card)\b/i.test(lower)) format = "Static";
-  else if (/\b(?:vid|video|reel|motion|vsl)\b/i.test(lower)) format = "Video";
-
-  return {
-    ad_id: String(row.ad_id ?? row.adId ?? row.id ?? ""),
-    ad_name: adName,
-    campaign_name: campaignName,
-    adset_name: adsetName,
-    date_start: String(row.date_start ?? row.dateStart ?? ""),
-    date_stop: String(row.date_stop ?? row.dateStop ?? ""),
-    spend: Math.round(spend * 100) / 100,
-    impressions,
-    clicks,
-    conversions,
-    cac: conversions > 0 ? Math.round((spend / conversions) * 100) / 100 : null,
-    zero_conv_waste: conversions === 0 && spend > 0 ? Math.round(spend * 100) / 100 : 0,
-    angle,
-    angle_source: angleSource,
-    format,
-  };
+  return cache;
 }
 
 function unwrapMcpPayload(raw: unknown): unknown {
@@ -934,33 +983,196 @@ async function syncZernioMetaToWarehouse(
     ).catch(() => null),
   ]);
 
-  const accountTotalRows = findRowsArray(accountTotalsRaw).map((r) => ({
-    account_id: accountId,
-    window_start: windowStart,
-    window_end: windowEnd,
-    spend: Math.round(asNumber(r.spend) * 100) / 100,
-    impressions: asNumber(r.impressions),
-    clicks: asNumber(r.clicks),
-    conversions: extractConversions(r),
-    cac:
-      extractConversions(r) > 0
-        ? Math.round((asNumber(r.spend) / extractConversions(r)) * 100) / 100
-        : null,
+  // Best-effort fetch of creative metadata (copy/title/CTA/creative_id) if Zernio exposes an ads list tool
+  const creativeByAdId = new Map<string, CreativeDetailSnapshot>();
+  try {
+    const adsListTools = await helper.searchInstalled("ads_list", "zernio-ads-list");
+    const adsListToolId =
+      resolveId(adsListTools, "ads_list_ads") ||
+      resolveId(adsListTools, "ad_campaigns_list_ads") ||
+      resolveId(allZernio, "ads_list_ads") ||
+      "";
+    if (adsListToolId) {
+      const adsListRaw = await callZernioOp(
+        "ads_list_ads",
+        adsListToolId,
+        { objectId: accountId, account_id: socialAccountId, limit: 200 },
+        "zernio-ads-meta",
+      ).catch(() => null);
+      for (const item of findRowsArray(adsListRaw)) {
+        const aid = String(item.ad_id ?? item.id ?? "").trim();
+        if (!aid) continue;
+        const creative =
+          item.creative && typeof item.creative === "object"
+            ? (item.creative as Record<string, unknown>)
+            : item;
+        creativeByAdId.set(aid, {
+          creativeId: String(creative.creative_id ?? creative.id ?? item.creative_id ?? "").trim() || undefined,
+          creativeTitle: String(creative.title ?? creative.headline ?? item.title ?? "").trim() || undefined,
+          creativeBody: String(creative.body ?? creative.primary_text ?? item.body ?? "").trim() || undefined,
+          creativeCta: String(creative.call_to_action_type ?? creative.cta ?? "").trim() || undefined,
+          linkUrl: String(creative.link_url ?? creative.url ?? "").trim() || undefined,
+          mediaUrl: String(creative.thumbnail_url ?? creative.image_url ?? creative.video_id ?? "").trim() || undefined,
+        });
+      }
+    }
+  } catch {
+    // Graceful fallback: creative metadata tool not available in this Space
+  }
+
+  const accountTotalRows = findRowsArray(accountTotalsRaw).map((r) => {
+    const bd = extractMetaActionBreakdown(r);
+    const spend = Math.round(asNumber(r.spend) * 100) / 100;
+    if (bd.actions.length > 0) {
+      getLogger().info("brand_warehouse.meta_action_types", {
+        accountId,
+        actionTypes: bd.actions.slice(0, 20),
+      });
+    }
+    return {
+      account_id: accountId,
+      window_start: windowStart,
+      window_end: windowEnd,
+      spend,
+      impressions: asNumber(r.impressions),
+      clicks: asNumber(r.clicks),
+      conversions: bd.conversions,
+      conversions_purchase: bd.conversionsPurchase,
+      conversions_subscribe: bd.conversionsSubscribe,
+      conversions_custom: bd.conversionsCustom,
+      primary_action_type: bd.primaryActionType,
+      cac: bd.conversions > 0 ? Math.round((spend / bd.conversions) * 100) / 100 : null,
+    };
+  });
+
+  // Incremental write-time asset-hash cache: reuse already-enriched unique creative assets
+  const enrichmentCache = await loadExistingCreativeEnrichmentCache(spaceId);
+  const creativeInputs: CreativeAssetInput[] = adRawRows.map((r) => {
+    const adId = String(r.ad_id ?? r.adId ?? r.id ?? "");
+    const detail = creativeByAdId.get(adId);
+    return {
+      adId,
+      adName: String(r.ad_name ?? r.adName ?? r.name ?? ""),
+      campaignName: String(r.campaign_name ?? r.campaignName ?? ""),
+      adsetName: String(r.adset_name ?? r.adsetName ?? ""),
+      creativeId: detail?.creativeId ?? (String(r.creative_id ?? "").trim() || undefined),
+      creativeTitle: detail?.creativeTitle,
+      creativeBody: detail?.creativeBody,
+      creativeCta: detail?.creativeCta,
+      linkUrl: detail?.linkUrl,
+      mediaUrl: detail?.mediaUrl,
+      spend: asNumber(r.spend),
+    };
+  });
+
+  const { uniqueAssets, totalAds, uniqueCount } = selectUnenrichedUniqueAssets(
+    creativeInputs,
+    new Set(enrichmentCache.keys()),
+  );
+  const nowIso = new Date().toISOString();
+  for (const { assetKey, asset } of uniqueAssets) {
+    enrichmentCache.set(assetKey, enrichCreativeAsset(asset, { nowIso }));
+  }
+
+  const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
+  const adActionRows: Array<Record<string, unknown>> = [];
+  const adRows = adRawRows.map((r, idx) => {
+    const asset = creativeInputs[idx]!;
+    const assetKey = computeCreativeAssetKey(asset);
+    const enriched = enrichmentCache.get(assetKey) ?? enrichCreativeAsset(asset, { nowIso });
+    const bd = extractMetaActionBreakdown(r);
+    const spend = Math.round(asNumber(r.spend) * 100) / 100;
+    evalCRecords.push({ ...enriched, spend });
+
+    for (const act of bd.actions) {
+      adActionRows.push({
+        ad_id: asset.adId,
+        ad_name: asset.adName,
+        action_type: act.action_type,
+        value: act.value,
+      });
+    }
+
+    return {
+      ad_id: asset.adId,
+      asset_key: assetKey,
+      ad_name: asset.adName,
+      campaign_name: asset.campaignName ?? "",
+      adset_name: asset.adsetName ?? "",
+      date_start: String(r.date_start ?? r.dateStart ?? ""),
+      date_stop: String(r.date_stop ?? r.dateStop ?? ""),
+      spend,
+      impressions: asNumber(r.impressions),
+      clicks: asNumber(r.clicks),
+      conversions: bd.conversions,
+      conversions_purchase: bd.conversionsPurchase,
+      conversions_subscribe: bd.conversionsSubscribe,
+      conversions_custom: bd.conversionsCustom,
+      primary_action_type: bd.primaryActionType,
+      cac: bd.conversions > 0 ? Math.round((spend / bd.conversions) * 100) / 100 : null,
+      zero_conv_waste: bd.conversions === 0 && spend > 0 ? spend : 0,
+      angle: enriched.angle,
+      hook: enriched.hook,
+      format: enriched.format,
+      offer: enriched.offer,
+      creator: enriched.creator,
+      aspect_ratio: enriched.aspectRatio,
+      angle_source: enriched.provenance,
+      angle_confidence: enriched.confidence,
+      evidence_quote: enriched.evidenceQuote,
+      content_fetched: enriched.contentFetched,
+    };
+  });
+
+  const evalC = evaluateCreativeEnrichment(evalCRecords);
+  getLogger().info("brand_warehouse.eval_c", {
+    spaceId,
+    totalAds,
+    uniqueAssets: uniqueCount,
+    newlyEnriched: uniqueAssets.length,
+    passed: evalC.passed,
+    dimensionPurityRate: evalC.dimensionPurityRate,
+    evidenceGroundingRate: evalC.evidenceGroundingRate,
+    contentCoverageRate: evalC.contentCoverageRate,
+    untaggedSpendPct: evalC.untaggedSpendPct,
+  });
+
+  const enrichmentTableRows = [...enrichmentCache.values()].map((e) => ({
+    asset_key: e.assetKey,
+    ad_id: e.adId,
+    creative_id: e.creativeId,
+    angle: e.angle,
+    hook: e.hook,
+    format: e.format,
+    offer: e.offer,
+    creator: e.creator,
+    aspect_ratio: e.aspectRatio,
+    provenance: e.provenance,
+    confidence: e.confidence,
+    evidence_quote: e.evidenceQuote,
+    content_fetched: e.contentFetched,
+    creative_title: e.creativeTitle,
+    creative_body: e.creativeBody,
+    enriched_at: e.enrichedAt,
   }));
 
-  const adRows = adRawRows.map(classifyAdRow);
-  const dailyRows = findRowsArray(dailyRaw).map((r) => ({
-    date_start: String(r.date_start ?? ""),
-    date_stop: String(r.date_stop ?? ""),
-    spend: Math.round(asNumber(r.spend) * 100) / 100,
-    impressions: asNumber(r.impressions),
-    clicks: asNumber(r.clicks),
-    conversions: extractConversions(r),
-    cac:
-      extractConversions(r) > 0
-        ? Math.round((asNumber(r.spend) / extractConversions(r)) * 100) / 100
-        : null,
-  }));
+  const dailyRows = findRowsArray(dailyRaw).map((r) => {
+    const bd = extractMetaActionBreakdown(r);
+    const spend = Math.round(asNumber(r.spend) * 100) / 100;
+    return {
+      date_start: String(r.date_start ?? ""),
+      date_stop: String(r.date_stop ?? ""),
+      spend,
+      impressions: asNumber(r.impressions),
+      clicks: asNumber(r.clicks),
+      conversions: bd.conversions,
+      conversions_purchase: bd.conversionsPurchase,
+      conversions_subscribe: bd.conversionsSubscribe,
+      conversions_custom: bd.conversionsCustom,
+      primary_action_type: bd.primaryActionType,
+      cac: bd.conversions > 0 ? Math.round((spend / bd.conversions) * 100) / 100 : null,
+    };
+  });
 
   const writes: Promise<BrandTableManifestEntry>[] = [];
   if (accountTotalRows.length > 0) {
@@ -982,6 +1194,30 @@ async function syncZernioMetaToWarehouse(
         source: "meta",
         table: "ad_insights",
         rows: adRows,
+        windowStart,
+        windowEnd,
+      }),
+    );
+  }
+  if (enrichmentTableRows.length > 0) {
+    writes.push(
+      writeBrandParquetTable({
+        spaceId,
+        source: "meta",
+        table: "creative_enrichments",
+        rows: enrichmentTableRows,
+        windowStart,
+        windowEnd,
+      }),
+    );
+  }
+  if (adActionRows.length > 0) {
+    writes.push(
+      writeBrandParquetTable({
+        spaceId,
+        source: "meta",
+        table: "ad_actions",
+        rows: adActionRows,
         windowStart,
         windowEnd,
       }),
