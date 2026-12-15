@@ -462,11 +462,28 @@ async function syncPostHogToWarehouse(
             },
             "posthog-composio-mcp-hogql",
           );
+          const unwrapExecEntry = (entry: unknown): unknown => {
+            const first = unwrapMcpPayload(entry);
+            if (first && typeof first === "object") {
+              const o = first as Record<string, unknown>;
+              for (const k of ["output", "stdout", "result", "response", "text", "data"]) {
+                if (o[k] !== undefined) return unwrapMcpPayload(o[k]);
+              }
+            }
+            return first;
+          };
           const batchEntries = unwrapComposioBatch(batchRes);
           if (batchEntries.length >= 2) {
-            dailyRows = parseHogqlMcpResult(batchEntries[0]);
-            utmRows = parseHogqlMcpResult(batchEntries[1]);
+            dailyRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[0]));
+            utmRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[1]));
             composioSynced = dailyRows.length > 0 || utmRows.length > 0;
+            if (!composioSynced) {
+              getLogger().info("brand_warehouse.posthog_exec_shape", {
+                "space.id": spaceId,
+                entryCount: batchEntries.length,
+                preview: JSON.stringify(batchEntries[0] ?? null).slice(0, 500),
+              });
+            }
           }
         } else if (projectId !== undefined && projectId !== null) {
           const batchRes = await helper.callTool(
@@ -491,11 +508,28 @@ async function syncPostHogToWarehouse(
             },
             "posthog-composio-hogql",
           );
+          const unwrapExecEntry = (entry: unknown): unknown => {
+            const first = unwrapMcpPayload(entry);
+            if (first && typeof first === "object") {
+              const o = first as Record<string, unknown>;
+              for (const k of ["output", "stdout", "result", "response", "text", "data"]) {
+                if (o[k] !== undefined) return unwrapMcpPayload(o[k]);
+              }
+            }
+            return first;
+          };
           const batchEntries = unwrapComposioBatch(batchRes);
           if (batchEntries.length >= 2) {
-            dailyRows = parseHogqlMcpResult(batchEntries[0]);
-            utmRows = parseHogqlMcpResult(batchEntries[1]);
+            dailyRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[0]));
+            utmRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[1]));
             composioSynced = dailyRows.length > 0 || utmRows.length > 0;
+            if (!composioSynced) {
+              getLogger().info("brand_warehouse.posthog_exec_shape", {
+                "space.id": spaceId,
+                entryCount: batchEntries.length,
+                preview: JSON.stringify(batchEntries[0] ?? null).slice(0, 500),
+              });
+            }
           }
         }
       } catch (err) {
@@ -672,8 +706,8 @@ async function syncZernioMetaToWarehouse(
   const rankedAccounts = [...accounts].sort((a, b) => {
     const activeDiff = Number(isActiveAccount(b)) - Number(isActiveAccount(a));
     if (activeDiff !== 0) return activeDiff;
-    const spentB = num(b.amount_spent ?? b.spend ?? 0);
-    const spentA = num(a.amount_spent ?? a.spend ?? 0);
+    const spentB = Number(b.amount_spent ?? b.spend ?? 0) || 0;
+    const spentA = Number(a.amount_spent ?? a.spend ?? 0) || 0;
     return spentB - spentA;
   });
   const account =
