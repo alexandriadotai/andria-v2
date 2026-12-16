@@ -77,6 +77,8 @@ export * from "./deployment/env-flag.js";
 export * from "./deployment/self-update.js";
 export * from "./devices/user-device-client.js";
 export * from "./enrichment/creative-enrichment.js";
+export * from "./plot/executive-chart-compiler.js";
+export * from "./warehouse/warehouse-evals.js";
 export * from "./integrations/app-connect.js";
 export * from "./integrations/cloud-agent.js";
 export * from "./integrations/connected-apps.js";

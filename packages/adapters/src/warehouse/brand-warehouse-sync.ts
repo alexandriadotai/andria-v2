@@ -2,13 +2,16 @@ import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
 import {
   type CreativeAssetInput,
   type CreativeEnrichmentRecord,
+  type DataPlaneIntegrityReport,
   type EvalCCreativeReport,
   computeCreativeAssetKey,
+  deriveAspectRatioFromDimensions,
   enrichCreativeAsset,
   evaluateCreativeEnrichment,
-  extractOrthogonalMetadata,
+  evaluateDataPlaneIntegrity,
   selectUnenrichedUniqueAssets,
 } from "@rakazo/core";
+import { classifyUniqueCreativesWithLlm } from "./creative-semantics-worker.js";
 import { getLogger } from "@rakazo/logging";
 import { withAllowedConnections } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -45,6 +48,7 @@ export interface BrandWarehouseSyncResult {
     syncedAt: string;
   }>;
   errors: Array<{ source: string; error: string }>;
+  evalD?: DataPlaneIntegrityReport;
   evalC?: EvalCCreativeReport;
 }
 
@@ -80,14 +84,19 @@ export interface MetaActionBreakdown {
  * Generic custom pixel events are stored in conversionsCustom and meta__ad_actions,
  * NEVER conflated into primary conversions so page-view/micro custom events do not inflate CAC denominators.
  */
-export function extractMetaActionBreakdown(row: Record<string, unknown>): MetaActionBreakdown {
+export function extractMetaActionBreakdown(
+  row: Record<string, unknown>,
+  primaryConversionAction?: string,
+): MetaActionBreakdown {
   const direct =
     row.conversions ?? row.purchases ?? row.purchase ?? row.subscription_created ?? row.orders;
   const rawActions = Array.isArray(row.actions) ? row.actions : [];
   const actions: Array<{ action_type: string; value: number }> = [];
+  let configuredTotal = 0;
   let purchaseTotal = 0;
   let subscribeTotal = 0;
   let customTotal = 0;
+  const configuredTarget = primaryConversionAction?.trim().toLowerCase() ?? "";
 
   for (const a of rawActions) {
     if (!a || typeof a !== "object") continue;
@@ -97,6 +106,9 @@ export function extractMetaActionBreakdown(row: Record<string, unknown>): MetaAc
     const val = asNumber(rec.value ?? rec.count);
     if (!rawType || val <= 0) continue;
     actions.push({ action_type: rawType, value: val });
+    if (configuredTarget && type === configuredTarget) {
+      configuredTotal = Math.max(configuredTotal, val);
+    }
     if (
       type === "purchase" ||
       type === "omni_purchase" ||
@@ -118,7 +130,18 @@ export function extractMetaActionBreakdown(row: Record<string, unknown>): MetaAc
     }
   }
 
-  if (direct !== undefined && direct !== null && purchaseTotal === 0 && subscribeTotal === 0) {
+  if (configuredTarget && configuredTotal > 0) {
+    return {
+      conversions: configuredTotal,
+      conversionsPurchase: purchaseTotal,
+      conversionsSubscribe: subscribeTotal,
+      conversionsCustom: customTotal,
+      primaryActionType: "configured:" + primaryConversionAction!.trim(),
+      actions,
+    };
+  }
+
+  if (direct !== undefined && direct !== null && purchaseTotal === 0 && subscribeTotal === 0 && customTotal === 0) {
     const directVal = asNumber(direct);
     return {
       conversions: directVal,
@@ -130,9 +153,16 @@ export function extractMetaActionBreakdown(row: Record<string, unknown>): MetaAc
     };
   }
 
-  const conversions = purchaseTotal > 0 ? purchaseTotal : subscribeTotal;
+  const conversions =
+    purchaseTotal > 0 ? purchaseTotal : subscribeTotal > 0 ? subscribeTotal : customTotal;
   const primaryActionType =
-    purchaseTotal > 0 ? "purchase" : subscribeTotal > 0 ? "subscribe" : "none";
+    purchaseTotal > 0
+      ? "purchase"
+      : subscribeTotal > 0
+        ? "subscribe"
+        : customTotal > 0
+          ? "custom_pixel"
+          : "none";
   return {
     conversions,
     conversionsPurchase: purchaseTotal,
@@ -154,6 +184,37 @@ interface CreativeDetailSnapshot {
   creativeCta?: string;
   linkUrl?: string;
   mediaUrl?: string;
+  objectType?: string;
+  mediaWidth?: number;
+  mediaHeight?: number;
+}
+
+function extractNextCursor(raw: unknown): string {
+  const queue: unknown[] = [raw];
+  const seen = new Set<unknown>();
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (!cur || typeof cur !== "object" || seen.has(cur)) continue;
+    seen.add(cur);
+    const obj = cur as Record<string, unknown>;
+    const paging = obj.paging && typeof obj.paging === "object" ? (obj.paging as Record<string, unknown>) : null;
+    const cursors =
+      paging?.cursors && typeof paging.cursors === "object"
+        ? (paging.cursors as Record<string, unknown>)
+        : null;
+    if (typeof cursors?.after === "string" && cursors.after.trim()) return cursors.after.trim();
+    if (typeof paging?.next === "string" && paging.next.includes("after=")) {
+      const m = paging.next.match(/[?&]after=([^&]+)/);
+      if (m?.[1]) return decodeURIComponent(m[1]);
+    }
+    if (typeof obj.nextCursor === "string" && obj.nextCursor.trim()) return obj.nextCursor.trim();
+    if (typeof obj.next_cursor === "string" && obj.next_cursor.trim()) return obj.next_cursor.trim();
+    if (typeof obj.after === "string" && obj.after.trim()) return obj.after.trim();
+    if (obj.data && typeof obj.data === "object") queue.push(obj.data);
+    if (obj.result && typeof obj.result === "object") queue.push(obj.result);
+    if (obj.pagination && typeof obj.pagination === "object") queue.push(obj.pagination);
+  }
+  return "";
 }
 
 async function loadExistingCreativeEnrichmentCache(
@@ -728,6 +789,7 @@ async function syncZernioMetaToWarehouse(
   spaceId: string,
   windowStart: string,
   windowEnd: string,
+  ctx: RunContext,
 ): Promise<BrandTableManifestEntry[]> {
   const [acctSearch, insightsSearch, dynamicExecSearch, zernioServerSearch] = await Promise.all([
     helper.searchInstalled("ad_accounts_list_ad_accounts", "zernio-acct"),
@@ -912,11 +974,14 @@ async function syncZernioMetaToWarehouse(
       : null,
   });
 
+  let adPagesFetched = 0;
   const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
-    const all: Record<string, unknown>[] = [];
+    const byAdId = new Map<string, Record<string, unknown>>();
+    const seenCursors = new Set<string>();
     let after: string | undefined;
-    for (let page = 1; page <= 10; page++) {
-      const pageRaw = await callZernioOp(
+    let pageLimit = 500;
+    for (let page = 1; page <= 30; page++) {
+      let pageRaw = await callZernioOp(
         "ad_insights_query_ad_insights",
         directInsightsId,
         {
@@ -925,28 +990,42 @@ async function syncZernioMetaToWarehouse(
           level: "ad",
           ...rangeArgs,
           fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-          limit: 100,
+          limit: pageLimit,
           ...(after ? { after } : {}),
         },
         `zernio-ads-p${page}`,
       ).catch(() => null);
-      const rows = findRowsArray(pageRaw);
-      all.push(...rows);
-      const obj = pageRaw && typeof pageRaw === "object" ? (pageRaw as Record<string, unknown>) : null;
-      const paging = obj?.paging && typeof obj.paging === "object" ? (obj.paging as Record<string, unknown>) : null;
-      const cursors =
-        paging?.cursors && typeof paging.cursors === "object"
-          ? (paging.cursors as Record<string, unknown>)
-          : null;
-      const nextCursor =
-        (typeof cursors?.after === "string" && cursors.after) ||
-        (typeof obj?.nextCursor === "string" && obj.nextCursor) ||
-        (typeof obj?.after === "string" && obj.after) ||
-        "";
-      if (!nextCursor || rows.length < 100 || nextCursor === after) break;
+      let rows = findRowsArray(pageRaw);
+      if (page === 1 && rows.length === 0 && pageLimit > 100) {
+        pageLimit = 100;
+        pageRaw = await callZernioOp(
+          "ad_insights_query_ad_insights",
+          directInsightsId,
+          {
+            ...(socialAccountId ? { account_id: socialAccountId } : {}),
+            objectId: accountId,
+            level: "ad",
+            ...rangeArgs,
+            fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+            limit: pageLimit,
+          },
+          "zernio-ads-p1-fallback",
+        ).catch(() => null);
+        rows = findRowsArray(pageRaw);
+      }
+      adPagesFetched = page;
+      let addedNew = 0;
+      for (const r of rows) {
+        const key = String(r.ad_id ?? r.adId ?? r.id ?? `row_${byAdId.size}`);
+        if (!byAdId.has(key)) addedNew++;
+        byAdId.set(key, r);
+      }
+      const nextCursor = extractNextCursor(pageRaw);
+      if (rows.length === 0 || addedNew === 0 || !nextCursor || seenCursors.has(nextCursor)) break;
+      seenCursors.add(nextCursor);
       after = nextCursor;
     }
-    return all;
+    return [...byAdId.values()];
   };
 
   const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
@@ -989,7 +1068,7 @@ async function syncZernioMetaToWarehouse(
     ).catch(() => null),
   ]);
 
-  // Best-effort fetch of creative metadata (copy/title/CTA/creative_id) if Zernio exposes an ads list tool
+  // Fetch raw creative payloads (copy, headline, CTA, media URL, native dimensions) dynamically via Zernio
   const creativeByAdId = new Map<string, CreativeDetailSnapshot>();
   try {
     const adsListTools = await helper.searchInstalled("ads_list", "zernio-ads-list");
@@ -998,14 +1077,21 @@ async function syncZernioMetaToWarehouse(
       resolveId(adsListTools, "ad_campaigns_list_ads") ||
       resolveId(allZernio, "ads_list_ads") ||
       "";
-    if (adsListToolId) {
+    const creativeOps = adsListToolId ? ["ads_list_ads"] : ["ads_list_ads", "ad_campaigns_list_ads"];
+    for (const opName of creativeOps) {
       const adsListRaw = await callZernioOp(
-        "ads_list_ads",
+        opName,
         adsListToolId,
-        { objectId: accountId, account_id: socialAccountId, limit: 200 },
+        {
+          ...(socialAccountId ? { account_id: socialAccountId } : {}),
+          objectId: accountId,
+          adAccountId: accountId,
+          limit: 200,
+        },
         "zernio-ads-meta",
       ).catch(() => null);
-      for (const item of findRowsArray(adsListRaw)) {
+      const items = findRowsArray(adsListRaw);
+      for (const item of items) {
         const aid = String(item.ad_id ?? item.id ?? "").trim();
         if (!aid) continue;
         const creative =
@@ -1019,20 +1105,28 @@ async function syncZernioMetaToWarehouse(
           creativeCta: String(creative.call_to_action_type ?? creative.cta ?? "").trim() || undefined,
           linkUrl: String(creative.link_url ?? creative.url ?? "").trim() || undefined,
           mediaUrl: String(creative.thumbnail_url ?? creative.image_url ?? creative.video_id ?? "").trim() || undefined,
+          objectType: String(creative.object_type ?? item.object_type ?? "").trim() || undefined,
+          mediaWidth: asNumber(creative.width ?? item.width) || undefined,
+          mediaHeight: asNumber(creative.height ?? item.height) || undefined,
         });
       }
+      if (creativeByAdId.size > 0) break;
     }
   } catch {
-    // Graceful fallback: creative metadata tool not available in this Space
+    // Graceful fallback: creative payload tool unavailable in this Space
   }
 
+  const accountActionRows: Array<Record<string, unknown>> = [];
   const accountTotalRows = findRowsArray(accountTotalsRaw).map((r) => {
     const bd = extractMetaActionBreakdown(r);
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
-    if (bd.actions.length > 0) {
-      getLogger().info("brand_warehouse.meta_action_types", {
-        accountId,
-        actionTypes: bd.actions.slice(0, 20),
+    for (const act of bd.actions) {
+      accountActionRows.push({
+        account_id: accountId,
+        window_start: windowStart,
+        window_end: windowEnd,
+        action_type: act.action_type,
+        value: act.value,
       });
     }
     return {
@@ -1051,7 +1145,7 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
-  // Incremental write-time asset-hash cache: reuse already-enriched unique creative assets
+  // Incremental write-time asset-hash cache: reuse already-classified unique creative assets
   const enrichmentCache = await loadExistingCreativeEnrichmentCache(spaceId);
   const creativeInputs: CreativeAssetInput[] = adRawRows.map((r) => {
     const adId = String(r.ad_id ?? r.adId ?? r.id ?? "");
@@ -1067,35 +1161,52 @@ async function syncZernioMetaToWarehouse(
       creativeCta: detail?.creativeCta,
       linkUrl: detail?.linkUrl,
       mediaUrl: detail?.mediaUrl,
+      objectType: detail?.objectType,
+      mediaWidth: detail?.mediaWidth,
+      mediaHeight: detail?.mediaHeight,
       spend: asNumber(r.spend),
     };
   });
 
+  // Treat cached "Pending enrichment" / "Untagged" records as eligible for LLM classification
+  const classifiedKeys = new Set<string>();
+  for (const [k, v] of enrichmentCache.entries()) {
+    if (v.provenance === "multimodal_llm" || v.provenance === "brand_ontology_override") {
+      classifiedKeys.add(k);
+    }
+  }
   const { uniqueAssets, totalAds, uniqueCount } = selectUnenrichedUniqueAssets(
     creativeInputs,
-    new Set(enrichmentCache.keys()),
+    classifiedKeys,
   );
   const nowIso = new Date().toISOString();
+
+  // Classify top-25 highest-spend unseen unique creative assets via the Space's LLM (zero regex!)
+  const immediateBatch = uniqueAssets.slice(0, 25);
+  const llmResults = await classifyUniqueCreativesWithLlm(ctx, immediateBatch);
   for (const { assetKey, asset } of uniqueAssets) {
-    enrichmentCache.set(assetKey, enrichCreativeAsset(asset, { nowIso }));
+    enrichmentCache.set(
+      assetKey,
+      enrichCreativeAsset(asset, { llmClassification: llmResults.get(assetKey), nowIso }),
+    );
   }
 
   const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
   const adActionRows: Array<Record<string, unknown>> = [];
+  let totalAdLevelSpend = 0;
   const adRows = adRawRows.map((r, idx) => {
     const asset = creativeInputs[idx]!;
     const assetKey = computeCreativeAssetKey(asset);
     const cached = enrichmentCache.get(assetKey) ?? enrichCreativeAsset(asset, { nowIso });
-    const variantOrtho = extractOrthogonalMetadata(asset);
+    const nativeAr = deriveAspectRatioFromDimensions(asset.mediaWidth, asset.mediaHeight);
     const enriched: CreativeEnrichmentRecord = {
       ...cached,
       adId: asset.adId,
-      format: variantOrtho.format !== "Unknown" ? variantOrtho.format : cached.format,
-      aspectRatio:
-        variantOrtho.aspectRatio !== "Unknown" ? variantOrtho.aspectRatio : cached.aspectRatio,
+      aspectRatio: nativeAr !== "Unknown" ? nativeAr : cached.aspectRatio,
     };
     const bd = extractMetaActionBreakdown(r);
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
+    totalAdLevelSpend += spend;
     evalCRecords.push({ ...enriched, spend });
 
     for (const act of bd.actions) {
@@ -1138,17 +1249,38 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
+  const accountSpendTotal = accountTotalRows.reduce((s, r) => s + r.spend, 0);
+  const evalD = evaluateDataPlaneIntegrity({
+    accountSpend: accountSpendTotal,
+    adLevelSpend: totalAdLevelSpend,
+    adRowCount: adRows.length,
+    adActionsCount: adActionRows.length,
+    rawCreativesFetched: creativeByAdId.size,
+    spendingAdsCount: adRows.filter((r) => r.spend > 0).length,
+    pagesFetched: adPagesFetched,
+  });
+  getLogger().info("brand_warehouse.eval_d", {
+    spaceId,
+    passed: evalD.passed,
+    spendCoverageRatio: evalD.spendCoverageRatio,
+    accountSpend: evalD.accountSpend,
+    adLevelSpend: evalD.adLevelSpend,
+    adRowCount: evalD.adRowCount,
+    pagesFetched: evalD.pagesFetched,
+    rawCreativesFetched: creativeByAdId.size,
+    hardFails: evalD.hardFails,
+  });
+
   const evalC = evaluateCreativeEnrichment(evalCRecords);
   getLogger().info("brand_warehouse.eval_c", {
     spaceId,
     totalAds,
     uniqueAssets: uniqueCount,
-    newlyEnriched: uniqueAssets.length,
+    newlyClassifiedLlm: llmResults.size,
     passed: evalC.passed,
-    dimensionPurityRate: evalC.dimensionPurityRate,
     evidenceGroundingRate: evalC.evidenceGroundingRate,
     contentCoverageRate: evalC.contentCoverageRate,
-    untaggedSpendPct: evalC.untaggedSpendPct,
+    enrichedSpendPct: evalC.enrichedSpendPct,
   });
 
   const enrichmentTableRows = [...enrichmentCache.values()].map((e) => ({
@@ -1225,6 +1357,18 @@ async function syncZernioMetaToWarehouse(
       }),
     );
   }
+  if (accountActionRows.length > 0) {
+    writes.push(
+      writeBrandParquetTable({
+        spaceId,
+        source: "meta",
+        table: "account_actions",
+        rows: accountActionRows,
+        windowStart,
+        windowEnd,
+      }),
+    );
+  }
   if (adActionRows.length > 0) {
     writes.push(
       writeBrandParquetTable({
@@ -1232,6 +1376,29 @@ async function syncZernioMetaToWarehouse(
         source: "meta",
         table: "ad_actions",
         rows: adActionRows,
+        windowStart,
+        windowEnd,
+      }),
+    );
+  }
+  if (creativeByAdId.size > 0) {
+    writes.push(
+      writeBrandParquetTable({
+        spaceId,
+        source: "meta",
+        table: "raw_creatives",
+        rows: [...creativeByAdId.entries()].map(([ad_id, c]) => ({
+          ad_id,
+          creative_id: c.creativeId ?? "",
+          title: c.creativeTitle ?? "",
+          body: c.creativeBody ?? "",
+          call_to_action: c.creativeCta ?? "",
+          link_url: c.linkUrl ?? "",
+          media_url: c.mediaUrl ?? "",
+          object_type: c.objectType ?? "",
+          width: c.mediaWidth ?? null,
+          height: c.mediaHeight ?? null,
+        })),
         windowStart,
         windowEnd,
       }),
@@ -1309,7 +1476,7 @@ export async function syncBrandWarehouse(
   if (requestedSources.has("meta") || requestedSources.has("zernio")) {
     tasks.push({
       source: "meta",
-      run: syncZernioMetaToWarehouse(helper, spaceId, windowStart, windowEnd),
+      run: syncZernioMetaToWarehouse(helper, spaceId, windowStart, windowEnd, ctx),
     });
   }
 

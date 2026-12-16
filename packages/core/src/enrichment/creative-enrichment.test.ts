@@ -1,125 +1,123 @@
 import { describe, expect, it } from "vitest";
+import { compileExecutiveChartSvg } from "../plot/executive-chart-compiler.js";
+import { evaluateDataPlaneIntegrity } from "../warehouse/warehouse-evals.js";
 import {
-  type BrandAngleTaxonomyEntry,
   type CreativeAssetInput,
   computeCreativeAssetKey,
+  deriveAspectRatioFromDimensions,
   enrichCreativeAsset,
   evaluateCreativeEnrichment,
-  extractOrthogonalMetadata,
-  isNonAngleToken,
-  sanitizeAngleLabel,
   selectUnenrichedUniqueAssets,
 } from "./creative-enrichment.js";
 
-describe("Creative Enrichment & Eval-C System", () => {
-  it("rejects format, offer, aspect-ratio, creator, and code tokens from angle", () => {
-    const impure = ["TALKH", "199AD", "Logan", "9X16", "General", "SP-2159", "DEC13", "V2", "UGC", "STATIC"];
-    for (const token of impure) {
-      expect(isNonAngleToken(token)).toBe(true);
-      expect(sanitizeAngleLabel(token)).toBe("Untagged");
-    }
-    expect(isNonAngleToken("Hidden disease risk")).toBe(false);
-    expect(sanitizeAngleLabel("Hidden disease risk")).toBe("Hidden disease risk");
-    expect(sanitizeAngleLabel("Untagged")).toBe("Untagged");
+describe("3-Pillar System Evals (Eval-D, Eval-C, Executive Visual Compiler)", () => {
+  it("Eval-D hard-fails when ad-level spend coverage drops below 95% and passes at 99%+", () => {
+    const broken = evaluateDataPlaneIntegrity({
+      accountSpend: 156800,
+      adLevelSpend: 8100,
+      adRowCount: 54,
+      adActionsCount: 898,
+      rawCreativesFetched: 0,
+      spendingAdsCount: 54,
+      pagesFetched: 1,
+    });
+    expect(broken.passed).toBe(false);
+    expect(broken.spendCoverageRatio).toBeLessThan(0.1);
+
+    const healthy = evaluateDataPlaneIntegrity({
+      accountSpend: 156800,
+      adLevelSpend: 156200,
+      adRowCount: 210,
+      adActionsCount: 3400,
+      rawCreativesFetched: 180,
+      spendingAdsCount: 210,
+      pagesFetched: 3,
+    });
+    expect(healthy.passed).toBe(true);
+    expect(healthy.spendCoverageRatio).toBeGreaterThan(0.99);
   });
 
-  it("extracts format, aspect ratio, offer, and creator into strictly orthogonal columns", () => {
-    const meta = extractOrthogonalMetadata({
-      adId: "ad_1",
-      adName: "ACME-401_TALKH_199AD_Logan_9X16_V2",
-    });
-    expect(meta.format).toBe("Talking Head");
-    expect(meta.offer).toBe("$199");
-    expect(meta.creator).toBe("Logan");
-    expect(meta.aspectRatio).toBe("9x16");
-
-    const enriched = enrichCreativeAsset({
-      adId: "ad_1",
-      adName: "ACME-401_TALKH_199AD_Logan_9X16_V2",
-    });
-    expect(enriched.angle).toBe("Untagged");
-    expect(enriched.provenance).toBe("untagged");
-    expect(enriched.format).toBe("Talking Head");
-    expect(enriched.offer).toBe("$199");
-    expect(enriched.creator).toBe("Logan");
-    expect(enriched.aspectRatio).toBe("9x16");
+  it("derives aspect ratios purely from native platform pixel dimensions without regex", () => {
+    expect(deriveAspectRatioFromDimensions(1080, 1920)).toBe("9x16");
+    expect(deriveAspectRatioFromDimensions(1080, 1350)).toBe("4x5");
+    expect(deriveAspectRatioFromDimensions(1080, 1080)).toBe("1x1");
+    expect(deriveAspectRatioFromDimensions(1920, 1080)).toBe("16x9");
+    expect(deriveAspectRatioFromDimensions(undefined, undefined)).toBe("Unknown");
   });
 
-  it("deduplicates 1,000 synthetic ads down to 200 unique creative assets and respects incremental cache", () => {
+  it("deduplicates 1,000 ads down to 200 unique creative assets sorted by spend descending", () => {
     const ads: CreativeAssetInput[] = [];
-    const ratios = ["9X16", "4X5", "1X1", "9X16_V2", "4X5_BROAD"];
-    for (let assetIdx = 0; assetIdx < 200; assetIdx++) {
-      for (let variant = 0; variant < 5; variant++) {
+    for (let i = 0; i < 200; i++) {
+      for (let v = 0; v < 5; v++) {
         ads.push({
-          adId: `ad_${assetIdx}_${variant}`,
-          adName: `BRAND-${assetIdx}_TALKH_${ratios[variant]}`,
-          creativeId: `cr_${assetIdx}`,
-          creativeTitle: `Creative Headline ${assetIdx}`,
-          creativeBody: `Body copy for unique creative ${assetIdx}`,
+          adId: `ad_${i}_${v}`,
+          adName: `CAMPAIGN_${i}_V${v}`,
+          creativeId: `cr_${i}`,
+          creativeTitle: `Title ${i}`,
+          creativeBody: `Body ${i}`,
+          spend: i * 10,
         });
       }
     }
-    expect(ads.length).toBe(1000);
-
     const cold = selectUnenrichedUniqueAssets(ads, new Set());
     expect(cold.totalAds).toBe(1000);
     expect(cold.uniqueCount).toBe(200);
-    expect(cold.uniqueAssets.length).toBe(200);
+    expect(cold.uniqueAssets[0]!.assetKey).toBe("cid:cr_199");
 
-    const cachedKeys = new Set(cold.uniqueAssets.map((u) => u.assetKey));
-    const warm = selectUnenrichedUniqueAssets(ads, cachedKeys);
+    const warm = selectUnenrichedUniqueAssets(ads, new Set(cold.uniqueAssets.map((u) => u.assetKey)));
     expect(warm.uniqueAssets.length).toBe(0);
   });
 
-  it("grounds angles via Brand Brain taxonomy and verified LLM output, and hard-fails Eval-C on pollution", () => {
-    const taxonomy: BrandAngleTaxonomyEntry[] = [
-      {
-        canonicalAngle: "Early prevention",
-        contentKeywords: ["catch silent issues", "before symptoms"],
-        nameKeywords: ["early-detect"],
+  it("enforces grounded LLM evidence and confidence >= 0.7 in Eval-C", () => {
+    const asset: CreativeAssetInput = {
+      adId: "ad_1",
+      adName: "BRAND_101",
+      creativeId: "cr_101",
+      creativeBody: "Comprehensive 100+ biomarker lab panel for $199/yr.",
+      mediaWidth: 1080,
+      mediaHeight: 1920,
+      spend: 5000,
+    };
+    const assetKey = computeCreativeAssetKey(asset);
+    const grounded = enrichCreativeAsset(asset, {
+      llmClassification: {
+        assetKey,
+        angle: "Comprehensive lab access",
+        hook: "100+ biomarkers for $199/yr",
+        format: "Talking Head",
+        offer: "$199/yr",
+        creator: "Logan",
+        confidence: 0.91,
+        evidenceQuote: "Comprehensive 100+ biomarker lab panel for $199/yr.",
       },
-    ];
+    });
+    expect(grounded.provenance).toBe("multimodal_llm");
+    expect(grounded.aspectRatio).toBe("9x16");
+    expect(evaluateCreativeEnrichment([{ ...grounded, spend: 5000 }]).passed).toBe(true);
 
-    const contentMatched = enrichCreativeAsset(
-      {
-        adId: "ad_10",
-        adName: "BRAND-10_TALKH_9X16",
-        creativeTitle: "Why wait for symptoms?",
-        creativeBody: "Run one comprehensive lab panel to catch silent issues early.",
-      },
-      { taxonomy },
-    );
-    expect(contentMatched.angle).toBe("Early prevention");
-    expect(contentMatched.provenance).toBe("content_rule");
-    expect(contentMatched.contentFetched).toBe(true);
-
-    const assetKey = computeCreativeAssetKey({ adId: "ad_11", adName: "BRAND-11_STATIC_199AD" });
-    const llmImpure = enrichCreativeAsset(
-      { adId: "ad_11", adName: "BRAND-11_STATIC_199AD", creativeBody: "Save today for $199" },
-      {
-        llmClassification: {
-          assetKey,
-          angle: "199AD",
-          confidence: 0.95,
-          evidenceQuote: "Save today for $199",
-        },
-      },
-    );
-    expect(llmImpure.angle).toBe("Untagged");
-
-    const cleanReport = evaluateCreativeEnrichment([
-      { ...contentMatched, spend: 1000 },
-      { ...llmImpure, spend: 500 },
+    const ungrounded = evaluateCreativeEnrichment([
+      { ...grounded, evidenceQuote: "", spend: 5000 },
     ]);
-    expect(cleanReport.passed).toBe(true);
-    expect(cleanReport.dimensionPurityRate).toBe(1);
-    expect(cleanReport.evidenceGroundingRate).toBe(1);
+    expect(ungrounded.passed).toBe(false);
+  });
 
-    // Injecting an impure angle directly into Eval-C must hard-fail
-    const pollutedReport = evaluateCreativeEnrichment([
-      { ...contentMatched, angle: "TALKH", spend: 1000 },
-    ]);
-    expect(pollutedReport.passed).toBe(false);
-    expect(pollutedReport.impureAngles).toContain("TALKH");
+  it("compiles Economist/McKinsey executive SVG with action title, target line, and source footer", () => {
+    const svg = compileExecutiveChartSvg({
+      actionTitle: "Comprehensive Labs drives 42% of conversions at $185 CAC",
+      subtitle: "Meta Ads · Dec 9–15 · Ranked by Spend",
+      chartFamily: "ranked_bar",
+      items: [
+        { label: "Comprehensive Labs", value: 185, highlight: "positive", annotation: "42% share" },
+        { label: "Early Prevention", value: 240, highlight: "negative" },
+      ],
+      valuePrefix: "$",
+      targetValue: 220,
+      targetLabel: "Target CAC: $220",
+      sourceFooter: "Source: Meta + PostHog · 100% spend coverage",
+    });
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("Comprehensive Labs drives 42% of conversions at $185 CAC");
+    expect(svg).toContain("Target CAC: $220");
+    expect(svg).toContain("100% spend coverage");
   });
 });
