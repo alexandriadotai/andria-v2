@@ -143,8 +143,8 @@ export function compileExecutiveChartSvg(spec: ExecutiveVisualSpec): string {
     parts.push(
       `<text x="${(last.x + 12).toFixed(1)}" y="${(last.y + 5).toFixed(1)}" font-family="Inter, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#0F766E">${escXml(fmtVal(last.d.value, prefix, suffix))}</text>`,
     );
-    if (typeof spec.targetValue === "number" && spec.targetValue > 0) {
-      const ty = padT + plotH - (spec.targetValue / maxVal) * plotH;
+    if (typeof spec.targetValue === "number" && Number.isFinite(spec.targetValue)) {
+      const ty = padT + plotH - ((spec.targetValue - minY) / spanY) * plotH;
       parts.push(
         `<line x1="${left}" y1="${ty.toFixed(1)}" x2="${left + lineW}" y2="${ty.toFixed(1)}" stroke="#DC2626" stroke-width="2" stroke-dasharray="6,4"/>`,
         `<text x="${left + lineW}" y="${(ty - 8).toFixed(1)}" text-anchor="end" font-family="Inter, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#DC2626">${escXml(spec.targetLabel ?? "Target: " + fmtVal(spec.targetValue, prefix, suffix))}</text>`,
