@@ -1289,6 +1289,8 @@ async function syncZernioMetaToWarehouse(
     }
   };
 
+  const adFields =
+    "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr";
   let adSyncMode: "async_report" | "sync_get" = "sync_get";
   const fetchAdsViaAsyncReport = async (): Promise<Record<string, unknown>[] | null> => {
     if (!socialAccountId) return null;
@@ -1297,8 +1299,7 @@ async function syncZernioMetaToWarehouse(
         socialAccountId,
         objectId: accountId,
         level: "ad",
-        fields:
-          "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+        fields: adFields,
         datePreset:
           typeof rangeArgs.datePreset === "string"
             ? rangeArgs.datePreset
@@ -1460,8 +1461,7 @@ async function syncZernioMetaToWarehouse(
             objectId: accountId,
             level: "ad",
             ...rangeArgs,
-            fields:
-              "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+            fields: adFields,
             limit,
             ...(after ? { after } : {}),
           },
@@ -1713,8 +1713,7 @@ async function syncZernioMetaToWarehouse(
               objectId: campId,
               level: "ad",
               ...rangeArgs,
-              fields:
-                "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+              fields: adFields,
               limit: 100,
               ...(cursor ? { after: cursor } : {}),
             },
@@ -1748,7 +1747,12 @@ async function syncZernioMetaToWarehouse(
         adPagesFetched += pages;
         for (const r of rows) {
           const key = String(r.ad_id ?? r.adId ?? r.id ?? `camp_${merged.size}`);
-          merged.set(key, r);
+          const prior = merged.get(key);
+          merged.set(key, {
+            ...r,
+            campaign_id: r.campaign_id ?? r.campaignId ?? prior?.campaign_id ?? prior?.campaignId,
+            adset_id: r.adset_id ?? r.adsetId ?? prior?.adset_id ?? prior?.adsetId,
+          });
         }
       }
       allAdRawRows = [...merged.values()];
