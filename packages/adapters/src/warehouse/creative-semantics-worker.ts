@@ -6,6 +6,7 @@ import type {
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import { parseModelJson } from "../models/model-json.js";
+import { modelProviderDefinition } from "../models/model-provider-registry.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { resolveRunModel } from "../runs/turn/run-model.js";
 import {
@@ -15,20 +16,42 @@ import {
   creativeEnrichmentInstructions,
 } from "./creative-enrichment.prompt.js";
 
+const llmBatchItemSchema = z
+  .object({
+    assetKey: z.string().optional(),
+    k: z.string().optional(),
+    angle: z.string().optional(),
+    a: z.string().optional(),
+    hook: z.string().optional(),
+    h: z.string().optional(),
+    format: z.string().optional(),
+    f: z.string().optional(),
+    offer: z.string().optional(),
+    o: z.string().optional(),
+    creator: z.string().optional(),
+    c: z.string().optional(),
+    aspectRatio: z.string().optional(),
+    ar: z.string().optional(),
+    confidence: z.number().min(0).max(1).optional(),
+    p: z.number().min(0).max(1).optional(),
+    evidenceQuote: z.string().optional(),
+    q: z.string().optional(),
+  })
+  .transform((raw) => ({
+    assetKey: (raw.assetKey ?? raw.k ?? "").trim(),
+    angle: (raw.angle ?? raw.a ?? "").trim(),
+    hook: (raw.hook ?? raw.h ?? "").trim(),
+    format: (raw.format ?? raw.f ?? "Unknown").trim() || "Unknown",
+    offer: (raw.offer ?? raw.o ?? "").trim(),
+    creator: (raw.creator ?? raw.c ?? "").trim(),
+    aspectRatio: (raw.aspectRatio ?? raw.ar ?? "Unknown").trim() || "Unknown",
+    confidence: raw.confidence ?? raw.p ?? 0,
+    evidenceQuote: (raw.evidenceQuote ?? raw.q ?? "").trim(),
+  }))
+  .refine((item) => item.assetKey.length > 0 && item.angle.length > 0);
+
 const llmBatchSchema = z.object({
-  items: z.array(
-    z.object({
-      assetKey: z.string(),
-      angle: z.string(),
-      hook: z.string().optional().default(""),
-      format: z.string().optional().default("Unknown"),
-      offer: z.string().optional().default(""),
-      creator: z.string().optional().default(""),
-      aspectRatio: z.string().optional().default("Unknown"),
-      confidence: z.number().min(0).max(1),
-      evidenceQuote: z.string().default(""),
-    }),
-  ),
+  items: z.array(llmBatchItemSchema),
 });
 
 const taxonomySchema = z.object({
@@ -60,34 +83,50 @@ async function loadBrandBrainContext(ctx: RunContext): Promise<string> {
   }
 }
 
-async function runFastStructuredModel(
+type ResolvedRunModel = Awaited<ReturnType<typeof resolveRunModel>>;
+
+async function resolveFastBatchModel(ctx: RunContext): Promise<{
+  primary: ResolvedRunModel;
+  fallback: ResolvedRunModel;
+}> {
+  const base = await resolveRunModel(ctx.deps, {
+    userId: ctx.run.userId,
+    spaceId: ctx.run.spaceId,
+    botId: ctx.bot.id,
+  });
+  const fallback: ResolvedRunModel = base ? { ...base, thinkingLevel: null } : base;
+  const reviewModelId =
+    base?.provider ? modelProviderDefinition(base.provider)?.reviewModel : undefined;
+  const primary: ResolvedRunModel =
+    base && reviewModelId && reviewModelId !== base.id
+      ? { ...base, id: reviewModelId, thinkingLevel: null }
+      : fallback;
+  return { primary, fallback };
+}
+
+async function runModelWithModelConfig(
   ctx: RunContext,
+  model: ResolvedRunModel,
   opSuffix: string,
   instructions: string,
   prompt: string,
   timeoutMs: number,
 ): Promise<string> {
-  const model = await resolveRunModel(ctx.deps, {
-    userId: ctx.run.userId,
-    spaceId: ctx.run.spaceId,
-    botId: ctx.bot.id,
-  });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let finalText = "";
-  const fastModel = { ...model, thinkingLevel: null };
   try {
     for await (const event of ctx.deps.runtime.run(
       {
         botId: ctx.bot.id,
-        threadId: ctx.thread.id,
+        threadId: ctx.thread.id + ":" + opSuffix,
         runId: ctx.runId + ":" + opSuffix,
         usageOperationKind: "setup",
         prompt,
         instructions,
         history: [],
         tools: [],
-        model: fastModel,
+        model,
       },
       {
         operationId: opSuffix + ":" + ctx.runId,
@@ -104,6 +143,39 @@ async function runFastStructuredModel(
     clearTimeout(timer);
   }
   return finalText;
+}
+
+async function runFastStructuredModel(
+  ctx: RunContext,
+  opSuffix: string,
+  instructions: string,
+  prompt: string,
+  timeoutMs: number,
+  preResolved?: { primary: ResolvedRunModel; fallback: ResolvedRunModel },
+): Promise<string> {
+  const models = preResolved ?? (await resolveFastBatchModel(ctx));
+  try {
+    return await runModelWithModelConfig(
+      ctx,
+      models.primary,
+      opSuffix,
+      instructions,
+      prompt,
+      timeoutMs,
+    );
+  } catch (err) {
+    if (models.primary !== models.fallback && models.primary?.id !== models.fallback?.id) {
+      return runModelWithModelConfig(
+        ctx,
+        models.fallback,
+        opSuffix + "-fb",
+        instructions,
+        prompt,
+        timeoutMs,
+      );
+    }
+    throw err;
+  }
 }
 
 export async function discoverBrandCanonicalAngles(
@@ -134,9 +206,10 @@ export async function discoverBrandCanonicalAngles(
   return [];
 }
 
-export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 35;
-export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 6;
+export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 25;
+export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 4;
 export const MAX_CREATIVE_ENRICH_SYNC_BATCH = 1050;
+export const DEFAULT_CREATIVE_ENRICH_BUDGET_MS = 100_000;
 
 export interface BatchedClassificationStats {
   totalItems: number;
@@ -224,7 +297,11 @@ export async function classifyUniqueCreativesWithLlm(
   if (items.length === 0) return new Map();
 
   const startedAt = Date.now();
-  const brandContext = await loadBrandBrainContext(ctx);
+  const deadline = startedAt + DEFAULT_CREATIVE_ENRICH_BUDGET_MS;
+  const [brandContext, preResolvedModels] = await Promise.all([
+    loadBrandBrainContext(ctx),
+    resolveFastBatchModel(ctx),
+  ]);
   const instructions = creativeEnrichmentInstructions();
   const anglesCopy = [...canonicalAngles];
 
@@ -232,6 +309,8 @@ export async function classifyUniqueCreativesWithLlm(
     items,
     async (batch, batchIdx) => {
       const batchOut = new Map<string, LlmCreativeClassification>();
+      const remainingMs = deadline - Date.now();
+      if (remainingMs < 5_000) return batchOut;
       try {
         const prompt = buildCreativeEnrichmentBatchPrompt(batch, anglesCopy, brandContext);
         const finalText = await runFastStructuredModel(
@@ -239,7 +318,8 @@ export async function classifyUniqueCreativesWithLlm(
           "creative-enrich-b" + batchIdx,
           instructions,
           prompt,
-          45_000,
+          Math.min(60_000, remainingMs),
+          preResolvedModels,
         );
         const parsed = parseModelJson(finalText, llmBatchSchema);
         if (parsed) {

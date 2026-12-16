@@ -2,18 +2,17 @@ import type { BrandAngleOntologyEntry, CreativeAssetInput } from "@rakazo/core";
 
 export function creativeEnrichmentInstructions(): string {
   return [
-    "You are a paid-media creative intelligence system classifying EVERY unique creative asset in the batch into strictly orthogonal semantic dimensions.",
-    "Return ONLY one JSON object: { \"items\": [ { \"assetKey\", \"angle\", \"hook\", \"format\", \"offer\", \"creator\", \"aspectRatio\", \"confidence\", \"evidenceQuote\" } ] }.",
-    "Return one output item for EVERY input assetKey in the batch — do not omit any assetKey.",
+    "You are a paid-media creative intelligence classifier. Classify EVERY input assetKey in the batch into compact JSON.",
+    "Return ONLY one minified JSON object: {\"items\":[{\"k\":\"<assetKey>\",\"a\":\"<angle>\",\"p\":0.8,\"q\":\"<verbatim cue>\",\"f\":\"<format>\",\"o\":\"<offer>\",\"c\":\"<creator>\",\"ar\":\"<aspectRatio>\"}]}.",
+    "OMIT optional keys (f, o, c, ar, h) when unknown or empty to keep output compact. Never omit any input assetKey.",
     "Rules:",
-    "- angle: core psychological pain point, desire, or value proposition understood from title, body, transcript, adName, adsetName, or campaignName. When Brand Brain canonical angles are provided, you MUST assign each asset to the closest Brand Brain canonical angle (exact string match), or \"New Candidate\" only if it clearly represents a distinct strategic theme not covered by any canonical angle. NEVER put format labels (Talking Head, UGC, Static, TALKH), aspect ratios (9x16, 4x5), prices/offers ($199, 199AD), creator names (Logan), or opaque campaign/date/ID codes in angle. ONLY use \"Pending enrichment\" (confidence 0) if ALL text fields are completely opaque numeric IDs with zero semantic words.",
-    "- hook: concise opening claim or hook line from the creative content (empty string if unavailable).",
-    "- format: Talking Head | UGC | Static | Video | Podcast / Interview | Founder | Carousel | Unknown.",
-    "- offer: explicit price, discount, or offer if present (e.g. $199/yr, Free Trial), else empty string.",
-    "- creator: creator/talent name if clearly identified, else empty string.",
-    "- aspectRatio: 9x16 | 4x5 | 1x1 | 16x9 | Unknown.",
-    "- evidenceQuote: short verbatim word or phrase copied directly from title, body, transcript, adName, adsetName, or campaignName justifying the angle (empty string only if Pending enrichment).",
-    "- confidence: 0.0 to 1.0 (>= 0.75 when clear copy/headline/concept cue; 0.55 to 0.74 when inferred from adName, adsetName, or campaignName semantic cues).",
+    "- a (angle): MUST be an exact Brand Brain canonical angle string when canonical angles are provided (or \"New Candidate\" only for a clear distinct theme). Use title, body, transcript, adName, adsetName, campaignName. NEVER put format (Talking Head, UGC, Static), aspect ratio (9x16), price ($199), creator name, or opaque codes in a. ONLY use \"Pending enrichment\" (p: 0) if ALL text fields are pure numeric IDs with zero words.",
+    "- q (evidenceQuote): 1-5 verbatim words copied directly from adName/adsetName/campaignName/title/body justifying a.",
+    "- p (confidence): 0.0-1.0 (>=0.75 clear copy/concept; 0.55-0.74 inferred from ad/adset/campaign naming).",
+    "- f (format, optional): Talking Head | UGC | Static | Video | Podcast / Interview | Founder | Carousel.",
+    "- o (offer, optional): explicit price/discount (e.g. $199/yr).",
+    "- c (creator, optional): talent/creator name if clearly named.",
+    "- ar (aspectRatio, optional): 9x16 | 4x5 | 1x1 | 16x9.",
   ].join("\n");
 }
 
