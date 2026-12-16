@@ -1,14 +1,18 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type {
+  BrandAngleOntologyEntry,
+  CreativeGoldExample,
+  MultiConnectorBrandOntology,
+  OntologyProposal,
+  SetGovernedMetricInput,
+} from "@rakazo/core";
 import {
-  type BrandAngleOntologyEntry,
   createEmptyBrandOntology,
-  type MultiConnectorBrandOntology,
   normalizeAcquisitionMapping,
-  type OntologyProposal,
+  normalizeCanonicalFormat,
   reconcileBrandOntology,
   setGovernedMetricDefinition,
-  type SetGovernedMetricInput,
 } from "@rakazo/core";
 import {
   invalidateBrandWarehouseTablesBySource,
@@ -47,6 +51,11 @@ export async function readBrandOntology(
         anchorTruth: parsed.anchorTruth ?? null,
         acquisitionMappings: normalizedMappings,
         canonicalAngles: Array.isArray(parsed.canonicalAngles) ? parsed.canonicalAngles : [],
+        brandHandles: parsed.brandHandles ?? [],
+        canonicalDeliveryIdentities:
+          parsed.canonicalDeliveryIdentities ??
+          createEmptyBrandOntology(spaceId).canonicalDeliveryIdentities,
+        creativeGold: parsed.creativeGold ?? [],
         proposals: parsed.proposals ?? {},
       };
     }
@@ -128,5 +137,29 @@ export async function saveCanonicalAngles(
     };
     await writeBrandOntology(spaceId, next, baseDir);
     return next;
+  });
+}
+
+export async function saveCreativeGold(
+  spaceId: string,
+  example: CreativeGoldExample,
+  baseDir?: string,
+) {
+  return withOntologyLock(ontologyPath(spaceId, baseDir), async () => {
+    const current = await readBrandOntology(spaceId, baseDir);
+    const { source, assetKey, dimension, expected } = example;
+    const valid =
+      dimension === "angle"
+        ? current.canonicalAngles.some((a) => a.canonicalAngle === expected)
+        : expected !== "Unknown" && normalizeCanonicalFormat(expected) === expected;
+    if (!valid) throw new Error("Choose an existing canonical label.");
+    const remaining = (current.creativeGold ?? []).filter(
+      (g) => g.source !== source || g.assetKey !== assetKey || g.dimension !== dimension,
+    );
+    await writeBrandOntology(
+      spaceId,
+      { ...current, creativeGold: [...remaining, example], updatedAt: new Date().toISOString() },
+      baseDir,
+    );
   });
 }

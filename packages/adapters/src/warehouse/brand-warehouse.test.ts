@@ -1,9 +1,17 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { evaluateCreativeEnrichment } from "@rakazo/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  executiveChartSources,
+  extractExecutiveVisualSpecFromBody,
+  renderExecutiveChartPng,
+} from "../providers/messaging/slack/slack-executive-chart.js";
+import {
   readBrandOntology,
+  saveCanonicalAngles,
+  saveCreativeGold,
   saveGovernedMetricDefinition,
 } from "./brand-ontology-store.js";
 import {
@@ -13,23 +21,19 @@ import {
   validateReadOnlyBrandSql,
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
-import { evaluateCreativeEnrichment } from "@rakazo/core";
 import {
   appendCreativeEnrichmentCheckpoint,
   buildZernioAsyncReportArgs,
   buildZernioInsightsQueryArgs,
-  loadCreativeEnrichmentCheckpoint,
   computeCoverageCompleteness,
   extractMetaActionBreakdown,
   extractNextCursor,
+  loadCreativeEnrichmentCheckpoint,
   paginateZernioInsights,
   resolveRequestedAttributionWindows,
 } from "./brand-warehouse-sync.js";
-import {
-  extractExecutiveVisualSpecFromBody,
-  renderExecutiveChartPng,
-} from "../providers/messaging/slack/slack-executive-chart.js";
 import { runBatchedCreativeClassification } from "./creative-semantics-worker.js";
+import { posthogDefinition } from "./posthog-aggregates.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
   let baseDir: string;
@@ -42,6 +46,95 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     await rm(baseDir, { recursive: true, force: true });
   });
 
+  it("rejects a late warehouse write after a brand changes its revenue scale", async () => {
+    const spaceId = "shop";
+    const input = {
+      connector: "posthog",
+      metricName: "Paid",
+      rawAction: "checkout_complete",
+      attributionWindow: "7d_click" as const,
+      revenueProperties: { customer: "buyer", amount: "net", currency: "iso", unitsPerMajor: 100 },
+    };
+    const { ontology } = await saveGovernedMetricDefinition(spaceId, input, baseDir);
+    const previous = posthogDefinition(ontology)!;
+    expect(previous.properties).toEqual(input.revenueProperties);
+    await saveGovernedMetricDefinition(
+      spaceId,
+      {
+        ...input,
+        revenueProperties: { ...input.revenueProperties, unitsPerMajor: 1 },
+      },
+      baseDir,
+    );
+    await writeBrandParquetTable({
+      spaceId,
+      baseDir,
+      source: "posthog",
+      table: "buyer_ltv_by_utm",
+      ontologyMetricSignature: previous.signature,
+      rows: [{ observed_buyer_ltv: 12 }],
+    });
+    await expect(
+      queryBrandWarehouseSql({ spaceId, baseDir, sql: "SELECT * FROM posthog__buyer_ltv_by_utm" }),
+    ).rejects.toThrow("stale");
+  });
+
+  it("applies brand corrections once to analytical projections without training on overwritten predictions", async () => {
+    const spaceId = "studio";
+    const example = {
+      assetKey: "cid:first",
+      source: "sample",
+      dimension: "angle" as const,
+      expected: "Quality",
+    };
+    await saveCanonicalAngles(
+      spaceId,
+      [{ canonicalAngle: "Quality" }, { canonicalAngle: "Speed" }],
+      baseDir,
+    );
+    for (const space of [spaceId, "other"]) {
+      for (const table of ["ad_insights", "creative_enrichments"]) {
+        await writeBrandParquetTable({
+          spaceId: space,
+          source: example.source,
+          table,
+          baseDir,
+          rows: [{ asset_key: example.assetKey, angle: "Price", format: "Unknown" }],
+        });
+      }
+    }
+    await saveCreativeGold(spaceId, example, baseDir);
+    await saveCreativeGold(spaceId, { ...example, expected: "Speed" }, baseDir);
+    await expect(
+      saveCreativeGold(spaceId, { ...example, expected: "Missing" }, baseDir),
+    ).rejects.toThrow();
+    const sql = "SELECT angle FROM sample__ad_insights";
+    expect((await queryBrandWarehouseSql({ spaceId, baseDir, sql })).rows).toEqual([
+      { angle: "Speed" },
+    ]);
+    expect(
+      (
+        await queryBrandWarehouseSql({
+          spaceId,
+          baseDir,
+          sql: "SELECT predicted, expected FROM brand__correction_eval",
+        })
+      ).rows,
+    ).toEqual([{ predicted: "Price", expected: "Speed" }]);
+    expect((await queryBrandWarehouseSql({ spaceId: "other", baseDir, sql })).rows).toEqual([
+      { angle: "Price" },
+    ]);
+  });
+
+  it("compiles both charts for independent native delivery", () => {
+    const chart = '[CHART:{"title":"Spend","labels":["a","b"],"values":[1,2]}]';
+    const sources = executiveChartSources(chart + "\n" + chart.replace("Spend", "Clicks"));
+    expect(sources.map((s) => extractExecutiveVisualSpecFromBody(s)?.actionTitle)).toEqual([
+      "Spend",
+      "Clicks",
+    ]);
+  });
+
   it("writes Parquet tables and executes exact multi-source SQL joins in milliseconds", async () => {
     await writeBrandParquetTable({
       spaceId: "brand-alpha",
@@ -51,9 +144,30 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       windowStart: "2026-12-08",
       windowEnd: "2026-12-14",
       rows: [
-        { ad_id: "a1", angle: "Angle A", format: "Image", spend: 1000, conversions: 10, zero_conv_waste: 0 },
-        { ad_id: "a2", angle: "Angle A", format: "Video", spend: 400, conversions: 0, zero_conv_waste: 400 },
-        { ad_id: "a3", angle: "Angle B", format: "Image", spend: 600, conversions: 4, zero_conv_waste: 0 },
+        {
+          ad_id: "a1",
+          angle: "Angle A",
+          format: "Image",
+          spend: 1000,
+          conversions: 10,
+          zero_conv_waste: 0,
+        },
+        {
+          ad_id: "a2",
+          angle: "Angle A",
+          format: "Video",
+          spend: 400,
+          conversions: 0,
+          zero_conv_waste: 400,
+        },
+        {
+          ad_id: "a3",
+          angle: "Angle B",
+          format: "Image",
+          spend: 600,
+          conversions: 4,
+          zero_conv_waste: 0,
+        },
       ],
     });
     await writeBrandParquetTable({
@@ -64,8 +178,18 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       windowStart: "2026-12-08",
       windowEnd: "2026-12-14",
       rows: [
-        { day: "2026-12-13", conversions: 20, meta_tracked_conversions: 12, dark_unattributed_conversions: 8 },
-        { day: "2026-12-14", conversions: 25, meta_tracked_conversions: 15, dark_unattributed_conversions: 10 },
+        {
+          day: "2026-12-13",
+          conversions: 20,
+          meta_tracked_conversions: 12,
+          dark_unattributed_conversions: 8,
+        },
+        {
+          day: "2026-12-14",
+          conversions: 25,
+          meta_tracked_conversions: 15,
+          dark_unattributed_conversions: 10,
+        },
       ],
     });
 
@@ -141,17 +265,41 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(() => validateReadOnlyBrandSql("SELECT * FROM read_parquet('/etc/passwd')")).toThrow();
     expect(() => validateReadOnlyBrandSql("COPY meta__ad_insights TO '/tmp/out.csv'")).toThrow();
     expect(() => validateReadOnlyBrandSql("SELECT 1; DROP TABLE x")).toThrow();
-    expect(validateReadOnlyBrandSql("SELECT * FROM meta__ad_insights WHERE angle = 'copy test'")).toContain(
-      "SELECT * FROM meta__ad_insights",
-    );
+    expect(
+      validateReadOnlyBrandSql("SELECT * FROM meta__ad_insights WHERE angle = 'copy test'"),
+    ).toContain("SELECT * FROM meta__ad_insights");
   });
 
   it("preserves every table under concurrent parallel writes without losing metadata", async () => {
     await Promise.all([
-      writeBrandParquetTable({ spaceId: "brand-par", source: "meta", table: "t1", baseDir, rows: [{ v: 1 }] }),
-      writeBrandParquetTable({ spaceId: "brand-par", source: "meta", table: "t2", baseDir, rows: [{ v: 2 }] }),
-      writeBrandParquetTable({ spaceId: "brand-par", source: "posthog", table: "t3", baseDir, rows: [{ v: 3 }] }),
-      writeBrandParquetTable({ spaceId: "brand-par", source: "posthog", table: "t4", baseDir, rows: [{ v: 4 }] }),
+      writeBrandParquetTable({
+        spaceId: "brand-par",
+        source: "meta",
+        table: "t1",
+        baseDir,
+        rows: [{ v: 1 }],
+      }),
+      writeBrandParquetTable({
+        spaceId: "brand-par",
+        source: "meta",
+        table: "t2",
+        baseDir,
+        rows: [{ v: 2 }],
+      }),
+      writeBrandParquetTable({
+        spaceId: "brand-par",
+        source: "posthog",
+        table: "t3",
+        baseDir,
+        rows: [{ v: 3 }],
+      }),
+      writeBrandParquetTable({
+        spaceId: "brand-par",
+        source: "posthog",
+        table: "t4",
+        baseDir,
+        rows: [{ v: 4 }],
+      }),
     ]);
     const manifest = await getBrandWarehouseManifest("brand-par", baseDir);
     expect(Object.keys(manifest.tables).sort()).toEqual([
@@ -195,7 +343,9 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       attributionWindow: "7d_click" as const,
       status: "operator_confirmed" as const,
     };
-    const governed = extractMetaActionBreakdown(rawRow, mapping, { payloadHasRequestedWindow: true });
+    const governed = extractMetaActionBreakdown(rawRow, mapping, {
+      payloadHasRequestedWindow: true,
+    });
     expect(governed.conversions).toBe(5);
     expect(governed.cacAllowed).toBe(true);
     expect(governed.cacStatus).toBe("governed");
@@ -205,7 +355,9 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       spend: "1000",
       actions: [{ action_type: "offsite_conversion.custom.111111111111111", value: "18" }],
     };
-    const blocked = extractMetaActionBreakdown(defaultOnlyRow, mapping, { payloadHasRequestedWindow: false });
+    const blocked = extractMetaActionBreakdown(defaultOnlyRow, mapping, {
+      payloadHasRequestedWindow: false,
+    });
     expect(blocked.conversions).toBeNull();
     expect(blocked.cacAllowed).toBe(false);
     expect(blocked.cacStatus).toBe("unsupported_missing_attribution_window");
@@ -250,7 +402,8 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       source: "google",
       table: "ad_insights",
       baseDir,
-      ontologyMetricSignature: "google_ads|operator_confirmed|Order_Paid|google_ads.conversion.order|1d_click|*",
+      ontologyMetricSignature:
+        "google_ads|operator_confirmed|Order_Paid|google_ads.conversion.order|1d_click|*",
       rows: [{ ad_id: "g-1", spend: 300, conversions: 6, cac: 50 }],
     });
 
@@ -560,14 +713,14 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
             adId: k,
             creativeId: "",
             angle: v.angle,
-            hook: v.hook,
+            hook: v.hook ?? "",
             format: "Video" as const,
-            offer: v.offer,
+            offer: v.offer ?? "",
             creator: "",
             aspectRatio: "9x16" as const,
             provenance: "multimodal_llm" as const,
             confidence: v.confidence,
-            evidenceQuote: v.evidenceQuote,
+            evidenceQuote: v.evidenceQuote ?? "",
             contentFetched: false,
             creativeTitle: "",
             creativeBody: "",
@@ -612,14 +765,14 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
             adId: k,
             creativeId: "",
             angle: v.angle,
-            hook: v.hook,
+            hook: v.hook ?? "",
             format: "Static" as const,
-            offer: v.offer,
+            offer: v.offer ?? "",
             creator: "",
             aspectRatio: "4x5" as const,
             provenance: "multimodal_llm" as const,
             confidence: v.confidence,
-            evidenceQuote: v.evidenceQuote,
+            evidenceQuote: v.evidenceQuote ?? "",
             contentFetched: false,
             creativeTitle: "",
             creativeBody: "",

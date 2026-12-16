@@ -1,0 +1,75 @@
+import { z } from "zod";
+import { queryBrandWarehouseSql } from "./brand-warehouse.js";
+
+const scalar = z.union([z.string().max(32767), z.number().finite(), z.boolean(), z.null()]);
+const sheetSchema = z
+  .object({
+    name: z.string().trim().min(1).max(31),
+    summary: z.record(z.string(), scalar).optional(),
+    rows: z.array(z.record(z.string(), scalar)).min(1).max(1000).optional(),
+    sql: z.string().trim().min(1).optional(),
+    sum_columns: z.array(z.string()).default([]),
+  })
+  .refine(
+    (sheet) => [sheet.rows, sheet.summary, sheet.sql].filter(Boolean).length === 1,
+    "Choose exactly one of summary, rows or SQL per sheet",
+  );
+const sheetsSchema = z.array(sheetSchema).min(1).max(12);
+
+export async function buildXlsxWorkbook(
+  spaceId: string,
+  input: unknown,
+  secrets: readonly string[] = [],
+) {
+  const sheets = sheetsSchema.parse(input);
+  const { default: ExcelJS } = await import("exceljs");
+  const book = new ExcelJS.Workbook();
+  let cells = 0;
+  for (const spec of sheets) {
+    const result = spec.sql
+      ? await queryBrandWarehouseSql({ spaceId, sql: spec.sql, limit: 1000 })
+      : undefined;
+    if (result?.truncated)
+      throw new Error("Sheet exceeds 1000 rows. Split it into ranges or aggregate.");
+    const rows = result?.rows ?? spec.rows ?? (spec.summary ? [spec.summary] : []);
+    const keys = result?.columns ?? [...new Set(rows.flatMap((row) => Object.keys(row)))];
+    cells += keys.length * (1 + rows.length);
+    if (!keys.length || keys.length > 128 || cells > 120000)
+      throw new Error("Use 1–128 columns per sheet and at most 120000 cells.");
+    if (spec.sum_columns.some((key) => !keys.includes(key)))
+      throw new Error("Unknown total column.");
+    const sheet = book.addWorksheet(spec.name, { views: [{ state: "frozen", ySplit: 1 }] });
+    sheet.addRow(keys);
+    const header = sheet.getRow(1);
+    header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF173653" } };
+    for (const row of rows) {
+      // Cells from tools or SQL stay literal, including strings starting with '='.
+      const values = keys.map((key) => (Object.hasOwn(row, key) ? scalar.parse(row[key]) : null));
+      sheet.addRow(values);
+    }
+    sheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: rows.length + 1, column: keys.length },
+    };
+    keys.forEach((key, i) => {
+      const column = sheet.getColumn(i + 1);
+      const lengths = column.values.slice(1).map((value) => String(value ?? "").length + 3);
+      column.width = Math.min(60, Math.max(14, ...lengths));
+      if (!spec.sum_columns.includes(key)) return;
+      const values = rows.map((row) => row[key]);
+      if (!values.length || !values.every((v) => typeof v === "number"))
+        throw new Error("Only complete numeric columns can be totalled.");
+      const cell = sheet.getCell(rows.length + 2, i + 1);
+      cell.value = {
+        formula: "SUM(" + column.letter + "2:" + column.letter + (rows.length + 1) + ")",
+        result: values.reduce((sum, v) => sum + v, 0),
+      };
+      cell.font = { bold: true };
+    });
+    const content = JSON.stringify([spec.name, keys, rows]);
+    if (secrets.some((secret) => secret && content.includes(secret)))
+      throw new Error("Cannot attach confidential values.");
+  }
+  return Buffer.from(await book.xlsx.writeBuffer());
+}

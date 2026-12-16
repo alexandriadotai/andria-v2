@@ -127,6 +127,7 @@ export interface EvalCCreativeReport {
   pendingAdsCount: number;
   pendingSpendPct: number;
   newCandidateAdsCount: number;
+  unknownFormatCount: number;
   unclassifiedDeliveryIdentityCount: number;
   ungroundedAngles: string[];
   hardFails: string[];
@@ -159,7 +160,9 @@ export function deriveAspectRatioFromDimensions(
 }
 
 export function normalizeCanonicalFormat(raw: string | undefined): CanonicalCreativeFormat {
-  const s = String(raw ?? "").trim().toLowerCase();
+  const s = String(raw ?? "")
+    .trim()
+    .toLowerCase();
   if (!s) return "Unknown";
   if (s.includes("talking")) return "Talking Head";
   if (s.includes("podcast") || s.includes("interview")) return "Podcast / Interview";
@@ -172,7 +175,9 @@ export function normalizeCanonicalFormat(raw: string | undefined): CanonicalCrea
 }
 
 export function normalizeCanonicalAspectRatio(raw: string | undefined): CanonicalAspectRatio {
-  const s = String(raw ?? "").trim().toLowerCase();
+  const s = String(raw ?? "")
+    .trim()
+    .toLowerCase();
   if (s === "9x16" || s === "9:16") return "9x16";
   if (s === "4x5" || s === "4:5") return "4x5";
   if (s === "1x1" || s === "1:1") return "1x1";
@@ -183,7 +188,9 @@ export function normalizeCanonicalAspectRatio(raw: string | undefined): Canonica
 export function normalizeCanonicalDeliveryIdentity(
   raw: string | undefined,
 ): CanonicalDeliveryIdentity {
-  const s = String(raw ?? "").trim().toLowerCase();
+  const s = String(raw ?? "")
+    .trim()
+    .toLowerCase();
   if (!s || s === "unknown") return "Unknown";
   if (
     s === "partnership / creator" ||
@@ -275,7 +282,8 @@ export function computeCreativeAssetKey(asset: CreativeAssetInput): string {
   ]
     .filter(Boolean)
     .join("|");
-  const withIdentity = (base: string) => (identitySuffix ? base + "@" + fnv1aHex(identitySuffix) : base);
+  const withIdentity = (base: string) =>
+    identitySuffix ? base + "@" + fnv1aHex(identitySuffix) : base;
 
   const cid = asset.creativeId?.trim();
   if (cid) return withIdentity("cid:" + cid);
@@ -342,9 +350,7 @@ export function enrichCreativeAsset(
     const canonicalAngles = options.ontology?.canonicalAngles ?? [];
     if (canonicalAngles.length > 0) {
       const lower = rawAngle.toLowerCase();
-      const exact = canonicalAngles.find(
-        (c) => c.canonicalAngle.trim().toLowerCase() === lower,
-      );
+      const exact = canonicalAngles.find((c) => c.canonicalAngle.trim().toLowerCase() === lower);
       if (exact) {
         matchedCanonical = exact.canonicalAngle;
       } else {
@@ -451,15 +457,22 @@ export function enrichCreativeAsset(
 export function selectUnenrichedUniqueAssets(
   assets: CreativeAssetInput[],
   cachedKeys: ReadonlySet<string>,
-): { uniqueAssets: Array<{ assetKey: string; asset: CreativeAssetInput }>; totalAds: number; uniqueCount: number } {
+): {
+  uniqueAssets: Array<{ assetKey: string; asset: CreativeAssetInput }>;
+  totalAds: number;
+  uniqueCount: number;
+} {
   const byKey = new Map<string, { asset: CreativeAssetInput; totalSpend: number }>();
   for (const a of assets) {
     const key = computeCreativeAssetKey(a);
     const spend = typeof a.spend === "number" && Number.isFinite(a.spend) ? a.spend : 0;
     const existing = byKey.get(key);
-    const curLen = (a.creativeBody?.length ?? 0) + (a.creativeTitle?.length ?? 0) + (a.transcript?.length ?? 0);
+    const curLen =
+      (a.creativeBody?.length ?? 0) + (a.creativeTitle?.length ?? 0) + (a.transcript?.length ?? 0);
     const prevLen = existing
-      ? (existing.asset.creativeBody?.length ?? 0) + (existing.asset.creativeTitle?.length ?? 0) + (existing.asset.transcript?.length ?? 0)
+      ? (existing.asset.creativeBody?.length ?? 0) +
+        (existing.asset.creativeTitle?.length ?? 0) +
+        (existing.asset.transcript?.length ?? 0)
       : -1;
     if (!existing) {
       byKey.set(key, { asset: a, totalSpend: spend });
@@ -481,6 +494,7 @@ export function evaluateCreativeEnrichment(
     minEnrichedSpendPct?: number;
     requireZeroPending?: boolean;
     requireZeroNewCandidate?: boolean;
+    requireZeroUnknownFormat?: boolean;
     requireZeroUnclassifiedDeliveryIdentity?: boolean;
   } = {},
 ): EvalCCreativeReport {
@@ -506,7 +520,10 @@ export function evaluateCreativeEnrichment(
       unclassifiedDeliveryIdentityCount++;
     }
 
-    const isPending = r.provenance === "pending_enrichment" || r.angle === "Pending enrichment" || r.angle === "Untagged";
+    const isPending =
+      r.provenance === "pending_enrichment" ||
+      r.angle === "Pending enrichment" ||
+      r.angle === "Untagged";
     if (isPending) {
       pendingAdsCount++;
       continue;
@@ -561,11 +578,16 @@ export function evaluateCreativeEnrichment(
     );
   }
 
+  const unknownFormatCount = records.filter((r) => !r.format || r.format === "Unknown").length;
+  if (options.requireZeroUnknownFormat && unknownFormatCount > 0)
+    hardFails.push(unknownFormatCount + " ads without format evidence.");
   if (options.requireZeroPending && pendingAdsCount > 0) {
     hardFails.push(pendingAdsCount + " ads still in Pending enrichment (0 required).");
   }
   if (options.requireZeroNewCandidate && newCandidateAdsCount > 0) {
-    hardFails.push(newCandidateAdsCount + " ads in New Candidate (0 required under locked taxonomy).");
+    hardFails.push(
+      newCandidateAdsCount + " ads in New Candidate (0 required under locked taxonomy).",
+    );
   }
   if (options.requireZeroUnclassifiedDeliveryIdentity && unclassifiedDeliveryIdentityCount > 0) {
     hardFails.push(
@@ -585,6 +607,7 @@ export function evaluateCreativeEnrichment(
     pendingAdsCount,
     pendingSpendPct,
     newCandidateAdsCount,
+    unknownFormatCount,
     unclassifiedDeliveryIdentityCount,
     ungroundedAngles: [...ungroundedAngles],
     hardFails,

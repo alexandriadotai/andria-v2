@@ -50,6 +50,7 @@ import {
 import { ROUTINE_MODE_SUITE } from "../evals/routine-mode.js";
 import type { CasePlan } from "../evals/run-store.js";
 import { RunStore } from "../evals/run-store.js";
+import { openSpendLedger } from "../evals/spend-ledger.js";
 import {
   APPS_EVAL_CASES,
   APPS_FIXTURE_VERSION,
@@ -108,6 +109,7 @@ import {
   SILENCE_JUDGE_CALIBRATION,
   SILENCE_JUDGE_VERSION,
 } from "../evals/suites/silence.js";
+import { slackTeammateSuite } from "../evals/suites/slack-teammate.js";
 import {
   SUBAGENT_EVAL_CASES,
   SUBAGENT_FIXTURE_VERSION,
@@ -183,7 +185,11 @@ async function main() {
       ...APPROVAL_OPTIONS,
     },
   });
-  const storeDir = values.store ?? process.env.EVAL_RUN_STORE;
+  const teammateSuite = values.suite === "andria-slack-teammate";
+  const storeDir =
+    values.store ??
+    process.env.EVAL_RUN_STORE ??
+    (teammateSuite && values.live ? "test-report/evals/teammate-store" : undefined);
   const store = storeDir ? new RunStore(path.resolve(storeDir)) : undefined;
   if (values.import) {
     if (!store) throw new Error("--import needs --store or EVAL_RUN_STORE");
@@ -224,6 +230,7 @@ async function main() {
       fixtureVersion: "product-v4",
       judge: { version: PRODUCT_JUDGE_VERSION, calibration: PRODUCT_JUDGE_CALIBRATION },
     },
+    "andria-slack-teammate": slackTeammateSuite,
     subagents: {
       cases: SUBAGENT_EVAL_CASES,
       fixtureVersion: SUBAGENT_FIXTURE_VERSION,
@@ -526,7 +533,9 @@ async function main() {
     );
   }
   report.pricing = pricing ?? null;
-  budget = new SpendBudget(report.spendCapUsd, pricing);
+  // --fresh skips trial reuse but still shares the experiment's spend cap.
+  using ledger = teammateSuite && store ? openSpendLedger(store.dir) : undefined;
+  budget = new SpendBudget(report.spendCapUsd, pricing, ledger);
   const liveBudget = budget;
   const connection = subject.connection;
   const requestBody = values["request-body"]
@@ -838,249 +847,266 @@ async function main() {
     const runtimeSource = runtimeSourceVersion(
       fileURLToPath(new URL("../../../../", import.meta.url)),
     );
-    for (let i = 0; i < trials.length; i++) {
-      if (heldBack.has(trials[i]!.caseId)) continue;
-      if (stopRequested) {
-        stopRemaining(trials.slice(i), heldBack);
-        Object.assign(report, { termination: "graceful-stop-after-workflow" });
-        save();
-        process.exitCode = 130;
-        break;
-      }
-      const planned = trials[i]!;
-      const scenario = selected.find((c) => c.id === planned.caseId)!;
-      const wireDiagnostics: DiagnosticWireObservation[] = [];
-      const observeWire =
-        values["wire-diagnostics"] &&
-        (scenario.id === "history-1000-long-tool-loop" ||
-          scenario.id === "history-10000-long-tool-loop");
-      const key = caseKey(scenario.id, planned.strategy);
-      const known = plans.get(key);
-      // Set when this trial's first request matches a stored run: the run stops before it is sent.
-      const stored: { plan?: StoredPlan } =
-        known && known.kind !== "run" && known.trials.some((t) => t.trial === planned.trial)
-          ? { plan: known }
-          : {};
-      const fingerprintedFetch = firstRequestFetch(
-        observeWire
-          ? diagnosticWireFetch(dispatcherFetch, connection.modelId!, wireDiagnostics)
-          : dispatcherFetch,
-        connection.modelId!,
-        (body) => {
-          const fingerprint = caseFingerprint({
-            request: body,
-            runtimeSource,
-            connection,
-            caseVersion: report.caseFixtureVersions[scenario.id] ?? fixtureVersion,
-            scenario,
-            strategy: planned.strategy!,
-            replyMode: replyMode.data,
-            maxToolCalls: controls.maxToolCalls,
-          });
-          const seen = report.fingerprint.cases[key];
-          // A case whose first request differs between trials has no stable fingerprint.
-          report.fingerprint.cases[key] =
-            seen === undefined || seen === fingerprint ? fingerprint : null;
-          if (plans.has(key)) return true;
-          const plan: CasePlan =
-            store && !values.fresh
-              ? store.plan({
-                  scenario,
-                  trials: controls.trials,
-                  strategy: planned.strategy!,
-                  fingerprint,
-                  judge: report.judge,
-                })
-              : { kind: "run" };
-          plans.set(key, plan);
-          if (plan.kind === "run" || !plan.trials.some((t) => t.trial === planned.trial))
-            return true;
-          stored.plan = plan;
-          return liveBudget.refuse();
-        },
-        scenario,
-      );
-      const modelFetch = requestBody
-        ? requestBodyFetch(fingerprintedFetch, connection.modelId!, requestBody)
-        : fingerprintedFetch;
-      if (!stored.plan) {
-        const ran = {
-          ...(await runTrial(scenario, planned.trial, {
-            ...controls,
-            replyMode: replyMode.data,
-            connection,
-            deploymentModel: Boolean(subjectOnPlan),
-            pricing,
-            judge,
-            createApp: async (composio, messaging, witnesses, site) => {
-              const sandbox = new EvalSandboxProvider(scenario.computer);
-              let acceptingCalls = true;
-              const cacheDecisions: CacheDecisionMeasurement[] = [];
-              const runtime = new PiAgentRuntime({
-                modelFetch,
-                onContextDecision: (decision) => {
-                  const measured = measureCalls([{ id: "call", ...decision.usage }], pricing);
-                  cacheDecisions.push({
-                    predictedCache: decision.predictedCache,
-                    observedReuse: decision.observedReuse,
-                    estimatedInputTokens: decision.estimatedInputTokens,
-                    droppedMessages: decision.droppedMessages,
-                    truncatedToolResults: decision.truncatedToolResults,
-                    costUsd: measured.costUsd,
-                    cacheReadTokens: decision.usage.cacheReadTokens ?? null,
-                  });
-                },
-                modelCallObserver: {
-                  // Other models the product calls, such as the Auto Review checker, run too, but
-                  // only ever at their own pricing: the eval model's rates would undercharge them
-                  // whenever their provider reports no cost.
-                  beforeCall: ({
-                    inputTokensEstimate,
-                    maxOutputTokens,
-                    provider,
-                    modelId,
-                    cacheWriteRetention,
-                    maxCostUsd,
-                  }) => {
-                    if (!acceptingCalls || stored.plan)
-                      throw new Error("Eval trial stopped scheduling inference");
-                    if (provider === connection.provider && modelId === connection.modelId)
-                      return pricing
-                        ? liveBudget.reserve(
-                            inputTokensEstimate,
-                            maxOutputTokens,
-                            cacheWriteRetention,
-                          )
-                        : liveBudget.reserveCostBound(0);
-                    if (typeof maxCostUsd !== "number")
-                      throw new Error("Other model has no configured pricing");
-                    return liveBudget.reserveCostBound(maxCostUsd);
+    // Only independent one-shot Slack trials use concurrent, isolated Spaces.
+    const parallel =
+      teammateSuite &&
+      !values["stop-on-failure"] &&
+      strategies.length === 1 &&
+      controls.trials === 1;
+    let cursor = 0;
+    let halted = false;
+    const worker = async () => {
+      while (!halted && cursor < trials.length) {
+        const i = cursor++;
+        if (heldBack.has(trials[i]!.caseId)) continue;
+        if (stopRequested) {
+          stopRemaining(trials.slice(i), heldBack);
+          Object.assign(report, { termination: "graceful-stop-after-workflow" });
+          save();
+          process.exitCode = 130;
+          break;
+        }
+        const planned = trials[i]!;
+        const scenario = selected.find((c) => c.id === planned.caseId)!;
+        const wireDiagnostics: DiagnosticWireObservation[] = [];
+        const observeWire =
+          values["wire-diagnostics"] &&
+          (scenario.id === "history-1000-long-tool-loop" ||
+            scenario.id === "history-10000-long-tool-loop");
+        const key = caseKey(scenario.id, planned.strategy);
+        const known = plans.get(key);
+        // Set when this trial's first request matches a stored run: the run stops before it is sent.
+        const stored: { plan?: StoredPlan } =
+          known && known.kind !== "run" && known.trials.some((t) => t.trial === planned.trial)
+            ? { plan: known }
+            : {};
+        const fingerprintedFetch = firstRequestFetch(
+          observeWire
+            ? diagnosticWireFetch(dispatcherFetch, connection.modelId!, wireDiagnostics)
+            : dispatcherFetch,
+          connection.modelId!,
+          (body) => {
+            const fingerprint = caseFingerprint({
+              request: body,
+              runtimeSource,
+              connection,
+              caseVersion: report.caseFixtureVersions[scenario.id] ?? fixtureVersion,
+              scenario,
+              strategy: planned.strategy!,
+              replyMode: replyMode.data,
+              maxToolCalls: controls.maxToolCalls,
+            });
+            const seen = report.fingerprint.cases[key];
+            // A case whose first request differs between trials has no stable fingerprint.
+            report.fingerprint.cases[key] =
+              seen === undefined || seen === fingerprint ? fingerprint : null;
+            if (plans.has(key)) return true;
+            const plan: CasePlan =
+              store && !values.fresh
+                ? store.plan({
+                    scenario,
+                    trials: controls.trials,
+                    strategy: planned.strategy!,
+                    fingerprint,
+                    judge: report.judge,
+                  })
+                : { kind: "run" };
+            plans.set(key, plan);
+            if (plan.kind === "run" || !plan.trials.some((t) => t.trial === planned.trial))
+              return true;
+            stored.plan = plan;
+            return liveBudget.refuse();
+          },
+          scenario,
+        );
+        const modelFetch = requestBody
+          ? requestBodyFetch(fingerprintedFetch, connection.modelId!, requestBody)
+          : fingerprintedFetch;
+        if (!stored.plan) {
+          const ran = {
+            ...(await runTrial(scenario, planned.trial, {
+              ...controls,
+              replyMode: replyMode.data,
+              connection,
+              deploymentModel: Boolean(subjectOnPlan),
+              pricing,
+              judge,
+              createApp: async (composio, messaging, witnesses, site) => {
+                const sandbox = new EvalSandboxProvider(scenario.computer);
+                let acceptingCalls = true;
+                const cacheDecisions: CacheDecisionMeasurement[] = [];
+                const runtime = new PiAgentRuntime({
+                  modelFetch,
+                  onContextDecision: (decision) => {
+                    const measured = measureCalls([{ id: "call", ...decision.usage }], pricing);
+                    cacheDecisions.push({
+                      predictedCache: decision.predictedCache,
+                      observedReuse: decision.observedReuse,
+                      estimatedInputTokens: decision.estimatedInputTokens,
+                      droppedMessages: decision.droppedMessages,
+                      truncatedToolResults: decision.truncatedToolResults,
+                      costUsd: measured.costUsd,
+                      cacheReadTokens: decision.usage.cacheReadTokens ?? null,
+                    });
                   },
-                  afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-                },
-              });
-              const historyDiagnostics: HistoryDiagnostic[] = [];
-              const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
-              const observedRuntime = observeSyntheticHistory(
-                subjectOnPlan ? subjectOnPlan(runtime) : runtime,
-                historyDiagnostics,
-                [connection.apiKey ?? "", connection.baseUrl ?? ""],
-                toolLoopDiagnostics,
-              );
-              const toolCallObservations: ObservedToolCall[] = [];
-              const toolLists: ObservedToolList[] = [];
-              const handles = await createApp({
-                runtime: observeToolCalls(observedRuntime, toolCallObservations, toolLists),
-                contextStrategy:
-                  planned.strategy === PRODUCT_STRATEGY
-                    ? undefined
-                    : (planned.strategy as AgentContextStrategy),
-                sandbox,
-                databaseUrl,
-                realtimeDatabaseUrl: databaseUrl,
-                dataDir: path.join(dataDir, `${scenario.id}-${planned.strategy}-${planned.trial}`),
-                sandboxProvider: "fake",
-                agentRuntime: "pi",
-                wakeupDriver: "memory",
-                composio,
-                messaging,
-                web: composio.web,
-                ...(site ? { browser: site } : {}),
-                ...(scenario.botEmail ? { inboundEmail: EVAL_INBOUND_EMAIL } : {}),
-                ...(wakesRoutines(scenario)
-                  ? witnesses
-                  : advancesClock(scenario)
-                    ? { now: witnesses.now }
-                    : {}),
-                messagingOpenSignup: false,
-                defaultProvider: connection.provider,
-                defaultModel: connection.modelId!,
-                deploymentModelKey: undefined,
-                composioApiKey: undefined,
-                cursorApiKey: undefined,
-                cloudAgentProvider: "none",
-                signupsEnabled: "true",
-                signupAllowlist: "",
-                // The operator runs evals against the model server they chose, often on loopback.
-                mcpAllowPrivateEndpoint: true,
-                emailEmulator: true,
-                // Purchase tools appear only for a case that connects a wallet.
-                paymentWalletProvider: "emulator",
-                pipedreamClientId: undefined,
-                pipedreamClientSecret: undefined,
-                pipedreamProjectId: undefined,
-                smtpUrl: undefined,
-                emailProvider: "none",
-                emailApiKey: undefined,
-                emailFrom: undefined,
-                sendblueApiKeyId: undefined,
-                sendblueApiSecret: undefined,
-                slackBotToken: undefined,
-                whatsappAccessToken: undefined,
-                telegramBotToken: undefined,
-                larkAppId: undefined,
-                mcpStdioEnabled: false,
-                mcpStdioAllowedCommands: [],
-              });
-              return {
-                ...handles,
-                harnessIssues: sandbox.harnessIssues,
-                cacheDecisions,
-                historyDiagnostics,
-                toolLoopDiagnostics,
-                toolCallObservations,
-                toolLists,
-                finalizeBackground: async () => {
-                  acceptingCalls = false;
-                  await handles.jobs.close();
-                },
-                stop: async () => {
-                  acceptingCalls = false;
-                  await handles.stop();
-                },
-                awaitIdle: async () => {
-                  if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
-                  await handles.awaitIdle();
-                },
-              };
-            },
-          })),
-          strategy: planned.strategy,
-          ...(observeWire ? { wireDiagnostics } : {}),
-        };
-        // A stand-in whose cleanup failed is kept, so the checks below stop the run.
-        if (!stored.plan || ran.cleanupFailed) {
-          trials[i] = ran;
-          stored.plan = undefined;
-        } else standIns.push(ran);
-      }
-      if (stored.plan)
-        trials[i] = {
-          ...(await fromStore(stored.plan, planned.trial, scenario)),
-          strategy: planned.strategy,
-        };
-      save();
-      const result = trials[i]!;
-      console.log(
-        `${result.caseId} ${result.strategy} trial ${result.trial}: ${result.origin ? `${result.origin.kind} ` : ""}${result.status}${result.category ? ` (${result.category})` : ""}; ${result.toolCalls} tool calls; ${result.latencyMs}ms`,
-      );
-      if (values["stop-on-failure"] && result.status === "failed") {
-        for (const remaining of trials.slice(i + 1))
-          remaining.reason = "Not run because stop-on-failure ended the bounded diagnostic";
+                  modelCallObserver: {
+                    // Other models the product calls, such as the Auto Review checker, run too, but
+                    // only ever at their own pricing: the eval model's rates would undercharge them
+                    // whenever their provider reports no cost.
+                    beforeCall: ({
+                      inputTokensEstimate,
+                      maxOutputTokens,
+                      provider,
+                      modelId,
+                      cacheWriteRetention,
+                      maxCostUsd,
+                    }) => {
+                      if (!acceptingCalls || stored.plan)
+                        throw new Error("Eval trial stopped scheduling inference");
+                      if (provider === connection.provider && modelId === connection.modelId)
+                        return pricing
+                          ? liveBudget.reserve(
+                              inputTokensEstimate,
+                              maxOutputTokens,
+                              cacheWriteRetention,
+                            )
+                          : liveBudget.reserveCostBound(0);
+                      if (typeof maxCostUsd !== "number")
+                        throw new Error("Other model has no configured pricing");
+                      return liveBudget.reserveCostBound(maxCostUsd);
+                    },
+                    afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
+                  },
+                });
+                const historyDiagnostics: HistoryDiagnostic[] = [];
+                const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
+                const observedRuntime = observeSyntheticHistory(
+                  subjectOnPlan ? subjectOnPlan(runtime) : runtime,
+                  historyDiagnostics,
+                  [connection.apiKey ?? "", connection.baseUrl ?? ""],
+                  toolLoopDiagnostics,
+                );
+                const toolCallObservations: ObservedToolCall[] = [];
+                const toolLists: ObservedToolList[] = [];
+                const handles = await createApp({
+                  runtime: observeToolCalls(observedRuntime, toolCallObservations, toolLists),
+                  contextStrategy:
+                    planned.strategy === PRODUCT_STRATEGY
+                      ? undefined
+                      : (planned.strategy as AgentContextStrategy),
+                  sandbox,
+                  databaseUrl,
+                  realtimeDatabaseUrl: databaseUrl,
+                  dataDir: path.join(
+                    dataDir,
+                    `${scenario.id}-${planned.strategy}-${planned.trial}`,
+                  ),
+                  sandboxProvider: "fake",
+                  agentRuntime: "pi",
+                  wakeupDriver: "memory",
+                  composio,
+                  messaging,
+                  web: composio.web,
+                  ...(site ? { browser: site } : {}),
+                  ...(scenario.botEmail ? { inboundEmail: EVAL_INBOUND_EMAIL } : {}),
+                  ...(wakesRoutines(scenario)
+                    ? witnesses
+                    : advancesClock(scenario)
+                      ? { now: witnesses.now }
+                      : {}),
+                  messagingOpenSignup: false,
+                  defaultProvider: connection.provider,
+                  defaultModel: connection.modelId!,
+                  deploymentModelKey: undefined,
+                  composioApiKey: undefined,
+                  cursorApiKey: undefined,
+                  cloudAgentProvider: "none",
+                  signupsEnabled: "true",
+                  signupAllowlist: "",
+                  // The operator runs evals against the model server they chose, often on loopback.
+                  mcpAllowPrivateEndpoint: true,
+                  emailEmulator: true,
+                  // Purchase tools appear only for a case that connects a wallet.
+                  paymentWalletProvider: "emulator",
+                  pipedreamClientId: undefined,
+                  pipedreamClientSecret: undefined,
+                  pipedreamProjectId: undefined,
+                  smtpUrl: undefined,
+                  emailProvider: "none",
+                  emailApiKey: undefined,
+                  emailFrom: undefined,
+                  sendblueApiKeyId: undefined,
+                  sendblueApiSecret: undefined,
+                  slackBotToken: undefined,
+                  whatsappAccessToken: undefined,
+                  telegramBotToken: undefined,
+                  larkAppId: undefined,
+                  mcpStdioEnabled: false,
+                  mcpStdioAllowedCommands: [],
+                });
+                return {
+                  ...handles,
+                  harnessIssues: sandbox.harnessIssues,
+                  cacheDecisions,
+                  historyDiagnostics,
+                  toolLoopDiagnostics,
+                  toolCallObservations,
+                  toolLists,
+                  finalizeBackground: async () => {
+                    acceptingCalls = false;
+                    await handles.jobs.close();
+                  },
+                  stop: async () => {
+                    acceptingCalls = false;
+                    await handles.stop();
+                  },
+                  awaitIdle: async () => {
+                    if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
+                    await handles.awaitIdle();
+                  },
+                };
+              },
+            })),
+            strategy: planned.strategy,
+            ...(observeWire ? { wireDiagnostics } : {}),
+          };
+          // A stand-in whose cleanup failed is kept, so the checks below stop the run.
+          if (!stored.plan || ran.cleanupFailed) {
+            trials[i] = ran;
+            stored.plan = undefined;
+          } else standIns.push(ran);
+        }
+        if (stored.plan)
+          trials[i] = {
+            ...(await fromStore(stored.plan, planned.trial, scenario)),
+            strategy: planned.strategy,
+          };
         save();
-        process.exitCode = 1;
-        break;
+        const result = trials[i]!;
+        console.log(
+          `${result.caseId} ${result.strategy} trial ${result.trial}: ${result.origin ? `${result.origin.kind} ` : ""}${result.status}${result.category ? ` (${result.category})` : ""}; ${result.toolCalls} tool calls; ${result.latencyMs}ms`,
+        );
+        if (values["stop-on-failure"] && result.status === "failed") {
+          for (const remaining of trials.slice(i + 1))
+            remaining.reason = "Not run because stop-on-failure ended the bounded diagnostic";
+          save();
+          process.exitCode = 1;
+          break;
+        }
+        if (result.cleanupFailed || /spend cap|no configured pricing/i.test(result.reason ?? "")) {
+          halted = true;
+          for (const remaining of trials.slice(cursor))
+            remaining.reason = result.cleanupFailed
+              ? "Not run because fixture cleanup failed"
+              : "Not run because the shared comparison spend cap or pricing guard stopped scheduling";
+          save();
+          process.exitCode = 1;
+          break;
+        }
       }
-      if (result.cleanupFailed || /spend cap|no configured pricing/i.test(result.reason ?? "")) {
-        for (const remaining of trials.slice(i + 1))
-          remaining.reason = result.cleanupFailed
-            ? "Not run because fixture cleanup failed"
-            : "Not run because the shared comparison spend cap or pricing guard stopped scheduling";
-        save();
-        process.exitCode = 1;
-        break;
-      }
-    }
+    };
+    const workers = await Promise.allSettled(Array.from({ length: parallel ? 8 : 1 }, worker));
+    for (const outcome of workers) if (outcome.status === "rejected") throw outcome.reason;
     if (trials.some((r) => r.status !== "passed")) process.exitCode = 1;
     if (store) {
       const fresh = trials.filter((t) => t.status !== "not-run" && t.origin?.kind !== "reused");

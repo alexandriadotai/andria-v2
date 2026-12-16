@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   AdapterContext,
   AdapterDescriptor,
@@ -9,6 +10,7 @@ import type {
   MessagingSendResult,
   MessagingSurface,
 } from "@rakazo/adapter-kit";
+import { SLACK_MESSAGING_CAPABILITIES } from "../../providers/messaging/slack/slack-messaging.js";
 import type { MessagingPlatform } from "../chat-sdk-surface.js";
 import { providerOfThreadId } from "../chat-sdk-surface.js";
 
@@ -31,6 +33,14 @@ export interface TeamChatEmulatorInbound {
 }
 
 export interface TeamChatEmulatorSentPost {
+  card?: string;
+  attachment?: {
+    name: string;
+    size: number;
+    signature: string;
+    sha256: string;
+    sheets?: unknown[];
+  };
   threadId: string;
   body: string;
   handle: string;
@@ -59,6 +69,12 @@ export class MessagingTeamChatEmulator implements MessagingSurface {
       throw new Error("Messaging emulator provider must be non-empty and cannot contain ':'");
     }
     this.capabilities = {
+      ...(this.provider === "slack"
+        ? {
+            files: SLACK_MESSAGING_CAPABILITIES.files,
+            interactiveCards: SLACK_MESSAGING_CAPABILITIES.interactiveCards,
+          }
+        : {}),
       direct: options.capabilities?.direct ?? true,
       groups: options.capabilities?.groups ?? true,
       receipt: options.capabilities?.receipt ?? null,
@@ -134,9 +150,32 @@ export class MessagingTeamChatEmulator implements MessagingSurface {
     _context: AdapterContext,
   ): Promise<MessagingSendResult> {
     this.assertProviderThread(request.threadId);
-    return {
-      handle: this.recordSend(request.threadId, request.body, "outbound"),
-    };
+    const handle = this.recordSend(request.threadId, request.body, "outbound");
+    if (request.card) this.sent.at(-1)!.card = request.card.kind;
+    if (request.attachment) {
+      const { name, data } = request.attachment;
+      const post = this.sent.at(-1)!;
+      post.attachment = {
+        name,
+        size: data.length,
+        signature: Buffer.from(data.subarray(0, 4)).toString("hex"),
+        sha256: createHash("sha256").update(data).digest("hex"),
+      };
+      if (name.endsWith(".xlsx") && data.length < 2_000_000) {
+        const { default: ExcelJS } = await import("exceljs");
+        const workbook = new ExcelJS.Workbook();
+        try {
+          await workbook.xlsx.load(Uint8Array.from(data).buffer);
+          post.attachment.sheets = workbook.worksheets.map((sheet) => ({
+            name: sheet.name,
+            rows: sheet.getSheetValues().slice(1, 21),
+          }));
+        } catch {
+          // Invalid files still reached the emulator and fail the artifact gate.
+        }
+      }
+    }
+    return { handle };
   }
 
   async openDirectThread(

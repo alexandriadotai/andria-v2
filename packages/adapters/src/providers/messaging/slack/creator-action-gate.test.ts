@@ -1,5 +1,5 @@
 import { inferReadOnlyFromToolName } from "../../../integrations/read-only-tool-name.js";
-import { buildQuickChartUrl, buildSlackChartMessageBlocks, hasRichSlackFormatting } from "./slack-charts";
+import { buildQuickChartUrl, buildSlackChartMessageBlocks, hasRichSlackFormatting } from "./slack-charts.js";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

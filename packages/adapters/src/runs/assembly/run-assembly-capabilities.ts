@@ -1,7 +1,6 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
-import { storedMessageBlocks } from "@rakazo/db";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
@@ -20,6 +19,7 @@ import {
   mayCreateBots,
   PrivateChatComputerOffError,
   parseComputerMode,
+  storedMessageBlocks,
 } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
@@ -56,6 +56,7 @@ import {
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
 import { phoneCallToolAccess } from "../../phone-calls/phone-call-tool-access.js";
+import { formatBrandBrainContextForWorkspace } from "../../providers/messaging/slack/brand-evidence-telemetry.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
 import {

@@ -136,6 +136,8 @@ export const BUILTIN_TOOL_NAMES = [
   "sync_brand_warehouse",
   "query_brand_warehouse",
   "set_brand_metric_definition",
+  "export_workbook",
+  "correct_brand_classification",
 ] as const;
 
 export const BuiltinToolNameSchema = z.enum(BUILTIN_TOOL_NAMES);

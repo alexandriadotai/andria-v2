@@ -1,8 +1,5 @@
-import {
-  type ExecutiveChartDatum,
-  type ExecutiveVisualSpec,
-  compileExecutiveChartSvg,
-} from "@rakazo/core";
+import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@rakazo/core";
+import { compileExecutiveChartSvg } from "@rakazo/core";
 import sharp from "sharp";
 
 function parseNumericCell(raw: string): { value: number; prefix: string; suffix: string } | null {
@@ -26,6 +23,11 @@ function parseNumericCell(raw: string): { value: number; prefix: string; suffix:
  * Extracts a publication-grade ExecutiveVisualSpec from either an explicit [CHART:{...}] tag
  * or a Markdown analytical table in a Slack reply so every analytical response ships with a crisp visual.
  */
+export function executiveChartSources(body: string): string[] {
+  const tags = body.match(/\[CHART:(\{[\s\S]*?\})\]/g);
+  return tags && tags.length > 1 ? tags : [body];
+}
+
 export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisualSpec | null {
   const allTags = body.match(/\[CHART:(\{[\s\S]*?\})\]/g);
   if (allTags && allTags.length > 0) {
@@ -129,7 +131,9 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
     }
     if (metricCol < 0) continue;
 
-    const cacCol = headers.findIndex((h, hi) => hi > 0 && hi !== metricCol && /cac|cpa|roas/i.test(h));
+    const cacCol = headers.findIndex(
+      (h, hi) => hi > 0 && hi !== metricCol && /cac|cpa|roas/i.test(h),
+    );
     const parsedItems = filtered
       .map((r) => {
         const parsed = parseNumericCell(r[metricCol] ?? "");

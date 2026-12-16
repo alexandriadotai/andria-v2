@@ -11,7 +11,7 @@ import {
   type TrybeAdSubmission,
 } from "./batch-ad-engine.js";
 import { BrandBrainStore, buildPostHogCapturePayload } from "./brand-evidence-telemetry.js";
-import { assertNoSecretsInBrandFiles } from "./brand-repo-provisioner.js";
+import { assertNoSecretsInFiles } from "./brand-repo-provisioner.js";
 import { getActionGateForWorkspace } from "./creator-action-gate.js";
 import { gradeDecisionOutcomes } from "./outcome-hill-climber.js";
 import {
@@ -131,7 +131,7 @@ describe("P6 Property Tests (Every Fixed Bug) & Formal State-Machine Invariants"
       "ghp_1234567890abcdefghijklmnopqrstuvwxyz",
       "xoxb-1234567890-abcdefghijkl",
     ]) {
-      expect(() => assertNoSecretsInBrandFiles([{ path: "README.md", content: secret }])).toThrow();
+      expect(() => assertNoSecretsInFiles([{ path: "README.md", content: secret }])).toThrow();
     }
   });
 
