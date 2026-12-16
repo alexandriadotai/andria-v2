@@ -57,6 +57,7 @@ import { computerTools, pageBrowserTool } from "./run-tools-computer.js";
 import { emailTools } from "./run-tools-email.js";
 import { feedbackTools } from "./run-tools-feedback.js";
 import { fileTools } from "./run-tools-files.js";
+import { brandWarehouseToolHandlers } from "../../warehouse/brand-warehouse-tools.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
 import { memoryTools } from "./run-tools-memory.js";
@@ -110,6 +111,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(phoneCallTools),
   ...Object.entries(secretTools),
   ...Object.entries(credentialProxyTools),
+  ...Object.entries(brandWarehouseToolHandlers),
   ...Object.entries(fleetTools),
   ["user_computer_list", userComputerList],
   [USER_COMPUTER_SHELL_TOOL, userComputerShell],

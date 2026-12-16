@@ -265,6 +265,10 @@ export async function startBackgroundHelper(
  * Settle a finished helper's card and bring its result back to the chat that started it as a
  * new turn. Each helper returns once; a helper the user stopped only settles its card.
  */
+function sBlockResultValid(block: HelperBlock): boolean {
+  return block.result !== STOPPED_HELPER_RESULT;
+}
+
 export async function returnHelperOutcome(
   deps: HelperDeps,
   run: {
@@ -368,11 +372,91 @@ export async function returnHelperOutcome(
       type: "thread.message.updated",
       payload: { messageId: card.id, role: "bot", blocks: nextBlocks },
     });
-    if (
-      outcome.status === "stopped" ||
-      (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
-    )
+    if (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
       return { threadId: card.threadId, eventSeq: event.seq };
+    // Join barrier for parallel fan-out: check sibling subagents from the same parent turn.
+    // Any sibling with botOutcomeReturnedAt === null (whether still active or just finished and
+    // awaiting its own returnHelperOutcome lock) holds the barrier so only the final helper wakes
+    // the parent once with all sibling results and attachments combined.
+    let combinedPrompt =
+      outcome.status === "stopped" ? "" : resultPrompt(helper.name, outcome.status, result);
+    const allHelperRunIds = outcome.status === "stopped" ? [] : [run.id];
+    let wakeOriginRunId = run.id;
+    const currentHelperMeta =
+      typeof tx.run.findUnique === "function"
+        ? await tx.run.findUnique({
+            where: { id: run.id },
+            select: { delegatedFromRunId: true },
+          })
+        : null;
+    const parentRunId = currentHelperMeta?.delegatedFromRunId ?? null;
+    if (parentRunId && typeof tx.run.count === "function" && typeof tx.run.findMany === "function") {
+      const pendingSiblings = await tx.run.count({
+        where: {
+          delegatedFromRunId: parentRunId,
+          trigger: BACKGROUND_HELPER_TRIGGER,
+          id: { not: run.id },
+          botOutcomeReturnedAt: null,
+        },
+      });
+      if (pendingSiblings > 0) {
+        return { threadId: card.threadId, eventSeq: event.seq };
+      }
+      const siblings = await tx.run.findMany({
+        where: {
+          delegatedFromRunId: parentRunId,
+          trigger: BACKGROUND_HELPER_TRIGGER,
+          id: { not: run.id },
+          sourceMessageId: { not: null },
+        },
+        select: { id: true, sourceMessageId: true },
+      });
+      const siblingRunByMsgId = new Map<string, string>();
+      for (const s of siblings) {
+        if (s.sourceMessageId) siblingRunByMsgId.set(s.sourceMessageId, s.id);
+      }
+      const siblingMsgIds = [...siblingRunByMsgId.keys()];
+      if (siblingMsgIds.length > 0 && typeof tx.message.findMany === "function") {
+        const siblingCards = await tx.message.findMany({
+          where: { id: { in: siblingMsgIds }, threadId: card.threadId },
+          orderBy: { seq: "asc" },
+          select: { id: true, blocks: true },
+        });
+        const parts: string[] = [];
+        for (const sCard of siblingCards) {
+          const sBlock = storedMessageBlocks(sCard).find(
+            (b): b is HelperBlock =>
+              b.kind === "subagent" &&
+              b.status !== "running" &&
+              sBlockResultValid(b),
+          );
+          if (sBlock) {
+            const sibRunId = siblingRunByMsgId.get(sCard.id);
+            if (sibRunId) {
+              allHelperRunIds.push(sibRunId);
+              if (outcome.status === "stopped") wakeOriginRunId = sibRunId;
+            }
+            parts.push(
+              resultPrompt(
+                sBlock.name,
+                sBlock.status === "completed" ? "completed" : "failed",
+                sBlock.result ?? "done.",
+              ),
+            );
+          }
+        }
+        if (combinedPrompt) parts.push(combinedPrompt);
+        if (parts.length > 1) {
+          combinedPrompt = [
+            "All " + parts.length + " parallel subagents finished. Combine their results into ONE complete, structured final answer (with [CHART:{...}], Markdown table, and [ACTION_BUTTONS:{...}] where applicable):",
+            ...parts,
+          ].join("\n\n");
+        } else if (parts.length === 1) {
+          combinedPrompt = parts[0]!;
+        }
+      }
+    }
+    if (!combinedPrompt) return { threadId: card.threadId, eventSeq: event.seq };
     // Like the cloud-agent wake: only for a person still in the space and a bot still active
     // there. In a shared space that bot may be another member's; the turn runs as this person.
     const [member, bot] = await Promise.all([
@@ -392,7 +476,7 @@ export async function returnHelperOutcome(
         botId: run.botId,
         threadId: card.threadId,
         userId: run.userId,
-        prompt: resultPrompt(helper.name, outcome.status, result),
+        prompt: combinedPrompt,
         status: "queued",
       },
     });
@@ -405,14 +489,18 @@ export async function returnHelperOutcome(
         userId: run.userId,
         status: "queued",
         trigger: HELPER_RESULT_TRIGGER,
-        delegatedFromRunId: run.id,
+        delegatedFromRunId: wakeOriginRunId,
         clientNonce: `helper-result:${run.id}`,
       },
       select: { id: true },
     });
-    // Only the helper's own thread: whatever it already posted to this chat (an ask) is there.
+    // Only the helpers' own threads: whatever they already posted to this chat (an ask) is there.
     const replies = await tx.message.findMany({
-      where: { runId: run.id, role: "bot", threadId: { not: card.threadId } },
+      where: {
+        runId: allHelperRunIds.length === 1 ? allHelperRunIds[0]! : { in: allHelperRunIds },
+        role: "bot",
+        threadId: { not: card.threadId },
+      },
       orderBy: { seq: "asc" },
       select: { id: true, blocks: true },
     });

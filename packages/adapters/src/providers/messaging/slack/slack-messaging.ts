@@ -1,6 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
+import {
+  extractExecutiveVisualSpecFromBody,
+  renderExecutiveChartPng,
+  uploadExecutiveChartToSlack,
+} from "./slack-executive-chart.js";
 import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
@@ -196,6 +201,26 @@ export const slackMessaging = defineMessagingPlatform({
               /\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g,
               "$1 — $2",
             );
+            let uploadedExecutiveChart = false;
+            const executiveSpec = extractExecutiveVisualSpecFromBody(bodyText);
+            if (executiveSpec && env.slackBotToken) {
+              try {
+                const pngBuffer = await renderExecutiveChartPng(executiveSpec);
+                const uploadRes = await uploadExecutiveChartToSlack({
+                  token: env.slackBotToken,
+                  channel: channelId,
+                  threadTs,
+                  pngBuffer,
+                  title: executiveSpec.actionTitle,
+                });
+                uploadedExecutiveChart = uploadRes.ok;
+              } catch {
+                uploadedExecutiveChart = false;
+              }
+            }
+            const finalBlocks = uploadedExecutiveChart
+              ? blocks.filter((b) => b.type !== "image")
+              : blocks;
             const res = await fetch("https://slack.com/api/chat.postMessage", {
               method: "POST",
               headers: {
@@ -207,7 +232,7 @@ export const slackMessaging = defineMessagingPlatform({
                 ...(threadTs ? { thread_ts: threadTs } : {}),
                 ...(broadcastReply.getStore() ? { reply_broadcast: true } : {}),
                 text: fallbackText || "Chart update",
-                blocks,
+                blocks: finalBlocks,
               }),
               signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
             });

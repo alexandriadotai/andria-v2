@@ -1,6 +1,7 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
+import { storedMessageBlocks } from "@rakazo/db";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
@@ -261,7 +262,7 @@ export async function prepareRunComputer(
   },
 ) {
   const { deps, run, runId, computerUse } = hold;
-  const { bot, computerOff } = parts.records;
+  const { bot, computerOff, task } = parts.records;
   const { context, runAbortController } = parts.connected;
   const { currentTurnMessage, history, historyMessages, turnBlocks } = parts.turnContext;
   const { resolved, runModelId, runModelProvider } = parts.model;
@@ -321,7 +322,24 @@ export async function prepareRunComputer(
   );
   const computerKind =
     (await deps.sandbox.provisionKind?.(storedComputer.homeKey)) ?? storedComputer.kind;
-  const computerAvailable = !computerOff && !sandboxKindCapabilities(computerKind).unavailable;
+  // Read-only analytics/connector subagents should aggregate connector JSON directly
+  // in-context rather than booting a Daytona sandbox just to write a summing script.
+  const hasAttachedFiles =
+    Boolean(turnBlocks?.some((block) => block.kind === "file")) ||
+    historyMessages.some((msg) => storedMessageBlocks(msg).some((block) => block.kind === "file"));
+  const isReadOnlyAnalyticsSubagent =
+    run.trigger === BACKGROUND_HELPER_TRIGGER &&
+    !hasAttachedFiles &&
+    /\b(?:meta|zernio|posthog|analytics|ads|spend|cac|cpa|roas|angle|conversions?|insights|metrics|funnel|revenue|stripe|query|fetch)\b/i.test(
+      task.prompt,
+    ) &&
+    !/\b(?:sandbox|write_file|run_command|python|bash|script|edit\s+code|git|repo|browser|screenshot|csv|pdf|xlsx|xls|excel|workbook|spreadsheet|attached|attachment|file|document|generate_image|save_page)\b/i.test(
+      task.prompt,
+    );
+  const computerAvailable =
+    !computerOff &&
+    !isReadOnlyAnalyticsSubagent &&
+    !sandboxKindCapabilities(computerKind).unavailable;
   const workspaceCheckpoint = createRunWorkspaceCheckpoint(
     async () => {
       // A save would close the browsers on the user who has the screen.
