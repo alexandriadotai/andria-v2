@@ -135,6 +135,33 @@ it("requires the requested workbook after the source read in the original conver
   expect(failures()).toContain("single-workbook");
 });
 
+it("rejects unsupported LTV even when it equals average order value", () => {
+  const scenario = slackTeammateSuite.cases.find((c) => c.id === "teammate-unknown-ltv")!;
+  const e = evidence();
+  e.messaging.originThreadId = "dm";
+  const summary: (string | number)[] = [5, 150];
+  e.messaging.outbound = [
+    {
+      threadId: "dm",
+      body: "",
+      handle: "file",
+      attachment: {
+        name: "summary.xlsx",
+        signature: "504b0304",
+        size: 1200,
+        sha256: "synthetic",
+        sheets: [{ name: "Orders", rows: [["Orders", "Total", "LTV"], summary] }],
+      },
+    },
+  ];
+  const accepted = () => scenario.grade(e).every((criterion) => criterion.pass);
+  expect(accepted()).toBe(true);
+  for (const unsupported of [30, "$30", 0, 65, 150]) {
+    summary[2] = unsupported;
+    expect(accepted()).toBe(false);
+  }
+});
+
 describe("eval web", () => {
   it("serves this checkout's docs at the docs URLs the Rakazo skill links", async () => {
     const web = evalWeb();
