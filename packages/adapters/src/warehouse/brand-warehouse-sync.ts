@@ -2509,9 +2509,7 @@ async function syncZernioMetaToWarehouse(
           }));
           // Only update meta__ad_insights if no newer Meta sync replaced it, and preserve original syncedAt TTL
           const currentManifest = await getBrandWarehouseManifest(spaceId);
-          const currentAdEntry = currentManifest.tables.find(
-            (t) => t.source === "meta" && t.table === "ad_insights",
-          );
+          const currentAdEntry = currentManifest.tables["meta__ad_insights"];
           const adTableUnchanged =
             Boolean(initialAdSyncedAt) &&
             currentAdEntry?.syncedAt === initialAdSyncedAt &&
