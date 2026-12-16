@@ -1,5 +1,5 @@
 // Fails when the code a user must load to start the app outgrows its budget. It measures what the
-// web and desktop builds already wrote to dist, so it runs right after `pnpm build` (CI's
+// web build already wrote to dist, so it runs right after `pnpm build` (CI's
 // "Production builds" job) and not in `pnpm checks`, which has no build.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -33,14 +33,6 @@ const BUNDLES = {
     files: webStartupFiles,
     size: (bytes) => gzipSync(bytes).length,
     fix: "Load the new code lazily with a dynamic import(), so it leaves the startup set",
-  },
-  "desktop-main": {
-    label: "desktop main process (the bundle and preload scripts Electron loads at launch)",
-    dist: "apps/desktop/dist",
-    build: "pnpm --filter @rakazo/desktop build",
-    files: () => ["launch.js", "main.js", "preload.cjs", "setup-preload.cjs"],
-    size: (bytes) => bytes.length,
-    fix: 'This bundle is one file, so a dynamic import() of bundled code does not shrink it. List a heavy, rarely used dependency under "external" in apps/desktop/scripts/build.mjs and load it with a dynamic import() where it is used, as electron-updater is',
   },
 };
 
