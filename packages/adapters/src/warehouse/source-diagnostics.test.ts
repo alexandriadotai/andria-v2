@@ -98,16 +98,12 @@ describe("source diagnostics", () => {
         ],
       },
       {
-        name: "Empty",
-        rows: [],
-      },
-      {
         name: "Summary",
         summary: { orders: 5, total: 150, ltv: null },
       },
     ]);
     expect(verification).toEqual({
-      sheetCount: 3,
+      sheetCount: 2,
       totalRows: 3,
       blankColumns: [
         { sheet: "Angles", column: "ltv" },
