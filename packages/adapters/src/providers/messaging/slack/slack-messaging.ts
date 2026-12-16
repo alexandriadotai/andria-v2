@@ -1,12 +1,4 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
-import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
-import {
-  extractExecutiveVisualSpecFromBody,
-  renderExecutiveChartPng,
-  uploadExecutiveChartToSlack,
-} from "./slack-executive-chart.js";
-import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
 import type {
@@ -14,9 +6,9 @@ import type {
   MessagingInboundMessage,
   MessagingOutbound,
 } from "@rakazo/adapter-kit";
+import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import type { Adapter } from "chat";
 import { convertEmojiPlaceholders } from "chat";
-import { boundInboundMarkdown } from "../../../messaging/chat-sdk-surface.js";
 import { lazyChatAdapter } from "../../../messaging/lazy-chat-adapter.js";
 import { splitMarkdown } from "../../../messaging/markdown-split.js";
 import {
@@ -25,6 +17,18 @@ import {
   MESSAGING_SEND_TIMEOUT_MS,
   stringField,
 } from "../../../messaging/messaging-platform-descriptor.js";
+import { boundInboundMarkdown } from "../../../messaging/webhook-drain.js";
+import {
+  buildSlackChartMessageBlocks,
+  hasRichSlackFormatting,
+  stripChartTags,
+} from "./slack-charts";
+import {
+  extractExecutiveVisualSpecFromBody,
+  renderExecutiveChartPng,
+  uploadExecutiveChartToSlack,
+} from "./slack-executive-chart.js";
+import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status";
 
 /** What Slack supports, for both the deployment's own bot and workspace installs. */
 export const SLACK_MESSAGING_CAPABILITIES: MessagingCapabilities = {
@@ -147,9 +151,7 @@ export const slackMessaging = defineMessagingPlatform({
             setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages),
           ];
           if (isFirstAck) {
-            ops.push(
-              addReaction(threadId, messageTs, "eyes").catch(() => undefined),
-            );
+            ops.push(addReaction(threadId, messageTs, "eyes").catch(() => undefined));
             const ackText = buildSlackQuestionAck(question);
             if (ackText) {
               ops.push(
@@ -177,7 +179,7 @@ export const slackMessaging = defineMessagingPlatform({
             const bodyText =
               typeof message === "string"
                 ? message
-                : stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "";
+                : (stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "");
             const hasCarousel = bodyText.includes("[CREATOR_ACTION:");
             const hasRich = hasRichSlackFormatting(bodyText);
             if (!hasCarousel && !hasRich) {
@@ -192,7 +194,12 @@ export const slackMessaging = defineMessagingPlatform({
               hasCarousel && hasRich
                 ? [
                     ...buildCreatorActionBlocks(stripChartTags(bodyText)),
-                    ...buildSlackChartMessageBlocks(bodyText, chartCtx).filter((b) => b.type === "image" && typeof (b as { image_url?: unknown }).image_url === "string" && ((b as { image_url: string }).image_url.length <= 3000)),
+                    ...buildSlackChartMessageBlocks(bodyText, chartCtx).filter(
+                      (b) =>
+                        b.type === "image" &&
+                        typeof (b as { image_url?: unknown }).image_url === "string" &&
+                        (b as { image_url: string }).image_url.length <= 3000,
+                    ),
                   ]
                 : hasCarousel
                   ? buildCreatorActionBlocks(bodyText)
@@ -243,7 +250,7 @@ export const slackMessaging = defineMessagingPlatform({
             await clearStatusForThread(threadId);
           }
         },
-              deleteMessage: async (threadId, messageId) => {
+        deleteMessage: async (threadId, messageId) => {
           if (!SLACK_MESSAGE_TS_RE.test(messageId))
             throw new SlackRequestError("Invalid Slack message timestamp");
           // A message already gone is what the delete asked for.
@@ -455,7 +462,9 @@ export const creatorCarouselStore = {
 
 const DEFAULT_THUMB_BASE =
   process.env.CREATOR_THUMB_BASE_URL?.trim() ||
-  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/creator-thumbs` : "");
+  (process.env.RAILWAY_PUBLIC_DOMAIN
+    ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/creator-thumbs`
+    : "");
 
 function defaultThumbForHandle(handle: string): string {
   const clean = handle.replace(/^@/, "").trim().toLowerCase();
@@ -492,9 +501,7 @@ export function buildCreatorCarouselBlocks(state: CreatorCarouselState): unknown
             },
             ...(card.decision === "approved" ? { style: "primary" } : { style: "danger" }),
             action_id:
-              card.decision === "approved"
-                ? "creator_carousel_reject"
-                : "creator_carousel_approve",
+              card.decision === "approved" ? "creator_carousel_reject" : "creator_carousel_approve",
             value: val,
           },
         ]
@@ -555,7 +562,7 @@ export function buildCreatorCarouselBlocks(state: CreatorCarouselState): unknown
       elements: [
         {
           type: "mrkdwn",
-          text: `*Scoreboard:* Approved *${approvedCount}/5* · Rejected ${rejectedCount} · Remaining ${remainingCount} · ${state.frozen ? '🛑 LANE FROZEN (Andria, stop)' : '10-min hold · Zero outreach'}`,
+          text: `*Scoreboard:* Approved *${approvedCount}/5* · Rejected ${rejectedCount} · Remaining ${remainingCount} · ${state.frozen ? "🛑 LANE FROZEN (Andria, stop)" : "10-min hold · Zero outreach"}`,
         },
       ],
     },
@@ -583,7 +590,10 @@ function buildCreatorActionBlocks(body: string): unknown[] {
         cards.push({ handle, summary, url, imageUrl, dueDiligence: dd.verdict });
       }
     } else if (trimmed && title === "GLP-1 Creator Review" && !trimmed.startsWith("Scoreboard")) {
-      title = trimmed.replace(/^#+\s*/, "").replace(/\*/g, "").slice(0, 90);
+      title = trimmed
+        .replace(/^#+\s*/, "")
+        .replace(/\*/g, "")
+        .slice(0, 90);
     }
   }
   if (cards.length === 0) {

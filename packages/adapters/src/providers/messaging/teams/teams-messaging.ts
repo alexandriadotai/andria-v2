@@ -1,6 +1,6 @@
-import { boundInboundMarkdown } from "../../../messaging/chat-sdk-surface.js";
 import { lazyChatAdapter } from "../../../messaging/lazy-chat-adapter.js";
 import { defineMessagingPlatform } from "../../../messaging/messaging-platform-descriptor.js";
+import { boundInboundMarkdown } from "../../../messaging/webhook-drain.js";
 
 /**
  * Single-tenant credentials keep enterprise installations scoped to their tenant.

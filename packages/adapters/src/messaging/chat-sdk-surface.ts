@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { recordThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import type {
@@ -19,9 +17,10 @@ import type {
 } from "@rakazo/adapter-kit";
 import { trimEndChars } from "@rakazo/contracts";
 import { deadlineSignal, MAX_RETRY_AFTER_MS, withAbort } from "@rakazo/core";
+import { recordThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { bestEffort, getLogger } from "@rakazo/logging";
-import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
-import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
+import type { Adapter, Attachment, Message, PostableMarkdown, Thread } from "chat";
+import { Chat, isLinkNode, parseMarkdown, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
 import {
   allocateAdGroups,
@@ -73,6 +72,7 @@ import {
   buildCreatorCarouselBlocks,
   creatorCarouselStore,
 } from "../providers/messaging/slack/slack-messaging.js";
+import { webhookDrain } from "./webhook-drain.js";
 
 /** Link destinations, omitting platforms that cannot currently verify one. */
 export function messagingAddresses(
@@ -81,42 +81,6 @@ export function messagingAddresses(
   return Object.fromEntries(
     platforms.flatMap(({ provider, address }) => (address ? [[provider, address]] : [])),
   );
-}
-
-/**
- * Per-webhook drain of Chat SDK waitUntil work, plus the Chat dedupe keys of
- * messages the inbound sink failed on.
- */
-const webhookDrain = new AsyncLocalStorage<{
-  pending: Promise<unknown>[];
-  failedKeys: string[];
-  markdownChars: number;
-}>();
-
-/**
- * Markdown parsing is superlinear on hostile text (unmatched emphasis, deep
- * quotes), so past this many characters in one webhook the text stays literal.
- */
-export const INBOUND_MARKDOWN_MAX_CHARS = 8_000;
-
-/** Bound the adapter's inbound text-to-markdown parsing per webhook; sends are untouched. */
-export function boundInboundMarkdown(adapter: Adapter): void {
-  const converter = (adapter as unknown as { formatConverter: { toAst(value: string): Root } })
-    .formatConverter;
-  const toAst = converter.toAst.bind(converter);
-  converter.toAst = (value) => {
-    const drain = webhookDrain.getStore();
-    if (!drain) return toAst(value);
-    drain.markdownChars += value.length;
-    if (drain.markdownChars <= INBOUND_MARKDOWN_MAX_CHARS) {
-      try {
-        return toAst(value);
-      } catch {
-        // Deep nesting overflows the parser's stack.
-      }
-    }
-    return root([paragraph([text(value)])]);
-  };
 }
 
 /** Inbound webhook bodies larger than this are rejected before parsing. */
@@ -1515,12 +1479,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       return new Response("", { status: 200 });
     }
     // 1d-1. Opt-in Routine Promotion & Cancellation buttons (persists durably via create_child_routine)
-    if (actionId.startsWith("andria_routine_promote:") || actionId.startsWith("andria_routine_cancel:")) {
+    if (
+      actionId.startsWith("andria_routine_promote:") ||
+      actionId.startsWith("andria_routine_cancel:")
+    ) {
       const { cancelRoutineSubscription, handleRoutinePromoteInteraction } = await import(
         "../providers/messaging/slack/slack-routine-actions.js"
       );
       const channelId = payload.channel?.id;
-      const isDirect = Boolean(channelId && (channelId.startsWith("D") || payload.channel?.type === "im"));
+      const isDirect = Boolean(
+        channelId && (channelId.startsWith("D") || payload.channel?.type === "im"),
+      );
       const threadTs = payload.message?.thread_ts;
       const fromLabel = payload.user?.name || payload.user?.username || null;
       const userId = payload.user?.id ?? actor;
@@ -1537,7 +1506,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           }).catch(() => undefined);
         }
         if (channelId) {
-          const adapterThreadId = threadTs ? "slack:" + channelId + ":" + threadTs : "slack:" + channelId;
+          const adapterThreadId = threadTs
+            ? "slack:" + channelId + ":" + threadTs
+            : "slack:" + channelId;
           await this.sink?.({
             type: "message",
             provider: "slack",
@@ -1549,7 +1520,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             channelName: null,
             participants: [],
             content:
-              "Operator @" + actor + " cancelled opt-in routine " + routineId +
+              "Operator @" +
+              actor +
+              " cancelled opt-in routine " +
+              routineId +
               ". If a durable child routine was created for this check, pause or disable it now and confirm in 1 line.",
             mediaUrl: null,
             ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
@@ -1576,11 +1550,16 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         }).catch(() => undefined);
       }
       if (channelId) {
-        const adapterThreadId = threadTs ? "slack:" + channelId + ":" + threadTs : "slack:" + channelId;
+        const adapterThreadId = threadTs
+          ? "slack:" + channelId + ":" + threadTs
+          : "slack:" + channelId;
         await this.sink?.({
           type: "message",
           provider: "slack",
-          handle: String(payload.message?.ts ?? Date.now()) + "-routine-promote-" + promoted.subscription.id,
+          handle:
+            String(payload.message?.ts ?? Date.now()) +
+            "-routine-promote-" +
+            promoted.subscription.id,
           threadId: toProviderThreadId(mounted, adapterThreadId),
           isDirect,
           from: userId,
@@ -1588,9 +1567,14 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           channelName: null,
           participants: [],
           content:
-            "Operator @" + actor + " opted in to turn this analysis into a durable recurring routine (" +
-            promoted.subscription.id + "). Cadence: " + promoted.subscription.cadence +
-            ". Check prompt: " + promoted.subscription.prompt +
+            "Operator @" +
+            actor +
+            " opted in to turn this analysis into a durable recurring routine (" +
+            promoted.subscription.id +
+            "). Cadence: " +
+            promoted.subscription.cadence +
+            ". Check prompt: " +
+            promoted.subscription.prompt +
             ". Persist this durably using create_child_routine (read-only reporting by default; any mutating actions stay behind Human Approve), then reply with the saved routine ID and next run time in <=2 lines.",
           mediaUrl: null,
           ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
@@ -1627,7 +1611,13 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       if (actionId.startsWith("andria_governed_approve:")) {
         const parsed = parseGovernedActionPayload(rawValue);
         const approvedText =
-          "*Approved by @" + actor + "* — executing *" + parsed.label + "* (" + parsed.entity + ") via Action Gate now...";
+          "*Approved by @" +
+          actor +
+          "* — executing *" +
+          parsed.label +
+          "* (" +
+          parsed.entity +
+          ") via Action Gate now...";
         if (isTrustedSlackResponseUrl(payload.response_url)) {
           await fetch(payload.response_url, {
             method: "POST",
@@ -1640,7 +1630,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         if (channelId) {
           const isDirect = channelId.startsWith("D") || payload.channel?.type === "im";
           const threadTs = payload.message?.thread_ts;
-          const adapterThreadId = threadTs ? "slack:" + channelId + ":" + threadTs : "slack:" + channelId;
+          const adapterThreadId = threadTs
+            ? "slack:" + channelId + ":" + threadTs
+            : "slack:" + channelId;
           const fromLabel = payload.user?.name || payload.user?.username || null;
           const userId = payload.user?.id ?? actor;
           const event: MessagingInboundMessage = {
@@ -1654,8 +1646,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
             channelName: null,
             participants: [],
             content:
-              "Operator @" + actor + " explicitly APPROVED Action Gate execution: " + parsed.label +
-              " (kind: " + parsed.kind + ", target: " + parsed.entity + ", expected impact: " + parsed.impact + "). " +
+              "Operator @" +
+              actor +
+              " explicitly APPROVED Action Gate execution: " +
+              parsed.label +
+              " (kind: " +
+              parsed.kind +
+              ", target: " +
+              parsed.entity +
+              ", expected impact: " +
+              parsed.impact +
+              "). " +
               "Execute this approved action now via the connected tool (if target is a group like multi_ad, resolve the exact ad IDs from this thread first), then confirm the exact modified entity IDs in <=4 lines. If write permission is unavailable, report the exact error honestly.",
             mediaUrl: null,
             ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),

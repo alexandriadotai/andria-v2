@@ -244,7 +244,6 @@
   "packages/adapters/src/memory/memory-provider-factory.ts:PreparedMemoryProviderConnection",
   "packages/adapters/src/memory/memory-provider-factory.ts:loadMemoryProviderCredentials",
   "packages/adapters/src/memory/memory-tools.ts:MemoryEdit",
-  "packages/adapters/src/messaging/chat-sdk-surface.ts:INBOUND_MARKDOWN_MAX_CHARS",
   "packages/adapters/src/messaging/markdown-split.ts:MessageLimit",
   "packages/adapters/src/messaging/messaging-platform-descriptor.ts:MessagingEnvReader",
   "packages/adapters/src/messaging/messaging-platform-descriptor.ts:MessagingEnvVariable",
