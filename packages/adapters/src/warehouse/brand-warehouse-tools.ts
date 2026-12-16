@@ -1,8 +1,10 @@
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";
+import { saveGovernedMetricDefinition } from "./brand-ontology-store.js";
 import { queryBrandWarehouseSql } from "./brand-warehouse.js";
 import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
 import {
   QUERY_BRAND_WAREHOUSE_TOOL,
+  SET_BRAND_METRIC_DEFINITION_TOOL,
   SYNC_BRAND_WAREHOUSE_TOOL,
 } from "./brand-warehouse.tool-definition.js";
 
@@ -32,6 +34,26 @@ export const brandWarehouseToolHandlers: ToolHandlers = {
         limit,
       });
       return call.finish(result);
+    } catch (err) {
+      return call.finish({ error: err instanceof Error ? err.message : String(err) });
+    }
+  },
+  async [SET_BRAND_METRIC_DEFINITION_TOOL](ctx, call) {
+    const args = call.args ?? {};
+    try {
+      const saved = await saveGovernedMetricDefinition(ctx.run.spaceId, {
+        connector: String(args.connector ?? ""),
+        metricName: String(args.metric_name ?? ""),
+        rawAction: String(args.raw_action ?? ""),
+        attributionWindow: String(args.attribution_window ?? ""),
+        accountId: typeof args.account_id === "string" ? args.account_id : undefined,
+        definedBy: typeof args.defined_by === "string" ? args.defined_by : "operator_tool",
+      });
+      return call.finish({
+        saved: true,
+        mapping: saved.ontology.acquisitionMappings[String(args.connector ?? "").trim().toLowerCase()],
+        invalidatedTables: saved.invalidatedTables,
+      });
     } catch (err) {
       return call.finish({ error: err instanceof Error ? err.message : String(err) });
     }

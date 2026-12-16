@@ -1,19 +1,25 @@
 import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
 import {
+  type ConnectorMetricMapping,
   type CreativeAssetInput,
   type CreativeEnrichmentRecord,
   type DataPlaneIntegrityReport,
   type EvalCCreativeReport,
+  type GovernedCacStatus,
+  type RawActionWithWindows,
   computeCreativeAssetKey,
+  computeOntologyMetricSignature,
   deriveAspectRatioFromDimensions,
   enrichCreativeAsset,
   evaluateBrandOntology,
   evaluateCreativeEnrichment,
   evaluateDataPlaneIntegrity,
   isCatchAllConversionBucket,
+  resolveGovernedActionValue,
   selectUnenrichedUniqueAssets,
 } from "@rakazo/core";
 import {
+  readBrandOntology,
   saveCanonicalAngles,
   submitOntologyProposal,
 } from "./brand-ontology-store.js";
@@ -75,116 +81,116 @@ function asNumber(v: unknown): number {
   return 0;
 }
 
+const KNOWN_ATTRIBUTION_WINDOWS = [
+  "7d_click",
+  "1d_click",
+  "28d_click",
+  "1d_view",
+  "7d_view",
+  "28d_view",
+  "dda",
+  "inline",
+] as const;
+
 export interface MetaActionBreakdown {
-  conversions: number;
+  conversions: number | null;
+  cacAllowed: boolean;
+  cacStatus: GovernedCacStatus;
+  metricName: string | null;
+  attributionWindow: string | null;
   conversionsPurchase: number;
   conversionsSubscribe: number;
   conversionsCustom: number;
   primaryActionType: string;
-  actions: Array<{ action_type: string; value: number }>;
+  actions: RawActionWithWindows[];
 }
 
-/**
- * Extracts strictly separated Meta conversion counts by action family:
- * - purchase (purchase / omni_purchase / offsite_conversion.fb_pixel_purchase)
- * - subscribe (subscribe / subscribe_total / offsite_conversion.fb_pixel_subscribe / *subscription_created*)
- * - custom (offsite_conversion.fb_pixel_custom / offsite_conversion.custom.*)
- *
- * Generic custom pixel events are stored in conversionsCustom and meta__ad_actions,
- * NEVER conflated into primary conversions so page-view/micro custom events do not inflate CAC denominators.
- */
-export function extractMetaActionBreakdown(
-  row: Record<string, unknown>,
-  primaryConversionAction?: string,
-): MetaActionBreakdown {
-  const direct =
-    row.conversions ?? row.purchases ?? row.purchase ?? row.subscription_created ?? row.orders;
+export function extractRawMetaActions(row: Record<string, unknown>): RawActionWithWindows[] {
   const rawActions = Array.isArray(row.actions) ? row.actions : [];
-  const actions: Array<{ action_type: string; value: number }> = [];
-  let configuredTotal = 0;
-  let purchaseTotal = 0;
-  let subscribeTotal = 0;
-  let customTotal = 0;
-  const configuredTarget = primaryConversionAction?.trim().toLowerCase() ?? "";
-
+  const actions: RawActionWithWindows[] = [];
   for (const a of rawActions) {
     if (!a || typeof a !== "object") continue;
     const rec = a as Record<string, unknown>;
     const rawType = String(rec.action_type ?? rec.type ?? "").trim();
-    const type = rawType.toLowerCase();
+    if (!rawType) continue;
     const val = asNumber(rec.value ?? rec.count);
-    if (!rawType || val <= 0) continue;
-    actions.push({ action_type: rawType, value: val });
-    if (configuredTarget && type === configuredTarget) {
-      configuredTotal = Math.max(configuredTotal, val);
+    const windows: Record<string, number> = {};
+    for (const [k, v] of Object.entries(rec)) {
+      const kl = k.trim().toLowerCase();
+      if (kl === "action_type" || kl === "type" || kl === "value" || kl === "count") {
+        continue;
+      }
+      if (
+        (KNOWN_ATTRIBUTION_WINDOWS as readonly string[]).includes(kl) ||
+        /^\d+d_(?:click|view)$/i.test(kl)
+      ) {
+        const num = Number(v);
+        if (Number.isFinite(num)) windows[kl] = num;
+      }
     }
+    if (val > 0 || Object.keys(windows).length > 0) {
+      actions.push({
+        action_type: rawType,
+        value: val,
+        ...(Object.keys(windows).length > 0 ? { windows } : {}),
+      });
+    }
+  }
+  return actions;
+}
+
+export function extractMetaActionBreakdown(
+  row: Record<string, unknown>,
+  mapping?: ConnectorMetricMapping,
+  options: { payloadHasRequestedWindow?: boolean } = {},
+): MetaActionBreakdown {
+  const actions = extractRawMetaActions(row);
+  let purchaseTotal = 0;
+  let subscribeTotal = 0;
+  let customTotal = 0;
+
+  for (const act of actions) {
+    const type = act.action_type.toLowerCase();
     if (
       type === "purchase" ||
       type === "omni_purchase" ||
       type === "offsite_conversion.fb_pixel_purchase"
     ) {
-      purchaseTotal = Math.max(purchaseTotal, val);
+      purchaseTotal = Math.max(purchaseTotal, act.value);
     } else if (
       type.includes("subscription_created") ||
       type === "subscribe" ||
       type === "subscribe_total" ||
       type === "offsite_conversion.fb_pixel_subscribe"
     ) {
-      subscribeTotal = Math.max(subscribeTotal, val);
+      subscribeTotal = Math.max(subscribeTotal, act.value);
     } else if (
       type === "offsite_conversion.fb_pixel_custom" ||
       type.startsWith("offsite_conversion.custom.")
     ) {
-      customTotal = Math.max(customTotal, val);
+      customTotal = Math.max(customTotal, act.value);
     }
   }
 
-  if (configuredTarget && configuredTotal > 0) {
-    return {
-      conversions: configuredTotal,
-      conversionsPurchase: purchaseTotal,
-      conversionsSubscribe: subscribeTotal,
-      conversionsCustom: customTotal,
-      primaryActionType: "configured:" + primaryConversionAction!.trim(),
-      actions,
-    };
-  }
+  // Strictly resolve governed acquisition conversions from BrandOntology (rawAction + attributionWindow).
+  // ZERO guessing from counts, ZERO fallback to default attribution, ZERO fb_pixel_custom fallback.
+  const governed = resolveGovernedActionValue(actions, mapping, options);
+  const primaryActionType = governed.supported
+    ? "governed:" + governed.rawAction + "@" + governed.attributionWindow
+    : governed.status;
 
-  if (direct !== undefined && direct !== null && purchaseTotal === 0 && subscribeTotal === 0 && customTotal === 0) {
-    const directVal = asNumber(direct);
-    return {
-      conversions: directVal,
-      conversionsPurchase: directVal,
-      conversionsSubscribe: 0,
-      conversionsCustom: customTotal,
-      primaryActionType: directVal > 0 ? "direct" : "none",
-      actions,
-    };
-  }
-
-  // Hard Ontology safety invariant: NEVER fall back to generic fb_pixel_custom (mixes quiz/page-view events into acquisitions).
-  // Only explicit standard purchase/subscribe events or a calibrated BrandOntology primaryConversionAction may populate conversions.
-  const conversions = purchaseTotal > 0 ? purchaseTotal : subscribeTotal > 0 ? subscribeTotal : 0;
-  const primaryActionType =
-    purchaseTotal > 0
-      ? "purchase"
-      : subscribeTotal > 0
-        ? "subscribe"
-        : customTotal > 0
-          ? "uncalibrated_custom_only"
-          : "none";
   return {
-    conversions,
+    conversions: governed.conversions,
+    cacAllowed: governed.cacAllowed,
+    cacStatus: governed.status,
+    metricName: governed.metricName,
+    attributionWindow: governed.attributionWindow,
     conversionsPurchase: purchaseTotal,
     conversionsSubscribe: subscribeTotal,
     conversionsCustom: customTotal,
     primaryActionType,
     actions,
   };
-}
-
-function extractConversions(row: Record<string, unknown>): number {
-  return extractMetaActionBreakdown(row).conversions;
 }
 
 interface CreativeDetailSnapshot {
@@ -1003,15 +1009,38 @@ async function syncZernioMetaToWarehouse(
   });
 
   let adPagesFetched = 0;
+  const REQUESTED_ATTRIBUTION_WINDOWS = ["7d_click", "1d_view", "1d_click", "28d_click"];
+  let attributionParamSupported = true;
+  const queryZernioInsights = async (
+    args: Record<string, unknown>,
+    label: string,
+  ): Promise<unknown> => {
+    if (attributionParamSupported) {
+      try {
+        const withWin = await callZernioOp(
+          "ad_insights_query_ad_insights",
+          directInsightsId,
+          {
+            ...args,
+            action_attribution_windows: REQUESTED_ATTRIBUTION_WINDOWS,
+          },
+          label,
+        );
+        if (findRowsArray(withWin).length > 0) return withWin;
+      } catch {
+        attributionParamSupported = false;
+      }
+    }
+    return callZernioOp("ad_insights_query_ad_insights", directInsightsId, args, label);
+  };
+
   const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
     const byAdId = new Map<string, Record<string, unknown>>();
     const seenCursors = new Set<string>();
     let after: string | undefined;
     let pageLimit = 500;
     for (let page = 1; page <= 30; page++) {
-      let pageRaw = await callZernioOp(
-        "ad_insights_query_ad_insights",
-        directInsightsId,
+      let pageRaw = await queryZernioInsights(
         {
           ...(socialAccountId ? { account_id: socialAccountId } : {}),
           objectId: accountId,
@@ -1026,9 +1055,7 @@ async function syncZernioMetaToWarehouse(
       let rows = findRowsArray(pageRaw);
       if (page === 1 && rows.length === 0 && pageLimit > 100) {
         pageLimit = 100;
-        pageRaw = await callZernioOp(
-          "ad_insights_query_ad_insights",
-          directInsightsId,
+        pageRaw = await queryZernioInsights(
           {
             ...(socialAccountId ? { account_id: socialAccountId } : {}),
             objectId: accountId,
@@ -1057,32 +1084,26 @@ async function syncZernioMetaToWarehouse(
   };
 
   const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
-    preFetchedTotalRows
-      ? Promise.resolve(preFetchedTotalRows)
-      : callZernioOp(
-          "ad_insights_query_ad_insights",
-          directInsightsId,
-          {
-            ...(socialAccountId ? { account_id: socialAccountId } : {}),
-            objectId: accountId,
-            level: "account",
-            ...rangeArgs,
-            fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
-            limit: 50,
-          },
-          "zernio-acct-totals",
-        ).catch((err) => {
-          getLogger().warn("brand_warehouse.zernio_insights_err", {
-            "space.id": spaceId,
-            adAccountId: accountId,
-            error: err instanceof Error ? err.message : String(err),
-          });
-          return null;
-        }),
+    queryZernioInsights(
+      {
+        ...(socialAccountId ? { account_id: socialAccountId } : {}),
+        objectId: accountId,
+        level: "account",
+        ...rangeArgs,
+        fields: "spend,impressions,clicks,actions,action_values,cpm,cpc,ctr",
+        limit: 50,
+      },
+      "zernio-acct-totals",
+    ).catch((err) => {
+      getLogger().warn("brand_warehouse.zernio_insights_err", {
+        "space.id": spaceId,
+        adAccountId: accountId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return preFetchedTotalRows ?? null;
+    }),
     fetchAllAdPages(),
-    callZernioOp(
-      "ad_insights_query_ad_insights",
-      directInsightsId,
+    queryZernioInsights(
       {
         ...(socialAccountId ? { account_id: socialAccountId } : {}),
         objectId: accountId,
@@ -1145,16 +1166,23 @@ async function syncZernioMetaToWarehouse(
   }
 
   const accountActionRows: Array<Record<string, unknown>> = [];
-  const accountTotalRows = findRowsArray(accountTotalsRaw).map((r) => {
+  const observedMetaWindows = new Set<string>();
+  const accountTotalRows: Array<Record<string, unknown>> = findRowsArray(accountTotalsRaw).map((r) => {
     const bd = extractMetaActionBreakdown(r);
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     for (const act of bd.actions) {
+      for (const wk of Object.keys(act.windows ?? {})) observedMetaWindows.add(wk);
       accountActionRows.push({
         account_id: accountId,
         window_start: windowStart,
         window_end: windowEnd,
         action_type: act.action_type,
         value: act.value,
+        value_7d_click: act.windows?.["7d_click"] ?? null,
+        value_1d_view: act.windows?.["1d_view"] ?? null,
+        value_1d_click: act.windows?.["1d_click"] ?? null,
+        value_28d_click: act.windows?.["28d_click"] ?? null,
+        windows_json: JSON.stringify(act.windows ?? {}),
       });
     }
     return {
@@ -1165,17 +1193,23 @@ async function syncZernioMetaToWarehouse(
       impressions: asNumber(r.impressions),
       clicks: asNumber(r.clicks),
       conversions: bd.conversions,
+      cac_status: bd.cacStatus,
+      metric_name: bd.metricName ?? "",
+      attribution_window: bd.attributionWindow ?? "",
       conversions_purchase: bd.conversionsPurchase,
       conversions_subscribe: bd.conversionsSubscribe,
       conversions_custom: bd.conversionsCustom,
       primary_action_type: bd.primaryActionType,
-      cac: bd.conversions > 0 ? Math.round((spend / bd.conversions) * 100) / 100 : null,
+      cac:
+        bd.cacAllowed && bd.conversions != null && bd.conversions > 0
+          ? Math.round((spend / bd.conversions) * 100) / 100
+          : null,
     };
   });
 
   // Coverage recovery: if single-account level="ad" returned <95% of account spend,
   // paginate level="campaign" and paginate level="ad" per spending campaign in parallel!
-  const acctSpendCheck = accountTotalRows.reduce((s, r) => s + r.spend, 0);
+  const acctSpendCheck = accountTotalRows.reduce((s, r) => s + asNumber(r.spend), 0);
   const initialAdSpend = adRawRows.reduce((s, r) => s + asNumber(r.spend), 0);
   let allAdRawRows = adRawRows;
   if (acctSpendCheck > 0 && initialAdSpend / acctSpendCheck < 0.95) {
@@ -1220,9 +1254,7 @@ async function syncZernioMetaToWarehouse(
         let cursor: string | undefined;
         let pages = 0;
         for (let page = 0; page < 10; page++) {
-          const res = await callZernioOp(
-            "ad_insights_query_ad_insights",
-            directInsightsId,
+          const res = await queryZernioInsights(
             {
               ...(socialAccountId ? { account_id: socialAccountId } : {}),
               objectId: campId,
@@ -1311,17 +1343,34 @@ async function syncZernioMetaToWarehouse(
   );
   const nowIso = new Date().toISOString();
 
+  // Collect all observed attribution windows across ad rows too
+  for (const r of allAdRawRows) {
+    for (const act of extractRawMetaActions(r)) {
+      for (const wk of Object.keys(act.windows ?? {})) observedMetaWindows.add(wk);
+    }
+  }
+
   // Wait for PostHog anchor_truth proposal (already running in parallel) before reconciling Meta Ads ontology
   await posthogDone.catch(() => undefined);
   let brandOntology = await submitOntologyProposal(spaceId, {
     connector: "meta_ads",
     role: "ad_channel",
     proposedAt: nowIso,
+    accountId,
+    availableAttributionWindows: [...observedMetaWindows],
     conversionCandidates: accountActionRows.map((a) => {
       const rawAction = String(a.action_type ?? "");
+      let winCounts: Record<string, number> | undefined;
+      try {
+        const parsed = JSON.parse(String(a.windows_json ?? "{}"));
+        if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
+          winCounts = parsed as Record<string, number>;
+        }
+      } catch {}
       return {
         rawAction,
         totalCount: asNumber(a.value),
+        ...(winCounts ? { windowCounts: winCounts } : {}),
         isCatchAllBucket: isCatchAllConversionBucket(rawAction),
       };
     }),
@@ -1339,20 +1388,32 @@ async function syncZernioMetaToWarehouse(
   }
 
   const metaMapping = brandOntology.acquisitionMappings.meta_ads;
-  const calibratedMetaAction =
-    metaMapping && metaMapping.status !== "uncalibrated" && metaMapping.rawAction
+  const metaMetricSignature = computeOntologyMetricSignature(brandOntology, "meta_ads");
+  const governedMetaAction =
+    metaMapping && metaMapping.status === "operator_confirmed" && metaMapping.rawAction
       ? metaMapping.rawAction
       : undefined;
+  const governedMetaWindow = metaMapping?.attributionWindow?.trim().toLowerCase() ?? "";
+  const payloadHasRequestedWindow =
+    governedMetaWindow === "default" ||
+    (governedMetaWindow.length > 0 && observedMetaWindows.has(governedMetaWindow));
 
-  // Re-apply calibratedMetaAction to accountTotalRows so account totals obey the exact same ontology mapping
+  // Re-apply governed Meta metric & attribution window strictly to accountTotalRows
   for (let i = 0; i < accountTotalRows.length; i++) {
     const rawRow = findRowsArray(accountTotalsRaw)[i];
     if (!rawRow) continue;
-    const calBd = extractMetaActionBreakdown(rawRow, calibratedMetaAction);
+    const calBd = extractMetaActionBreakdown(rawRow, metaMapping, { payloadHasRequestedWindow });
     const row = accountTotalRows[i]!;
+    const spend = asNumber(row.spend);
     row.conversions = calBd.conversions;
-    row.primary_action_type = calibratedMetaAction ? calBd.primaryActionType : "uncalibrated";
-    row.cac = calBd.conversions > 0 ? Math.round((row.spend / calBd.conversions) * 100) / 100 : null;
+    row.cac_status = calBd.cacStatus;
+    row.metric_name = calBd.metricName ?? "";
+    row.attribution_window = calBd.attributionWindow ?? "";
+    row.primary_action_type = calBd.primaryActionType;
+    row.cac =
+      calBd.cacAllowed && calBd.conversions != null && calBd.conversions > 0
+        ? Math.round((spend / calBd.conversions) * 100) / 100
+        : null;
   }
 
   // Re-queue any cached classifications whose angle falls outside the brand's locked canonicalAngles taxonomy
@@ -1384,7 +1445,7 @@ async function syncZernioMetaToWarehouse(
     brandOntology.canonicalAngles,
   );
   const closedOntology = {
-    primaryConversionAction: calibratedMetaAction,
+    primaryConversionAction: governedMetaAction,
     canonicalAngles: brandOntology.canonicalAngles,
   };
   for (const { assetKey, asset } of batchPool) {
@@ -1402,6 +1463,7 @@ async function syncZernioMetaToWarehouse(
   const adActionRows: Array<Record<string, unknown>> = [];
   let totalAdLevelSpend = 0;
   let totalPublishedMetaConversions = 0;
+  let totalPublishedMetaCacRows = 0;
   const adRows = allAdRawRows.map((r, idx) => {
     const asset = creativeInputs[idx]!;
     const assetKey = computeCreativeAssetKey(asset);
@@ -1414,9 +1476,14 @@ async function syncZernioMetaToWarehouse(
       adId: asset.adId,
       aspectRatio: nativeAr !== "Unknown" ? nativeAr : cached.aspectRatio,
     };
-    const bd = extractMetaActionBreakdown(r, calibratedMetaAction);
-    totalPublishedMetaConversions += bd.conversions;
+    const bd = extractMetaActionBreakdown(r, metaMapping, { payloadHasRequestedWindow });
+    if (bd.conversions != null) totalPublishedMetaConversions += bd.conversions;
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
+    const cac =
+      bd.cacAllowed && bd.conversions != null && bd.conversions > 0
+        ? Math.round((spend / bd.conversions) * 100) / 100
+        : null;
+    if (cac != null) totalPublishedMetaCacRows += 1;
     totalAdLevelSpend += spend;
     evalCRecords.push({ ...enriched, spend });
 
@@ -1426,6 +1493,11 @@ async function syncZernioMetaToWarehouse(
         ad_name: asset.adName,
         action_type: act.action_type,
         value: act.value,
+        value_7d_click: act.windows?.["7d_click"] ?? null,
+        value_1d_view: act.windows?.["1d_view"] ?? null,
+        value_1d_click: act.windows?.["1d_click"] ?? null,
+        value_28d_click: act.windows?.["28d_click"] ?? null,
+        windows_json: JSON.stringify(act.windows ?? {}),
       });
     }
 
@@ -1441,12 +1513,15 @@ async function syncZernioMetaToWarehouse(
       impressions: asNumber(r.impressions),
       clicks: asNumber(r.clicks),
       conversions: bd.conversions,
+      cac_status: bd.cacStatus,
+      metric_name: bd.metricName ?? "",
+      attribution_window: bd.attributionWindow ?? "",
       conversions_purchase: bd.conversionsPurchase,
       conversions_subscribe: bd.conversionsSubscribe,
       conversions_custom: bd.conversionsCustom,
       primary_action_type: bd.primaryActionType,
-      cac: bd.conversions > 0 ? Math.round((spend / bd.conversions) * 100) / 100 : null,
-      zero_conv_waste: bd.conversions === 0 && spend > 0 ? spend : 0,
+      cac,
+      zero_conv_waste: bd.cacAllowed && bd.conversions === 0 && spend > 0 ? spend : null,
       angle: enriched.angle,
       hook: enriched.hook,
       format: enriched.format,
@@ -1460,7 +1535,7 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
-  const accountSpendTotal = accountTotalRows.reduce((s, r) => s + r.spend, 0);
+  const accountSpendTotal = accountTotalRows.reduce((s, r) => s + asNumber(r.spend), 0);
   const evalD = evaluateDataPlaneIntegrity({
     accountSpend: accountSpendTotal,
     adLevelSpend: totalAdLevelSpend,
@@ -1514,7 +1589,7 @@ async function syncZernioMetaToWarehouse(
   }));
 
   const dailyRows = findRowsArray(dailyRaw).map((r) => {
-    const bd = extractMetaActionBreakdown(r, calibratedMetaAction);
+    const bd = extractMetaActionBreakdown(r, metaMapping, { payloadHasRequestedWindow });
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     return {
       date_start: String(r.date_start ?? ""),
@@ -1523,11 +1598,17 @@ async function syncZernioMetaToWarehouse(
       impressions: asNumber(r.impressions),
       clicks: asNumber(r.clicks),
       conversions: bd.conversions,
+      cac_status: bd.cacStatus,
+      metric_name: bd.metricName ?? "",
+      attribution_window: bd.attributionWindow ?? "",
       conversions_purchase: bd.conversionsPurchase,
       conversions_subscribe: bd.conversionsSubscribe,
       conversions_custom: bd.conversionsCustom,
       primary_action_type: bd.primaryActionType,
-      cac: bd.conversions > 0 ? Math.round((spend / bd.conversions) * 100) / 100 : null,
+      cac:
+        bd.cacAllowed && bd.conversions != null && bd.conversions > 0
+          ? Math.round((spend / bd.conversions) * 100) / 100
+          : null,
     };
   });
 
@@ -1541,6 +1622,7 @@ async function syncZernioMetaToWarehouse(
         rows: accountTotalRows,
         windowStart,
         windowEnd,
+        ontologyMetricSignature: metaMetricSignature,
       }),
     );
   }
@@ -1553,6 +1635,7 @@ async function syncZernioMetaToWarehouse(
         rows: adRows,
         windowStart,
         windowEnd,
+        ontologyMetricSignature: metaMetricSignature,
       }),
     );
   }
@@ -1618,16 +1701,25 @@ async function syncZernioMetaToWarehouse(
   const evalO = evaluateBrandOntology({
     ontology: brandOntology,
     publishedChannelConversions: { meta_ads: totalPublishedMetaConversions },
+    publishedChannelCacRows: { meta_ads: totalPublishedMetaCacRows },
+    publishedAttributionWindows: {
+      meta_ads: payloadHasRequestedWindow ? (metaMapping?.attributionWindow ?? null) : null,
+    },
+    manifestSignatures: { meta_ads: metaMetricSignature },
     assignedAngles: evalCRecords.map((r) => r.angle),
   });
   getLogger().info("brand_warehouse.eval_o", {
     spaceId,
     passed: evalO.passed,
-    calibratedConnectors: evalO.calibratedConnectors,
+    governedConnectors: evalO.governedConnectors,
     uncalibratedConnectors: evalO.uncalibratedConnectors,
     canonicalAngleCount: evalO.canonicalAngleCount,
-    metaAction: calibratedMetaAction ?? "uncalibrated",
+    metaMetric: metaMapping?.metricName ?? "uncalibrated",
+    metaAction: governedMetaAction ?? "uncalibrated",
+    metaAttributionWindow: metaMapping?.attributionWindow ?? "none",
     metaStatus: metaMapping?.status ?? "uncalibrated",
+    payloadHasRequestedWindow,
+    observedMetaWindows: [...observedMetaWindows],
     anchorConnector: brandOntology.anchorTruth?.connector ?? "none",
     anchorEvent: brandOntology.anchorTruth?.rawEvent ?? "none",
     anchorCount: brandOntology.anchorTruth?.lastObservedCount ?? 0,
@@ -1636,10 +1728,15 @@ async function syncZernioMetaToWarehouse(
 
   const ontologyRows = Object.values(brandOntology.acquisitionMappings).map((m) => ({
     connector: m.connector,
+    metric_name: m.metricName ?? "",
     raw_action: m.rawAction ?? "",
+    attribution_window: m.attributionWindow ?? "",
+    account_id: m.scope?.accountId ?? "",
     status: m.status,
-    ratio_to_anchor: m.ratioToAnchor ?? null,
+    defined_by: m.definedBy ?? "",
+    definition_version: m.definitionVersion ?? "",
     reason: m.reason ?? "",
+    observed_windows: (brandOntology.proposals[m.connector]?.availableAttributionWindows ?? []).join(","),
     anchor_connector: brandOntology.anchorTruth?.connector ?? "",
     anchor_event: brandOntology.anchorTruth?.rawEvent ?? "",
     anchor_count: brandOntology.anchorTruth?.lastObservedCount ?? 0,
@@ -1655,6 +1752,7 @@ async function syncZernioMetaToWarehouse(
         rows: ontologyRows,
         windowStart,
         windowEnd,
+        ontologyMetricSignature: metaMetricSignature,
       }),
     );
   }
@@ -1667,6 +1765,7 @@ async function syncZernioMetaToWarehouse(
         rows: dailyRows,
         windowStart,
         windowEnd,
+        ontologyMetricSignature: metaMetricSignature,
       }),
     );
   }
@@ -1686,17 +1785,23 @@ export async function syncBrandWarehouse(
     (input.sources?.length ? input.sources : ["meta", "posthog"]).map((s) => s.toLowerCase()),
   );
 
-  const existing = await getBrandWarehouseManifest(spaceId);
+  const [existing, currentOntology] = await Promise.all([
+    getBrandWarehouseManifest(spaceId),
+    readBrandOntology(spaceId),
+  ]);
+  const currentMetaSig = computeOntologyMetricSignature(currentOntology, "meta_ads");
   const existingEntries = Object.values(existing.tables);
   if (!input.force && existingEntries.length > 0) {
     const now = Date.now();
     const allFresh = [...requestedSources].every((src) =>
-      existingEntries.some(
-        (e) =>
-          e.source === src &&
-          e.windowStart === windowStart &&
-          now - Date.parse(e.syncedAt) < FRESHNESS_TTL_MS,
-      ),
+      existingEntries.some((e) => {
+        if (e.source !== src || e.windowStart !== windowStart) return false;
+        if (now - Date.parse(e.syncedAt) >= FRESHNESS_TTL_MS) return false;
+        if ((src === "meta" || src === "zernio") && e.ontologyMetricSignature !== currentMetaSig) {
+          return false;
+        }
+        return true;
+      }),
     );
     if (allFresh) {
       return {

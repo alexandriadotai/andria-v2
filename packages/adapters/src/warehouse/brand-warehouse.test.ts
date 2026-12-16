@@ -1,13 +1,19 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  readBrandOntology,
+  saveGovernedMetricDefinition,
+} from "./brand-ontology-store.js";
+import {
   getBrandWarehouseManifest,
   queryBrandWarehouseSql,
+  resolveBrandWarehouseDir,
   validateReadOnlyBrandSql,
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
+import { extractMetaActionBreakdown } from "./brand-warehouse-sync.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
   let baseDir: string;
@@ -138,5 +144,126 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       "posthog__t3",
       "posthog__t4",
     ]);
+  });
+
+  it("extracts raw attribution windows and enforces governed 7d_click without falling back to default attribution", () => {
+    const rawRow = {
+      spend: "1000",
+      actions: [
+        {
+          action_type: "offsite_conversion.custom.111111111111111",
+          value: "18",
+          "7d_click": "5",
+          "1d_view": "13",
+        },
+        {
+          action_type: "offsite_conversion.custom.222222222222222",
+          value: "60",
+          "7d_click": "40",
+        },
+      ],
+    };
+
+    // Ungoverned -> conversions=null, cacAllowed=false (never guesses from counts or falls back)
+    const ungoverned = extractMetaActionBreakdown(rawRow);
+    expect(ungoverned.conversions).toBeNull();
+    expect(ungoverned.cacAllowed).toBe(false);
+    expect(ungoverned.cacStatus).toBe("unsupported_uncalibrated");
+    expect(ungoverned.actions[0]?.windows).toEqual({ "7d_click": 5, "1d_view": 13 });
+
+    // Governed 7d_click -> strictly returns 5 (NOT default 18)
+    const mapping = {
+      connector: "meta_ads",
+      metricName: "Subscription_Created",
+      rawAction: "offsite_conversion.custom.111111111111111",
+      attributionWindow: "7d_click" as const,
+      status: "operator_confirmed" as const,
+    };
+    const governed = extractMetaActionBreakdown(rawRow, mapping, { payloadHasRequestedWindow: true });
+    expect(governed.conversions).toBe(5);
+    expect(governed.cacAllowed).toBe(true);
+    expect(governed.cacStatus).toBe("governed");
+
+    // Raw row missing 7d_click -> blocks CAC instead of falling back to default 18
+    const defaultOnlyRow = {
+      spend: "1000",
+      actions: [{ action_type: "offsite_conversion.custom.111111111111111", value: "18" }],
+    };
+    const blocked = extractMetaActionBreakdown(defaultOnlyRow, mapping, { payloadHasRequestedWindow: false });
+    expect(blocked.conversions).toBeNull();
+    expect(blocked.cacAllowed).toBe(false);
+    expect(blocked.cacStatus).toBe("unsupported_missing_attribution_window");
+  });
+
+  it("downgrades legacy count-guessed ontology state and invalidates stale tables when governed metric is saved", async () => {
+    const spaceId = "brand-governed";
+    const otherSpaceId = "brand-other-ecom";
+    const warehouseDir = resolveBrandWarehouseDir(spaceId, baseDir);
+    await mkdir(warehouseDir, { recursive: true });
+
+    // Seed prior legacy count-guessed ontology state + stale Meta Parquet table
+    await writeFile(
+      path.join(warehouseDir, "brand_ontology.json"),
+      JSON.stringify({
+        version: 1,
+        spaceId,
+        updatedAt: "2026-12-15T00:00:00.000Z",
+        anchorTruth: null,
+        acquisitionMappings: {
+          meta_ads: {
+            connector: "meta_ads",
+            rawAction: "offsite_conversion.custom.222222222222222",
+            status: "calibrated",
+          },
+        },
+        canonicalAngles: [],
+        proposals: {},
+      }),
+      "utf8",
+    );
+    await writeBrandParquetTable({
+      spaceId,
+      source: "meta",
+      table: "ad_insights",
+      baseDir,
+      ontologyMetricSignature: "meta_ads|legacy",
+      rows: [{ ad_id: "stale-1", spend: 500, conversions: 20, cac: 25 }],
+    });
+    await writeBrandParquetTable({
+      spaceId: otherSpaceId,
+      source: "google",
+      table: "ad_insights",
+      baseDir,
+      ontologyMetricSignature: "google_ads|operator_confirmed|Order_Paid|google_ads.conversion.order|1d_click|*",
+      rows: [{ ad_id: "g-1", spend: 300, conversions: 6, cac: 50 }],
+    });
+
+    // Reading legacy ontology downgrades count-guessed "calibrated" -> "uncalibrated"
+    const downgraded = await readBrandOntology(spaceId, baseDir);
+    expect(downgraded.acquisitionMappings.meta_ads?.status).toBe("uncalibrated");
+    expect(downgraded.acquisitionMappings.meta_ads?.rawAction).toBeNull();
+
+    // Persisting governed definition invalidates stale Meta tables for spaceId without touching Brand #2
+    const saved = await saveGovernedMetricDefinition(
+      spaceId,
+      {
+        connector: "meta_ads",
+        metricName: "Subscription_Created",
+        rawAction: "offsite_conversion.custom.111111111111111",
+        attributionWindow: "7d_click",
+        accountId: "act_1001",
+      },
+      baseDir,
+    );
+    expect(saved.invalidatedTables).toContain("meta__ad_insights");
+    expect(saved.ontology.acquisitionMappings.meta_ads?.status).toBe("operator_confirmed");
+    expect(saved.ontology.acquisitionMappings.meta_ads?.attributionWindow).toBe("7d_click");
+
+    const afterManifest = await getBrandWarehouseManifest(spaceId, baseDir);
+    expect(afterManifest.tables["meta__ad_insights"]).toBeUndefined();
+
+    // Brand #2 remains intact
+    const otherManifest = await getBrandWarehouseManifest(otherSpaceId, baseDir);
+    expect(otherManifest.tables["google__ad_insights"]).toBeDefined();
   });
 });

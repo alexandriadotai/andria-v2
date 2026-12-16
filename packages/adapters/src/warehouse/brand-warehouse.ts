@@ -12,6 +12,8 @@ export interface BrandTableManifestEntry {
   syncedAt: string;
   windowStart?: string;
   windowEnd?: string;
+  /** Deterministic BrandOntology metric signature used to derive conversions/CAC in this table. */
+  ontologyMetricSignature?: string;
 }
 
 export interface BrandWarehouseManifest {
@@ -179,6 +181,28 @@ export async function getBrandWarehouseManifest(
   return readManifestFile(warehouseDir, spaceId);
 }
 
+export async function invalidateBrandWarehouseTablesBySource(
+  spaceId: string,
+  sources: readonly string[],
+  baseDir?: string,
+): Promise<string[]> {
+  const warehouseDir = resolveBrandWarehouseDir(spaceId, baseDir);
+  const removed: string[] = [];
+  for (const src of sources) {
+    const safeSource = sanitizeSegment(src, "source");
+    const sourceDir = path.join(warehouseDir, "tables", safeSource);
+    const files = await readdir(sourceDir).catch(() => [] as string[]);
+    for (const file of files) {
+      if (!file.endsWith(".meta.json") && !file.endsWith(".parquet")) continue;
+      await rm(path.join(sourceDir, file), { force: true }).catch(() => {});
+      if (file.endsWith(".meta.json")) {
+        removed.push(viewNameFor(safeSource, file.replace(/\.meta\.json$/, "")));
+      }
+    }
+  }
+  return removed;
+}
+
 export async function writeBrandParquetTable(input: {
   spaceId: string;
   source: string;
@@ -186,6 +210,7 @@ export async function writeBrandParquetTable(input: {
   rows: Record<string, unknown>[];
   windowStart?: string;
   windowEnd?: string;
+  ontologyMetricSignature?: string;
   baseDir?: string;
 }): Promise<BrandTableManifestEntry> {
   const safeSource = sanitizeSegment(input.source, "source");
@@ -245,6 +270,9 @@ export async function writeBrandParquetTable(input: {
     syncedAt,
     ...(input.windowStart ? { windowStart: input.windowStart } : {}),
     ...(input.windowEnd ? { windowEnd: input.windowEnd } : {}),
+    ...(input.ontologyMetricSignature
+      ? { ontologyMetricSignature: input.ontologyMetricSignature }
+      : {}),
   };
 
   await writeTableMetaFile(sourceDir, safeTable, entry);

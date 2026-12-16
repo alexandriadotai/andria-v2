@@ -1,94 +1,236 @@
 import { describe, expect, it } from "vitest";
 import { enrichCreativeAsset } from "../enrichment/creative-enrichment.js";
 import {
+  computeOntologyMetricSignature,
   createEmptyBrandOntology,
   evaluateBrandOntology,
   reconcileBrandOntology,
+  resolveGovernedActionValue,
+  setGovernedMetricDefinition,
+  type MultiConnectorBrandOntology,
 } from "./brand-ontology.js";
 
-describe("Multi-Connector BrandOntology + OntologyReconciler + Eval-O", () => {
-  it("NEVER calibrates catch-all fb_pixel_custom as paid_acquisition and fails Eval-O if conversions are fabricated", () => {
-    const base = createEmptyBrandOntology("space-1");
-    const reconciled = reconcileBrandOntology(base, [
-      {
-        connector: "posthog",
-        role: "anchor_truth",
-        proposedAt: "2026-12-16T00:00:00Z",
-        anchorEvent: { rawEvent: "ORDER_PAID", totalCount: 2331, windowStart: "2026-12-09", windowEnd: "2026-12-15" },
-      },
-      {
-        connector: "meta_ads",
-        role: "ad_channel",
-        proposedAt: "2026-12-16T00:00:00Z",
-        conversionCandidates: [
-          { rawAction: "offsite_conversion.fb_pixel_custom", totalCount: 2768, isCatchAllBucket: true },
-          { rawAction: "link_click", totalCount: 41000 },
-        ],
-      },
-    ]);
+describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
+  it("never guesses acquisition actions from count ratios and fails Eval-O if uncalibrated CAC is published", () => {
+    const empty = createEmptyBrandOntology("space-brand-1", "2026-12-16T00:00:00.000Z");
+    const reconciled = reconcileBrandOntology(
+      empty,
+      [
+        {
+          connector: "posthog",
+          role: "anchor_truth",
+          proposedAt: "2026-12-16T00:00:00.000Z",
+          anchorEvent: {
+            rawEvent: "ORDER_PAID",
+            totalCount: 2400,
+            windowStart: "2026-12-09",
+            windowEnd: "2026-12-15",
+          },
+        },
+        {
+          connector: "meta_ads",
+          role: "ad_channel",
+          proposedAt: "2026-12-16T00:00:00.000Z",
+          conversionCandidates: [
+            { rawAction: "offsite_conversion.fb_pixel_custom", totalCount: 5200, isCatchAllBucket: true },
+            { rawAction: "offsite_conversion.custom.222222222222222", totalCount: 3000 },
+            { rawAction: "offsite_conversion.custom.111111111111111", totalCount: 650 },
+          ],
+        },
+      ],
+      "2026-12-16T00:00:00.000Z",
+    );
+
+    // Must NOT guess 222222222222222 just because 3000 is near 2400!
     expect(reconciled.acquisitionMappings.meta_ads?.status).toBe("uncalibrated");
     expect(reconciled.acquisitionMappings.meta_ads?.rawAction).toBeNull();
 
-    const badEval = evaluateBrandOntology({
+    const failedEval = evaluateBrandOntology({
       ontology: reconciled,
-      publishedChannelConversions: { meta_ads: 2768 },
+      publishedChannelConversions: { meta_ads: 3000 },
+      publishedChannelCacRows: { meta_ads: 12 },
       assignedAngles: [],
     });
-    expect(badEval.passed).toBe(false);
-    expect(badEval.hardFails[0]).toContain("uncalibrated");
-
-    const honestEval = evaluateBrandOntology({
-      ontology: reconciled,
-      publishedChannelConversions: { meta_ads: 0 },
-      assignedAngles: [],
-    });
-    expect(honestEval.passed).toBe(true);
+    expect(failedEval.passed).toBe(false);
+    expect(failedEval.hardFails.some((f) => f.includes("uncalibrated"))).toBe(true);
   });
 
-  it("calibrates BOTH Meta Ads and Google Ads against PostHog ORDER_PAID anchor truth with 0 core changes", () => {
-    const base = createEmptyBrandOntology("space-2");
-    const reconciled = reconcileBrandOntology(base, [
-      {
-        connector: "posthog",
-        role: "anchor_truth",
-        proposedAt: "2026-12-16T00:00:00Z",
-        anchorEvent: { rawEvent: "ORDER_PAID", totalCount: 1000, windowStart: "2026-12-09", windowEnd: "2026-12-15" },
+  it("downgrades prior count-guessed calibrated state and invalidates stale table signatures", () => {
+    const legacyState = {
+      ...createEmptyBrandOntology("space-brand-1", "2026-12-15T00:00:00.000Z"),
+      acquisitionMappings: {
+        meta_ads: {
+          connector: "meta_ads",
+          rawAction: "offsite_conversion.custom.222222222222222",
+          status: "calibrated" as unknown as "uncalibrated",
+          reason: "Legacy count-ratio auto-calibration",
+        },
       },
+    } as MultiConnectorBrandOntology;
+
+    const migrated = reconcileBrandOntology(
+      legacyState,
+      [
+        {
+          connector: "meta_ads",
+          role: "ad_channel",
+          proposedAt: "2026-12-16T00:00:00.000Z",
+          conversionCandidates: [
+            { rawAction: "offsite_conversion.custom.222222222222222", totalCount: 3000 },
+            { rawAction: "offsite_conversion.custom.111111111111111", totalCount: 650 },
+          ],
+        },
+      ],
+      "2026-12-16T00:00:00.000Z",
+    );
+    expect(migrated.acquisitionMappings.meta_ads?.status).toBe("uncalibrated");
+    expect(migrated.acquisitionMappings.meta_ads?.rawAction).toBeNull();
+
+    const oldSig = computeOntologyMetricSignature(migrated, "meta_ads");
+    const governed = setGovernedMetricDefinition(
+      migrated,
       {
         connector: "meta_ads",
-        role: "ad_channel",
-        proposedAt: "2026-12-16T00:00:00Z",
-        conversionCandidates: [
-          { rawAction: "offsite_conversion.fb_pixel_custom", totalCount: 5400, isCatchAllBucket: true },
-          { rawAction: "offsite_conversion.custom.12345", totalCount: 410 },
-        ],
+        metricName: "Subscription_Created",
+        rawAction: "offsite_conversion.custom.111111111111111",
+        attributionWindow: "7d_click",
+        accountId: "act_1001",
+        definedBy: "ontology-vault/01-metrics/metric-subscription-created.md",
       },
-      {
-        connector: "google_ads",
-        role: "ad_channel",
-        proposedAt: "2026-12-16T00:00:00Z",
-        conversionCandidates: [
-          { rawAction: "all_conversions", totalCount: 3900, isCatchAllBucket: true },
-          { rawAction: "Subscription Purchase", totalCount: 280 },
-        ],
-      },
-    ]);
-    expect(reconciled.acquisitionMappings.meta_ads?.status).toBe("calibrated");
-    expect(reconciled.acquisitionMappings.meta_ads?.rawAction).toBe("offsite_conversion.custom.12345");
-    expect(reconciled.acquisitionMappings.google_ads?.status).toBe("calibrated");
-    expect(reconciled.acquisitionMappings.google_ads?.rawAction).toBe("Subscription Purchase");
+      "2026-12-16T01:00:00.000Z",
+    );
+    const newSig = computeOntologyMetricSignature(governed, "meta_ads");
+    expect(newSig).not.toBe(oldSig);
+
+    const staleEval = evaluateBrandOntology({
+      ontology: governed,
+      publishedChannelConversions: { meta_ads: 650 },
+      publishedAttributionWindows: { meta_ads: "7d_click" },
+      manifestSignatures: { meta_ads: oldSig },
+      assignedAngles: [],
+    });
+    expect(staleEval.passed).toBe(false);
+    expect(staleEval.hardFails.some((f) => f.includes("stale"))).toBe(true);
   });
 
-  it("enforces closed canonicalAngles taxonomy so LLM cannot invent 1-angle-per-ad variants", () => {
+  it("reads strictly the governed attribution window (7d_click only) and blocks CAC when the window is missing (no default fallback)", () => {
+    const base = createEmptyBrandOntology("space-brand-1", "2026-12-16T00:00:00.000Z");
+    const governed = setGovernedMetricDefinition(
+      base,
+      {
+        connector: "meta_ads",
+        metricName: "Subscription_Created",
+        rawAction: "offsite_conversion.custom.111111111111111",
+        attributionWindow: "7d_click",
+      },
+      "2026-12-16T00:00:00.000Z",
+    );
+    const mapping = governed.acquisitionMappings.meta_ads!;
+
+    // Case A: Raw action has both default (95) and 7d_click (42) -> MUST return 42, NOT 95
+    const exact = resolveGovernedActionValue(
+      [
+        {
+          action_type: "offsite_conversion.custom.111111111111111",
+          value: 95,
+          windows: { "7d_click": 42, "1d_view": 53 },
+        },
+        {
+          action_type: "offsite_conversion.custom.222222222222222",
+          value: 300,
+          windows: { "7d_click": 210 },
+        },
+      ],
+      mapping,
+      { payloadHasRequestedWindow: true },
+    );
+    expect(exact.supported).toBe(true);
+    expect(exact.cacAllowed).toBe(true);
+    expect(exact.conversions).toBe(42);
+
+    // Case B: Raw action only has default value (missing 7d_click) -> MUST block CAC, NEVER fall back to 95!
+    const missingWin = resolveGovernedActionValue(
+      [
+        {
+          action_type: "offsite_conversion.custom.111111111111111",
+          value: 95,
+          windows: {},
+        },
+      ],
+      mapping,
+      { payloadHasRequestedWindow: false },
+    );
+    expect(missingWin.supported).toBe(false);
+    expect(missingWin.cacAllowed).toBe(false);
+    expect(missingWin.conversions).toBeNull();
+    expect(missingWin.status).toBe("unsupported_missing_attribution_window");
+
+    // Eval-O hard-fails if default attribution was published when 7d_click is governed
+    const evalMismatch = evaluateBrandOntology({
+      ontology: governed,
+      publishedChannelConversions: { meta_ads: 95 },
+      publishedChannelCacRows: { meta_ads: 1 },
+      publishedAttributionWindows: { meta_ads: "default" },
+      assignedAngles: [],
+    });
+    expect(evalMismatch.passed).toBe(false);
+    expect(evalMismatch.hardFails.some((f) => f.includes("attribution window"))).toBe(true);
+  });
+
+  it("works identically for Brand #2 on a different connector, metric, and attribution window (zero code changes)", () => {
+    const brand2 = setGovernedMetricDefinition(
+      createEmptyBrandOntology("space-brand-2-ecom", "2026-12-16T00:00:00.000Z"),
+      {
+        connector: "google_ads",
+        metricName: "Order_Paid",
+        rawAction: "google_ads.conversion.order_complete",
+        attributionWindow: "1d_click",
+        accountId: "gads_999",
+        definedBy: "operator_slack",
+      },
+      "2026-12-16T00:00:00.000Z",
+    );
+
+    const res = resolveGovernedActionValue(
+      [
+        {
+          action_type: "google_ads.conversion.order_complete",
+          value: 140,
+          windows: { "1d_click": 88, "7d_click": 140 },
+        },
+      ],
+      brand2.acquisitionMappings.google_ads!,
+      { payloadHasRequestedWindow: true },
+    );
+    expect(res.supported).toBe(true);
+    expect(res.conversions).toBe(88);
+
+    const evalOk = evaluateBrandOntology({
+      ontology: brand2,
+      publishedChannelConversions: { google_ads: 88 },
+      publishedAttributionWindows: { google_ads: "1d_click" },
+      manifestSignatures: {
+        google_ads: computeOntologyMetricSignature(brand2, "google_ads"),
+      },
+      assignedAngles: [],
+    });
+    expect(evalOk.passed).toBe(true);
+  });
+
+  it("enforces closed canonical angle taxonomy (mapping out-of-taxonomy LLM labels to New Candidate)", () => {
     const ontology = {
       canonicalAngles: [
-        { canonicalAngle: "Price & Value" },
-        { canonicalAngle: "Preventive Health" },
-        { canonicalAngle: "Biomarker Coverage" },
+        { canonicalAngle: "Price & Value", description: "Cost vs traditional labs" },
+        { canonicalAngle: "Comprehensive Coverage", description: "100+ biomarkers" },
+        { canonicalAngle: "Preventive Health", description: "Early detection" },
       ],
     };
     const rec = enrichCreativeAsset(
-      { adId: "ad_1", adName: "Annual Lab Value", creativeBody: "Get 100+ biomarkers for $199/yr" },
+      {
+        adId: "ad-1",
+        adName: "Test Creative",
+        creativeBody: "100+ biomarkers for $199/yr",
+      },
       {
         ontology,
         llmClassification: {
