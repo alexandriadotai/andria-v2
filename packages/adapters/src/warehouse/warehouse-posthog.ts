@@ -77,7 +77,7 @@ function parseHogqlMcpResult(raw: unknown): Record<string, unknown>[] {
 }
 
 export async function syncPostHogToWarehouse(
-  helper: DiscoveredConnectorHelper,
+  helper: Omit<DiscoveredConnectorHelper, "allowedContext">,
   spaceId: string,
   days: number,
   windowStart: string,
@@ -343,13 +343,21 @@ export async function syncPostHogToWarehouse(
         "",
       );
       const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
-      const projResp = await fetch(`${host}/api/projects/`, { headers });
-      if (!projResp.ok) throw new Error(`PostHog /api/projects HTTP ${projResp.status}`);
-      const projJson = (await projResp.json()) as { results?: Array<{ id: number }> };
-      const projectId = projJson.results?.[0]?.id;
-      if (!projectId) throw new Error("No PostHog project found.");
+      let projectId = process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim();
+      if (!projectId) {
+        const projResp = await fetch(`${host}/api/projects/`, { headers });
+        if (!projResp.ok) throw new Error(`PostHog /api/projects HTTP ${projResp.status}`);
+        const projects = (await projResp.json()) as {
+          results?: Array<{ id: number }>;
+          next?: string;
+        };
+        if (projects.next || projects.results?.length !== 1 || !projects.results[0]?.id)
+          throw new Error("Configure a single PostHog project for this space.");
+        projectId = String(projects.results[0].id);
+      }
+      const queryUrl = `${host}/api/projects/${encodeURIComponent(projectId)}/query/`;
       const runHttp = async (q: string) => {
-        const r = await fetch(`${host}/api/projects/${projectId}/query/`, {
+        const r = await fetch(queryUrl, {
           method: "POST",
           headers,
           body: JSON.stringify({ query: { kind: "HogQLQuery", query: q } }),
