@@ -196,6 +196,7 @@ export const PRIVATE_CHAT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 export function selectBuiltinToolsForRun(options: {
+  replyProvider?: string;
   ticketBoardEnabled?: boolean;
   calendarEnabled?: boolean;
   collectionsEnabled?: boolean;
@@ -316,6 +317,8 @@ export function selectBuiltinToolsForRun(options: {
   ).filter(
     (tool) =>
       !disabled.has(tool.name) &&
+      ((options.trigger !== BACKGROUND_HELPER_TRIGGER && options.replyProvider === "slack") ||
+        !["prepare_reply_chart", "prepare_reply_actions"].includes(tool.name)) &&
       (ownChatRun ||
         !["correct_brand_classification", "set_brand_metric_definition"].includes(tool.name)) &&
       (options.computerAvailable !== false || !COMPUTER_TOOL_NAMES.has(tool.name)) &&

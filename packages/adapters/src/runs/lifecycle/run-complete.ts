@@ -26,6 +26,7 @@ import {
   returnBotMessageOutcome,
   returnDelegatedReplyQuietly,
 } from "../../messaging/bot-messages.js";
+import { attachPresentation } from "../../messaging/reply-presentation.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
@@ -429,6 +430,7 @@ async function finalReply(ctx: RunContext) {
         redactBlocks(completionBlocks, ctx.secrets),
         reply.publishedMidTurnUserMessage || runAllowsSilentEmpty(run.trigger),
       );
+  attachPresentation(blocks, ctx.state.presentation, ctx.secrets);
   const text = ctx.state.handedOff
     ? ""
     : redactSecrets(completionNotificationBody(silentReply.assembled, blocks), ctx.secrets);

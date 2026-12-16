@@ -143,6 +143,7 @@ export async function selectRunTools(
       pageBrowserAllowed,
       groupId: conversationThread.groupId,
       trigger: run.trigger,
+      replyProvider: parts.records.replyProvider,
       semanticMemoryEnabled,
       semanticMemoryForgets: Boolean(semanticMemory?.forget),
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),

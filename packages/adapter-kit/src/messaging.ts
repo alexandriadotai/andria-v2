@@ -1,3 +1,4 @@
+import type { ReplyPresentation } from "@rakazo/contracts";
 export type MessagingReceipt = "typing" | "reaction";
 
 export interface MessagingCapabilities {
@@ -51,6 +52,7 @@ export interface MessagingPlatformDescriptor {
 
 /** Send into an existing conversation, addressed by its opaque thread id. */
 export interface MessagingSendRequest {
+  presentation?: ReplyPresentation;
   threadId: string;
   body: string;
   /** Stable key so retries of the same logical send can be deduped upstream. */

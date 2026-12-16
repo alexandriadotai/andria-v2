@@ -47,6 +47,11 @@ export const MESSAGING_WEBHOOK_MAX_BODY_BYTES = 256 * 1024;
  * extra hooks cover the few per-platform facts the SDK does not surface.
  */
 export interface MessagingPlatform extends MessagingPlatformDescriptor {
+  postPresentation?: (
+    threadId: string,
+    body: string,
+    presentation: NonNullable<MessagingSendRequest["presentation"]>,
+  ) => Promise<{ id: string }>;
   adapter: Adapter;
   postBlocks?: (
     channelId: string,
@@ -99,7 +104,11 @@ export interface MessagingPlatform extends MessagingPlatformDescriptor {
    * Posts a thread reply that also shows in the parent channel, for platforms with
    * `broadcastReply`. `threadId` is the adapter's own.
    */
-  postBroadcast?: (threadId: string, message: string | PostableMarkdown) => Promise<{ id: string }>;
+  postBroadcast?: (
+    threadId: string,
+    message: string | PostableMarkdown,
+    presentation?: MessagingSendRequest["presentation"],
+  ) => Promise<{ id: string }>;
   /** A link that opens a message, for platforms with `messageLinks`; null when none is found. */
   getMessageLink?: (threadId: string, handle: string) => Promise<string | null>;
   /**
@@ -404,18 +413,22 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
         return await mounted.platform.postCard(threadId, request.body, request.card);
       const postOnce = mounted.platform.postOnce;
       const sent = request.broadcastToChannel
-        ? await postBroadcast!(threadId, text)
-        : mounted.platform.provider === "slack" &&
-            !attachment &&
-            hasRichSlackFormatting(request.body)
-          ? await mounted.platform.adapter.postMessage(threadId, request.body)
-          : postOnce && request.idempotencyKey && !attachment
-            ? await postOnce(threadId, text, request.idempotencyKey)
-            : await mounted.chat
-                .thread(threadId)
-                .post(
-                  attachment ? attachmentMessage(outbound?.photo, request.body, attachment) : text,
-                );
+        ? await postBroadcast!(threadId, text, request.presentation)
+        : request.presentation && !attachment && mounted.platform.postPresentation
+          ? await mounted.platform.postPresentation(threadId, request.body, request.presentation)
+          : mounted.platform.provider === "slack" &&
+              !attachment &&
+              hasRichSlackFormatting(request.body)
+            ? await mounted.platform.adapter.postMessage(threadId, request.body)
+            : postOnce && request.idempotencyKey && !attachment
+              ? await postOnce(threadId, text, request.idempotencyKey)
+              : await mounted.chat
+                  .thread(threadId)
+                  .post(
+                    attachment
+                      ? attachmentMessage(outbound?.photo, request.body, attachment)
+                      : text,
+                  );
       const handle = "id" in sent && typeof sent.id === "string" ? sent.id : "";
       const transport =
         "transport" in sent && typeof sent.transport === "string" ? sent.transport : undefined;

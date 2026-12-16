@@ -18,8 +18,10 @@ import type {
   ComputerMode,
   MessageBlock,
   ReplyMode,
+  ReplyPresentation,
   ToolStepCall,
 } from "@rakazo/contracts";
+import { ReplyPresentationSchema } from "@rakazo/contracts";
 import type { ToolStepOutcome } from "@rakazo/core";
 import { createStreamingRedactor, toolResultTaintsRun } from "@rakazo/core";
 import {
@@ -209,6 +211,7 @@ export interface ScreenState {
 
 /** What one attempt changes while it runs. Every piece shares these objects by reference. */
 export interface RunState {
+  presentation?: ReplyPresentation;
   routineItemNotes?: RoutineItemNote[];
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
@@ -606,6 +609,7 @@ export async function saveTurnCheckpoint(
   saved.effectOccurrences = effects.occurrences;
   saved.ownInstructionsBaseline = ctx.state.ownInstructionsBaseline;
   if (reply) saved.reply = reply;
+  saved.presentation = ctx.state.presentation;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
   await saveRunTurnCheckpoint(deps.prisma, run, workerId, fence, JSON.stringify(saved));
@@ -731,6 +735,7 @@ export function restoreTurnCheckpointEffects(
     // leave it undefined, which refuses own instruction writes in this attempt.
     ctx.state.ownInstructionsBaseline = saved.ownInstructionsBaseline;
     restoreReply(ctx.state.reply, saved.reply, ctx.runId);
+    ctx.state.presentation = ReplyPresentationSchema.safeParse(saved.presentation).data;
     if (ctx.tools.routineItems) {
       ctx.state.routineItemNotes = routineItemNotes.safeParse(saved.routineItemNotes).data;
     }

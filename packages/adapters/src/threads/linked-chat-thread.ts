@@ -98,3 +98,23 @@ export async function isOwnerChat(tx: ChatTx, target: BotChatTarget): Promise<bo
 export async function isLinkedChat(tx: ChatTx, target: BotChatTarget): Promise<boolean> {
   return matchesBotChat(tx, target, false);
 }
+
+export async function linkedReplyIdentity(
+  prisma: Pick<PrismaClient, "messagingIdentity">,
+  run: {
+    botId: string;
+    userId: string;
+    bot: { conversationMode: string };
+    thread: { memberUserId: string | null };
+  },
+) {
+  // The linked DM is one person's chat: the owner's for a shared chat, the member's for their
+  // private chat. Another member's run on this bot, such as a reply to their message_bot, stays
+  // in the app instead of reaching that person's chat app.
+  const member = run.thread.memberUserId;
+  if (!member && isPrivateBot(run.bot)) return undefined;
+  const identity = await prisma.messagingIdentity.findUnique({
+    where: { botId_userId: { botId: run.botId, userId: member ?? run.userId } },
+  });
+  return identity?.userId === run.userId ? identity : undefined;
+}

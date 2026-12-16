@@ -40,6 +40,7 @@ import {
   laneWhere,
   lockLane,
 } from "./outbound-lane.js";
+import { replyPresentation } from "./outbound-presentation.js";
 
 /**
  * Margin under vendor consecutive-outbound caps (sendblue enforces one hard):
@@ -795,8 +796,11 @@ export class MessagingOutboundQueue {
           threadId,
           body: row.body,
           idempotencyKey: row.idempotencyKey,
-          ...(attachment ? { attachment } : {}),
-          ...(card ? { card } : {}),
+          ...(card
+            ? { card }
+            : attachment
+              ? { attachment }
+              : await replyPresentation(this.deps.prisma, row, identity.provider)),
         },
         context,
       );
@@ -840,7 +844,9 @@ export class MessagingOutboundQueue {
         threadId: row.threadId,
         body: row.body,
         idempotencyKey: row.idempotencyKey,
-        ...(attachment ? { attachment } : {}),
+        ...(attachment
+          ? { attachment }
+          : await replyPresentation(this.deps.prisma, row, providerOfThreadId(row.threadId) ?? "")),
       },
       context,
     );

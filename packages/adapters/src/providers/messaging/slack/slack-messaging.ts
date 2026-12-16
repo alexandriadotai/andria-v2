@@ -6,6 +6,7 @@ import type {
   MessagingInboundMessage,
   MessagingOutbound,
 } from "@rakazo/adapter-kit";
+import type { ReplyPresentation } from "@rakazo/contracts";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { bestEffort } from "@rakazo/logging";
 import type { Adapter } from "chat";
@@ -78,6 +79,7 @@ export const slackMessaging = defineMessagingPlatform({
     };
     let loaded: SlackAdapter | undefined;
     // Set while a post should also show in the channel; the adapter has no option for it.
+    const richReply = new AsyncLocalStorage<ReplyPresentation>();
     const broadcastReply = new AsyncLocalStorage<boolean>();
     const adapter = lazyChatAdapter("slack", async () => {
       const { createSlackAdapter } = await import("@chat-adapter/slack");
@@ -197,7 +199,8 @@ export const slackMessaging = defineMessagingPlatform({
                 ? message
                 : (stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "");
             const hasCarousel = bodyText.includes("[CREATOR_ACTION:");
-            const hasRich = hasRichSlackFormatting(bodyText);
+            const presentation = richReply.getStore();
+            const hasRich = !!presentation || hasRichSlackFormatting(bodyText);
             if (!hasCarousel && !hasRich) {
               return await origPostMessage(threadId, message);
             }
@@ -205,7 +208,7 @@ export const slackMessaging = defineMessagingPlatform({
             const channelId = parts[1];
             const threadTs = parts[2];
             if (!channelId) return await origPostMessage(threadId, message);
-            const chartCtx = { threadId, question: getLastThreadQuestion(threadId) };
+            const chartCtx = { presentation, threadId, question: getLastThreadQuestion(threadId) };
             const blocks =
               hasCarousel && hasRich
                 ? [
@@ -228,9 +231,16 @@ export const slackMessaging = defineMessagingPlatform({
             const images = blocks.filter((b) => asRecord(b)?.type === "image");
             const uploaded = new Set<unknown>();
             // Preserve the existing renderer for complex series or a partial parse.
-            if (env.slackBotToken && (sources.length === 1 || sources.length === images.length)) {
+            if (
+              env.slackBotToken &&
+              !broadcastReply.getStore() &&
+              (sources.length === 1 || sources.length === images.length)
+            ) {
               for (const [index, source] of sources.entries()) {
-                const spec = extractExecutiveVisualSpecFromBody(source);
+                const spec = extractExecutiveVisualSpecFromBody(
+                  source,
+                  sources.length === 1 ? presentation?.chart : undefined,
+                );
                 if (!spec) continue;
                 try {
                   const pngBuffer = await renderExecutiveChartPng(spec);
@@ -264,7 +274,8 @@ export const slackMessaging = defineMessagingPlatform({
               signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
             });
             const data = (await res.json().catch(() => ({}))) as { ok?: boolean; ts?: string };
-            if (!res.ok || !data.ok) return await origPostMessage(threadId, message);
+            if (!res.ok || !data.ok)
+              return await origPostMessage(threadId, fallbackText || "Chart update");
             return { id: data.ts ?? "", threadId, raw: data };
           } finally {
             await clearStatusForThread(threadId);
@@ -341,12 +352,22 @@ export const slackMessaging = defineMessagingPlatform({
       isPermanentSendError: (error) =>
         error instanceof SlackRequestError ||
         SLACK_PERMANENT_ERRORS.has(slackPlatformError(error) ?? ""),
-      postBroadcast: async (threadId, message) => {
+      postPresentation: async (threadId, body, presentation) => {
+        const sent = await richReply.run(presentation, () =>
+          slackClient().postMessage(threadId, body),
+        );
+        return { id: sent.id };
+      },
+      postBroadcast: async (threadId, message, presentation) => {
         const slack = slackClient();
         if (!slack.decodeThreadId(threadId).threadTs)
           throw new SlackRequestError("Only a thread reply can be broadcast");
         // The adapter's own post resolves mentions and formats the message as any reply.
-        const sent = await broadcastReply.run(true, () => slack.postMessage(threadId, message));
+        const sent = await broadcastReply.run(true, () =>
+          presentation
+            ? richReply.run(presentation, () => slack.postMessage(threadId, message))
+            : slack.postMessage(threadId, message),
+        );
         return { id: typeof sent.id === "string" ? sent.id : "" };
       },
       getMessageLink: async (threadId, handle) => {

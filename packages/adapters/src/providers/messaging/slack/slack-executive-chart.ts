@@ -1,3 +1,4 @@
+import type { ReplyPresentation } from "@rakazo/contracts";
 import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@rakazo/core";
 import { compileExecutiveChartSvg } from "@rakazo/core";
 
@@ -27,15 +28,19 @@ export function executiveChartSources(body: string): string[] {
   return tags && tags.length > 1 ? tags : [body];
 }
 
-export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisualSpec | null {
+export function extractExecutiveVisualSpecFromBody(
+  body: string,
+  chart?: ReplyPresentation["chart"],
+): ExecutiveVisualSpec | null {
   const allTags = body.match(/\[CHART:(\{[\s\S]*?\})\]/g);
-  if (allTags && allTags.length > 0) {
+  if (chart || (allTags && allTags.length > 0)) {
     // Multi-chart messages keep their dedicated QuickChart blocks intact
-    if (allTags.length > 1) return null;
-    const tagMatch = allTags[0]!.match(/\[CHART:(\{[\s\S]*?\})\]/);
-    if (!tagMatch?.[1]) return null;
+    if (!chart && allTags && allTags.length > 1) return null;
+    const tagMatch = allTags?.[0]?.match(/\[CHART:(\{[\s\S]*?\})\]/);
+    if (!chart && !tagMatch?.[1]) return null;
     try {
-      const spec = JSON.parse(tagMatch[1]) as {
+      const spec: {
+        targetValue?: number;
         type?: string;
         title?: string;
         subtitle?: string;
@@ -45,8 +50,8 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
         datasets?: Array<{ label?: string; data?: number[]; values?: number[] }>;
         target?: number;
         targetLabel?: string;
-      };
-      // Only replace a chart when the native renderer preserves its visual encoding.
+      } = chart ?? JSON.parse(tagMatch![1]!);
+      // Preserve scatter, combo, and multi-series (e.g. pacing actual vs plan) charts intact
       if (
         (spec.type && !["line", "bar", "horizontalBar"].includes(spec.type)) ||
         (Array.isArray(spec.datasets) && spec.datasets.length > 1)
@@ -63,6 +68,8 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
             : [];
       if (labels.length >= 2 && values.length === labels.length && values.every(Number.isFinite)) {
         const family = spec.type === "line" ? "line" : "ranked_bar";
+        // The fixed-size executive SVG crops longer series. Keep the inline chart instead.
+        if (chart && labels.length > (family === "line" ? 30 : 7)) return null;
         const items: ExecutiveChartDatum[] = labels.map((label, idx) => ({
           label,
           value: values[idx]!,
@@ -77,7 +84,8 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
           items,
           valuePrefix: prefix,
           valueSuffix: suffix,
-          targetValue: typeof spec.target === "number" ? spec.target : undefined,
+          targetValue:
+            spec.targetValue ?? (typeof spec.target === "number" ? spec.target : undefined),
           targetLabel: spec.targetLabel,
           sourceFooter: "Source: Brand Warehouse · Verified metrics",
         };
