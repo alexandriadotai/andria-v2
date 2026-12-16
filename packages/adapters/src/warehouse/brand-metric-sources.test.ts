@@ -92,16 +92,20 @@ it("surfaces the current space's observed event on a missing view and reuses con
       metricName: "Purchases",
       attributionWindow: "default",
     };
-    await saveGovernedMetricDefinition(spaceId, { ...metric, revenueProperties });
+    await saveGovernedMetricDefinition(spaceId, {
+      ...metric,
+      accountId: "shop-a",
+      revenueProperties,
+    });
     const sql = "SELECT * FROM ads__summary";
     expect(await query(spaceId, sql)).toMatchObject({
       rows: [{ spend: 50 }],
-      metricSources: [{ confirmedEvent: "paid", revenueProperties }],
+      metricSources: [{ confirmedEvent: "paid", accountId: "shop-a", revenueProperties }],
     });
     expect(await query("other", missing)).toMatchObject({ metricSources: [] });
     await saveGovernedMetricDefinition(spaceId, { ...metric, rawAction: "replacement" });
     expect(await query(spaceId, sql)).toMatchObject({
-      metricSources: [{ confirmedEvent: "replacement", revenueProperties: null }],
+      metricSources: [{ confirmedEvent: "replacement", accountId: null, revenueProperties: null }],
     });
   } finally {
     vi.unstubAllEnvs();

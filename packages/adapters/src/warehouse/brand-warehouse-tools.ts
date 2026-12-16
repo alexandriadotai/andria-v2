@@ -33,6 +33,7 @@ async function withMetricSources(spaceId: string, read: () => Promise<object>) {
       connector,
       observedEvent: anchor,
       confirmedEvent: confirmed?.rawAction ?? null,
+      accountId: confirmed?.scope?.accountId ?? null,
       metric: confirmed?.metricName ?? null,
       attributionWindow: confirmed?.attributionWindow ?? null,
       revenueProperties: confirmed?.revenueProperties ?? null,
