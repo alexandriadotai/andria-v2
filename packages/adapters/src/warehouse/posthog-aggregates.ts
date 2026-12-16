@@ -3,6 +3,53 @@ import { validateRevenueProperties } from "@rakazo/core";
 import type { AnalyticsQuery } from "./observed-revenue.js";
 import { landingPage, observedRevenue, readAggregatePages } from "./observed-revenue.js";
 
+const attribution = {
+  utm_source: "VARCHAR",
+  utm_campaign: "VARCHAR",
+  utm_content: "VARCHAR",
+} as const;
+const groupCounts = { total_groups: "BIGINT" } as const;
+const conversions = { ...groupCounts, conversions: "BIGINT", unique_buyers: "BIGINT" } as const;
+const purchase = {
+  ...attribution,
+  ...groupCounts,
+  currency: "VARCHAR",
+  amount_field: "VARCHAR",
+  units_per_major: "BIGINT",
+  buyers: "BIGINT",
+  orders: "BIGINT",
+  priced_orders: "BIGINT",
+  amount_sum: "DOUBLE",
+} as const;
+
+// An empty reporting period has the same queryable dimensions and measures.
+export const posthogSchemas = {
+  conversions_daily: { ...conversions, day: "DATE", missing_utm_source: "BIGINT" },
+  conversions_by_utm: { ...attribution, ...conversions },
+  revenue_by_utm: {
+    ...purchase,
+    identified_orders: "BIGINT",
+    revenue: "DOUBLE",
+    observed_revenue_per_buyer: "DOUBLE",
+  },
+  buyer_ltv_by_utm: {
+    ...purchase,
+    cohort_date: "DATE",
+    missing_customer_ids: "BIGINT",
+    horizon_days: "BIGINT",
+    observed_buyer_ltv: "DOUBLE",
+  },
+  landing_pages: {
+    ...groupCounts,
+    entry_url: "VARCHAR",
+    landing_page: "VARCHAR",
+    sessions: "BIGINT",
+    converting_sessions: "BIGINT",
+    orders: "BIGINT",
+    session_cvr: "DOUBLE",
+  },
+} as const;
+
 export function posthogDefinition(ontology: MultiConnectorBrandOntology) {
   const mapping = ontology.acquisitionMappings?.posthog;
   const confirmed = mapping?.status === "operator_confirmed" ? mapping : undefined;

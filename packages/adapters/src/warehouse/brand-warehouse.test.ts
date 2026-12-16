@@ -33,7 +33,7 @@ import {
   resolveRequestedAttributionWindows,
 } from "./brand-warehouse-sync.js";
 import { runBatchedCreativeClassification } from "./creative-semantics-worker.js";
-import { posthogDefinition } from "./posthog-aggregates.js";
+import { posthogDefinition, posthogSchemas } from "./posthog-aggregates.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
   let baseDir: string;
@@ -44,6 +44,27 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
 
   afterEach(async () => {
     await rm(baseDir, { recursive: true, force: true });
+  });
+
+  it("publishes queryable empty analytics views without manufacturing zero values", async () => {
+    const spaceId = "empty";
+    for (const [table, emptySchema] of Object.entries(posthogSchemas)) {
+      const entry = await writeBrandParquetTable({
+        spaceId,
+        baseDir,
+        source: "posthog",
+        table,
+        emptySchema,
+        rows: [],
+      });
+      expect(entry.columns).toEqual(Object.keys(emptySchema));
+    }
+    const { rows } = await queryBrandWarehouseSql({
+      spaceId,
+      baseDir,
+      sql: "SELECT observed_buyer_ltv, cohort_date, buyers FROM posthog__buyer_ltv_by_utm",
+    });
+    expect(rows).toEqual([]);
   });
 
   it("rejects a late warehouse write after a brand changes its revenue scale", async () => {

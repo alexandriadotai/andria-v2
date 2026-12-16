@@ -47,7 +47,7 @@ import {
 } from "./creative-semantics-worker.js";
 import type { AnalyticsQuery } from "./observed-revenue.js";
 import { landingPageKey } from "./observed-revenue.js";
-import { posthogAggregates, posthogDefinition } from "./posthog-aggregates.js";
+import { posthogAggregates, posthogDefinition, posthogSchemas } from "./posthog-aggregates.js";
 
 const DEFAULT_SYNC_DAYS = 7;
 const MAX_SYNC_DAYS = 90;
@@ -1038,12 +1038,13 @@ async function syncPostHogToWarehouse(
     }).catch(() => undefined);
   }
   return Promise.all(
-    Object.entries(tables).map(([table, rows]) =>
+    (Object.keys(posthogSchemas) as Array<keyof typeof posthogSchemas>).map((table) =>
       writeBrandParquetTable({
         spaceId,
         source: "posthog",
         table,
-        rows,
+        rows: tables[table],
+        emptySchema: posthogSchemas[table],
         ontologyMetricSignature: signature,
         windowStart,
         windowEnd,
@@ -2619,16 +2620,11 @@ export async function syncBrandWarehouse(
         if (e.source !== src || e.windowStart !== windowStart) return false;
         if (
           src === "posthog" &&
-          ![
-            "conversions_daily",
-            "conversions_by_utm",
-            "revenue_by_utm",
-            "landing_pages",
-            "buyer_ltv_by_utm",
-          ].every((table) => {
+          !Object.keys(posthogSchemas).every((table) => {
             const entry = existing.tables["posthog__" + table];
             return (
               entry?.windowStart === windowStart &&
+              entry.columns.length > 0 &&
               Boolean(currentSignature) &&
               entry.ontologyMetricSignature === currentSignature &&
               now - Date.parse(entry.syncedAt) < FRESHNESS_TTL_MS

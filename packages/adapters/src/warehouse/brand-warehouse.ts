@@ -237,6 +237,7 @@ export async function writeBrandParquetTable(input: {
   source: string;
   table: string;
   rows: Record<string, unknown>[];
+  emptySchema?: Record<string, "VARCHAR" | "BIGINT" | "DOUBLE" | "DATE">;
   windowStart?: string;
   windowEnd?: string;
   ontologyMetricSignature?: string;
@@ -276,10 +277,14 @@ export async function writeBrandParquetTable(input: {
         .map((r) => String(r.column_name ?? ""))
         .filter(Boolean);
     } else {
+      const fields = Object.entries(input.emptySchema ?? {});
+      const projection = fields
+        .map(([name, type]) => `CAST(NULL AS ${type}) AS ${sqlIdent(name)}`)
+        .join(", ");
       await conn.run(
-        `COPY (SELECT CAST(NULL AS VARCHAR) AS _empty WHERE FALSE) TO ${sqlLiteral(tmpParquetPath)} (FORMAT PARQUET)`,
+        `COPY (SELECT ${projection || "CAST(NULL AS VARCHAR) AS _empty"} WHERE FALSE) TO ${sqlLiteral(tmpParquetPath)} (FORMAT PARQUET)`,
       );
-      columns = [];
+      columns = fields.map(([name]) => name);
     }
   } finally {
     conn.closeSync();
