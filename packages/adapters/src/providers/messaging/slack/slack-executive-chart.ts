@@ -27,8 +27,12 @@ function parseNumericCell(raw: string): { value: number; prefix: string; suffix:
  * or a Markdown analytical table in a Slack reply so every analytical response ships with a crisp visual.
  */
 export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisualSpec | null {
-  const tagMatch = body.match(/\[CHART:(\{[\s\S]*?\})\]/);
-  if (tagMatch?.[1]) {
+  const allTags = body.match(/\[CHART:(\{[\s\S]*?\})\]/g);
+  if (allTags && allTags.length > 0) {
+    // Multi-chart messages keep their dedicated QuickChart blocks intact
+    if (allTags.length > 1) return null;
+    const tagMatch = allTags[0]!.match(/\[CHART:(\{[\s\S]*?\})\]/);
+    if (!tagMatch?.[1]) return null;
     try {
       const spec = JSON.parse(tagMatch[1]) as {
         type?: string;
@@ -41,6 +45,14 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
         target?: number;
         targetLabel?: string;
       };
+      // Preserve scatter, combo, and multi-series (e.g. pacing actual vs plan) charts intact
+      if (
+        spec.type === "scatter" ||
+        spec.type === "combo" ||
+        (Array.isArray(spec.datasets) && spec.datasets.length > 1)
+      ) {
+        return null;
+      }
       const labels = Array.isArray(spec.labels) ? spec.labels.map(String) : [];
       const values = Array.isArray(spec.values)
         ? spec.values.map(Number)
@@ -70,8 +82,9 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
           sourceFooter: "Source: Brand Warehouse · Verified metrics",
         };
       }
+      return null;
     } catch {
-      // Fall through to table extraction
+      return null;
     }
   }
 
