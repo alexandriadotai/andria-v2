@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { retry } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 
 export interface BrandTableManifestEntry {
@@ -188,12 +191,14 @@ async function writeTableMetaFile(
   entry: BrandTableManifestEntry,
 ): Promise<void> {
   const metaPath = path.join(sourceDir, `${safeTable}.meta.json`);
-  const tmpPath = path.join(
-    sourceDir,
-    `.${safeTable}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.meta.tmp`,
-  );
-  await writeFile(tmpPath, JSON.stringify(entry, null, 2), "utf8");
-  await rename(tmpPath, metaPath);
+  const tmpPath = path.join(sourceDir, `.${safeTable}.${randomUUID()}.meta.tmp`);
+  try {
+    await writeFile(tmpPath, JSON.stringify(entry, null, 2), "utf8");
+    await rename(tmpPath, metaPath);
+  } catch (error) {
+    await bestEffort("remove unpublished metadata", rm(tmpPath, { force: true }));
+    throw error;
+  }
 }
 
 export async function getBrandWarehouseManifest(
@@ -202,6 +207,27 @@ export async function getBrandWarehouseManifest(
 ): Promise<BrandWarehouseManifest> {
   const warehouseDir = resolveBrandWarehouseDir(spaceId, baseDir);
   return readManifestFile(warehouseDir, spaceId);
+}
+
+// A writer keeps its input beside the generation until its metadata rename commits.
+// Snapshot retired candidates *before* reading the live pointer: new generations
+// can never re-use a name, even when another process publishes during cleanup.
+async function retireGenerations(dir: string, table: string) {
+  const candidates = (await readdir(dir)).filter(
+    (file) =>
+      file.startsWith(`${table}.`) &&
+      file.endsWith(".parquet") &&
+      !existsSync(path.join(dir, `${file}.ndjson`)),
+  );
+  const meta = path.join(dir, `${table}.meta.json`);
+  let current: string | undefined;
+  try {
+    current = path.basename(JSON.parse(await readFile(meta, "utf8")).parquetPath);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  }
+  for (const file of candidates)
+    if (file !== current) await rm(path.join(dir, file), { force: true });
 }
 
 const PRESERVED_CREATIVE_TABLES = new Set(["creative_enrichments", "raw_creatives"]);
@@ -218,13 +244,12 @@ export async function invalidateBrandWarehouseTablesBySource(
     const sourceDir = path.join(warehouseDir, "tables", safeSource);
     const files = await readdir(sourceDir).catch(() => [] as string[]);
     for (const file of files) {
-      if (!file.endsWith(".meta.json") && !file.endsWith(".parquet")) continue;
-      const tableName = file.replace(/\.(?:meta\.json|parquet)$/, "");
+      if (!file.endsWith(".meta.json")) continue;
+      const tableName = file.slice(0, -".meta.json".length);
       if (PRESERVED_CREATIVE_TABLES.has(tableName)) continue;
-      await bestEffort("rm", rm(path.join(sourceDir, file), { force: true }));
-      if (file.endsWith(".meta.json")) {
-        removed.push(viewNameFor(safeSource, tableName));
-      }
+      await rm(path.join(sourceDir, file), { force: true });
+      removed.push(viewNameFor(safeSource, tableName));
+      await bestEffort("retire invalidated generations", retireGenerations(sourceDir, tableName));
     }
   }
   return removed;
@@ -248,71 +273,81 @@ export async function writeBrandParquetTable(input: {
   const sourceDir = path.join(warehouseDir, "tables", safeSource);
   await mkdir(sourceDir, { recursive: true });
 
-  const parquetPath = path.join(sourceDir, `${safeTable}.parquet`);
-  const stamp = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const ndjsonPath = path.join(sourceDir, `.${safeTable}.${stamp}.ndjson`);
-  const tmpParquetPath = path.join(sourceDir, `.${safeTable}.${stamp}.parquet`);
-
+  const parquetPath = path.join(sourceDir, `${safeTable}.${randomUUID()}.parquet`);
+  const ndjsonPath = `${parquetPath}.ndjson`;
   const rowsToWrite = input.rows.length > 0 ? input.rows : [{ _empty: true }];
   const ndjson = rowsToWrite.map((r) => JSON.stringify(r)).join("\n") + "\n";
-  await writeFile(ndjsonPath, ndjson, "utf8");
-
-  const { DuckDBInstance } = await loadDuckDb();
-  const instance = await DuckDBInstance.create(":memory:");
-  const conn = await instance.connect();
-  let columns: string[] = [];
   try {
-    if (input.rows.length > 0) {
-      await conn.run(
-        `COPY (SELECT * FROM read_json_auto(${sqlLiteral(ndjsonPath)}, maximum_object_size=33554432)) TO ${sqlLiteral(tmpParquetPath)} (FORMAT PARQUET, COMPRESSION ZSTD)`,
-      );
-      const schemaRes = await conn.runAndReadAll(
-        `DESCRIBE SELECT * FROM read_parquet(${sqlLiteral(tmpParquetPath)})`,
-      );
-      columns = schemaRes
-        .getRowObjects()
-        .map((r) => String(r.column_name ?? ""))
-        .filter(Boolean);
-    } else {
-      await conn.run(
-        `COPY (SELECT CAST(NULL AS VARCHAR) AS _empty WHERE FALSE) TO ${sqlLiteral(tmpParquetPath)} (FORMAT PARQUET)`,
-      );
-      columns = [];
+    await writeFile(ndjsonPath, ndjson, "utf8");
+
+    const { DuckDBInstance } = await loadDuckDb();
+    const instance = await DuckDBInstance.create(":memory:");
+    const conn = await instance.connect();
+    let columns: string[] = [];
+    try {
+      if (input.rows.length > 0) {
+        await conn.run(
+          `COPY (SELECT * FROM read_json_auto(${sqlLiteral(ndjsonPath)}, maximum_object_size=33554432)) TO ${sqlLiteral(parquetPath)} (FORMAT PARQUET, COMPRESSION ZSTD)`,
+        );
+        const schemaRes = await conn.runAndReadAll(
+          `DESCRIBE SELECT * FROM read_parquet(${sqlLiteral(parquetPath)})`,
+        );
+        columns = schemaRes
+          .getRowObjects()
+          .map((r) => String(r.column_name ?? ""))
+          .filter(Boolean);
+      } else {
+        await conn.run(
+          `COPY (SELECT CAST(NULL AS VARCHAR) AS _empty WHERE FALSE) TO ${sqlLiteral(parquetPath)} (FORMAT PARQUET)`,
+        );
+        columns = [];
+      }
+    } finally {
+      conn.closeSync();
+      instance.closeSync();
     }
+
+    const syncedAt = input.syncedAt ?? new Date().toISOString();
+    const entry: BrandTableManifestEntry = {
+      source: safeSource,
+      table: safeTable,
+      viewName,
+      parquetPath,
+      rowCount: input.rows.length,
+      columns,
+      syncedAt,
+      ...(input.windowStart ? { windowStart: input.windowStart } : {}),
+      ...(input.windowEnd ? { windowEnd: input.windowEnd } : {}),
+      ...(input.ontologyMetricSignature
+        ? { ontologyMetricSignature: input.ontologyMetricSignature }
+        : {}),
+    };
+
+    await writeTableMetaFile(sourceDir, safeTable, entry);
+    return entry;
   } finally {
-    conn.closeSync();
-    instance.closeSync();
     await bestEffort("rm", rm(ndjsonPath, { force: true }));
+    await bestEffort("retire replaced generations", retireGenerations(sourceDir, safeTable));
   }
-
-  await rename(tmpParquetPath, parquetPath);
-
-  const syncedAt = input.syncedAt ?? new Date().toISOString();
-  const entry: BrandTableManifestEntry = {
-    source: safeSource,
-    table: safeTable,
-    viewName,
-    parquetPath,
-    rowCount: input.rows.length,
-    columns,
-    syncedAt,
-    ...(input.windowStart ? { windowStart: input.windowStart } : {}),
-    ...(input.windowEnd ? { windowEnd: input.windowEnd } : {}),
-    ...(input.ontologyMetricSignature
-      ? { ontologyMetricSignature: input.ontologyMetricSignature }
-      : {}),
-  };
-
-  await writeTableMetaFile(sourceDir, safeTable, entry);
-  return entry;
 }
 
-export async function queryBrandWarehouseSql(input: {
+interface WarehouseQuery {
   spaceId: string;
   sql: string;
   limit?: number;
   baseDir?: string;
-}): Promise<BrandSqlQueryResult> {
+}
+class RetiredGeneration extends Error {}
+
+export function queryBrandWarehouseSql(input: WarehouseQuery) {
+  return retry(() => querySnapshot(input), {
+    attempts: 4,
+    delayMs: 0,
+    retryable: (error) => error instanceof RetiredGeneration,
+  });
+}
+
+async function querySnapshot(input: WarehouseQuery): Promise<BrandSqlQueryResult> {
   const safeSql = validateReadOnlyBrandSql(input.sql);
   const limit = Math.max(
     1,
@@ -402,9 +437,15 @@ export async function queryBrandWarehouseSql(input: {
       const resolvedParquet = path.resolve(e.parquetPath);
       const resolvedBrandDir = path.resolve(warehouseDir) + path.sep;
       if (!resolvedParquet.startsWith(resolvedBrandDir)) continue;
-      await conn.run(
-        `CREATE OR REPLACE TABLE ${sqlIdent(e.viewName)} AS SELECT * FROM read_parquet(${sqlLiteral(resolvedParquet)})`,
-      );
+      try {
+        await conn.run(
+          `CREATE OR REPLACE TABLE ${sqlIdent(e.viewName)} AS SELECT * FROM read_parquet(${sqlLiteral(resolvedParquet)})`,
+        );
+      } catch (error) {
+        if (!existsSync(resolvedParquet))
+          throw new RetiredGeneration("Warehouse changed during query", { cause: error });
+        throw error;
+      }
       if (shortNameCounts.get(e.table) === 1) {
         await conn.run(
           `CREATE OR REPLACE VIEW ${sqlIdent(e.table)} AS SELECT * FROM ${sqlIdent(e.viewName)}`,

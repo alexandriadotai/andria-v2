@@ -60,9 +60,13 @@ interface BrandWarehouseSyncResult {
   evalC?: EvalCCreativeReport;
 }
 
-function isoDateDaysAgo(daysAgo: number): string {
-  const d = new Date(Date.now() - daysAgo * 86_400_000);
-  return d.toISOString().slice(0, 10);
+export function warehouseWindow(requestedDays: number = DEFAULT_SYNC_DAYS, now = Date.now()) {
+  const days = Math.min(Math.max(1, Math.floor(requestedDays)), MAX_SYNC_DAYS);
+  return {
+    days,
+    windowEnd: new Date(now).toISOString().slice(0, 10),
+    windowStart: new Date(now - days * 86_400_000).toISOString().slice(0, 10),
+  };
 }
 
 export async function syncBrandWarehouse(
@@ -71,9 +75,7 @@ export async function syncBrandWarehouse(
 ): Promise<BrandWarehouseSyncResult> {
   const t0 = performance.now();
   const spaceId = ctx.run.spaceId;
-  const days = Math.min(Math.max(1, Math.floor(input.days ?? DEFAULT_SYNC_DAYS)), MAX_SYNC_DAYS);
-  const windowEnd = isoDateDaysAgo(0);
-  const windowStart = isoDateDaysAgo(days);
+  const { days, windowStart, windowEnd } = warehouseWindow(input.days);
   const requestedSources = new Set(
     (input.sources?.length ? input.sources : ["meta", "posthog"]).map((s) => s.toLowerCase()),
   );
@@ -88,7 +90,8 @@ export async function syncBrandWarehouse(
     const now = Date.now();
     const allFresh = [...requestedSources].every((src) =>
       existingEntries.some((e) => {
-        if (e.source !== src || e.windowStart !== windowStart) return false;
+        if (e.source !== src || e.windowStart !== windowStart || e.windowEnd !== windowEnd)
+          return false;
         if (now - Date.parse(e.syncedAt) >= FRESHNESS_TTL_MS) return false;
         if ((src === "meta" || src === "zernio") && e.ontologyMetricSignature !== currentMetaSig) {
           return false;

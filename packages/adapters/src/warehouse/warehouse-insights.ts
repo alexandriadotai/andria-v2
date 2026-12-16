@@ -211,15 +211,12 @@ export function computeCoverageCompleteness(input: {
   adLevelConversions: number | null;
   paginationIncomplete: boolean;
 }): CoverageCompleteness {
-  const spendCoverageRatio =
-    input.accountSpend > 0
-      ? Math.round((input.adLevelSpend / input.accountSpend) * 1000) / 1000
-      : 1;
+  const spendCoverageRatio = input.accountSpend > 0 ? input.adLevelSpend / input.accountSpend : 1;
   const hasPositiveAccountConversions =
     input.accountConversions != null && input.accountConversions > 0;
   const conversionCoverageRatio =
     hasPositiveAccountConversions && input.adLevelConversions != null
-      ? Math.round((input.adLevelConversions / input.accountConversions!) * 1000) / 1000
+      ? input.adLevelConversions / input.accountConversions!
       : null;
   const spendOk = spendCoverageRatio >= 0.98;
   const convOk = hasPositiveAccountConversions
@@ -227,8 +224,9 @@ export function computeCoverageCompleteness(input: {
     : true;
   const coverageComplete = spendOk && convOk && !input.paginationIncomplete;
   return {
-    spendCoverageRatio,
-    conversionCoverageRatio,
+    spendCoverageRatio: Math.round(spendCoverageRatio * 1000) / 1000,
+    conversionCoverageRatio:
+      conversionCoverageRatio === null ? null : Math.round(conversionCoverageRatio * 1000) / 1000,
     coverageComplete,
   };
 }
