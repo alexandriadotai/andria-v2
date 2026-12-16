@@ -58,6 +58,26 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     const { ontology } = await saveGovernedMetricDefinition(spaceId, input, baseDir);
     const previous = posthogDefinition(ontology)!;
     expect(previous.properties).toEqual(input.revenueProperties);
+    const { revenueProperties, ...metric } = input;
+    const renamed = await saveGovernedMetricDefinition(
+      spaceId,
+      { ...metric, metricName: "Net paid" },
+      baseDir,
+    );
+    expect(posthogDefinition(renamed.ontology)).toEqual(previous);
+    await expect(
+      saveGovernedMetricDefinition(
+        spaceId,
+        { ...metric, revenueProperties: { ...revenueProperties, amount: "net-cents" } },
+        baseDir,
+      ),
+    ).rejects.toThrow("identifiers");
+    const changed = await saveGovernedMetricDefinition(
+      spaceId,
+      { ...metric, rawAction: "signup" },
+      baseDir,
+    );
+    expect(posthogDefinition(changed.ontology)?.properties).toBeUndefined();
     await saveGovernedMetricDefinition(
       spaceId,
       {

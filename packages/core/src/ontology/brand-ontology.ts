@@ -50,6 +50,20 @@ export interface RevenueProperties {
   unitsPerMajor: number;
 }
 
+export function validateRevenueProperties(properties: RevenueProperties) {
+  const fields = [properties.customer, properties.amount, properties.currency];
+  if (
+    !fields.every(
+      (field) => typeof field === "string" && /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(field),
+    ) ||
+    !Number.isSafeInteger(properties.unitsPerMajor) ||
+    properties.unitsPerMajor < 1
+  )
+    throw new Error(
+      "Specify customer, amount and currency identifiers using letters, digits, underscores or $, with no leading digit, and positive units per major currency unit.",
+    );
+}
+
 export interface ConnectorMetricMapping {
   revenueProperties?: RevenueProperties;
   connector: string;
@@ -193,18 +207,13 @@ export function setGovernedMetricDefinition(
   }
 
   const accountId = input.accountId?.trim() || null;
-  const revenue = input.revenueProperties;
-  if (
-    revenue &&
-    (![revenue.customer, revenue.amount, revenue.currency].every(
-      (field) => typeof field === "string" && field.trim().length > 0,
-    ) ||
-      !Number.isSafeInteger(revenue.unitsPerMajor) ||
-      revenue.unitsPerMajor < 1)
-  )
-    throw new Error(
-      "Specify customer, amount, currency and positive units per major currency unit.",
-    );
+  const prior = existing.acquisitionMappings[connector];
+  const sameEvent =
+    prior?.status === "operator_confirmed" &&
+    prior.rawAction === rawAction &&
+    (prior.scope?.accountId ?? null) === accountId;
+  const revenue = input.revenueProperties ?? (sameEvent ? prior.revenueProperties : undefined);
+  if (revenue) validateRevenueProperties(revenue);
   const mapping: ConnectorMetricMapping = {
     ...(revenue ? { revenueProperties: revenue } : {}),
     connector,

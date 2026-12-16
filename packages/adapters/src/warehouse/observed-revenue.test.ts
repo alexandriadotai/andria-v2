@@ -9,7 +9,12 @@ import { buyerCohorts, posthogAggregates } from "./posthog-aggregates.js";
 
 it("reconciles order totals, reports observed buyer revenue, and counts converting sessions once", async () => {
   const data = await posthogAggregates(
-    async (_, label) => {
+    async (sql, label) => {
+      if (label === "revenue-0" || label === "cohorts-0") {
+        expect(sql).toContain("properties.member_id");
+        expect(sql).toContain("properties.iso");
+        expect(sql).toContain("toFloat64OrNull(toString(properties.net_cents)) / 100");
+      }
       if (label === "daily-0" || label === "utm-0") return [{ conversions: 3, total_groups: 1 }];
       if (label === "pages-0")
         return [
@@ -37,6 +42,7 @@ it("reconciles order totals, reports observed buyer revenue, and counts converti
     },
     7,
     "purchase",
+    { customer: "member_id", amount: "net_cents", currency: "iso", unitsPerMajor: 100 },
   );
   expect(data.revenue_by_utm[0]?.observed_revenue_per_buyer).toBe(60);
   expect(data.buyer_ltv_by_utm[0]?.observed_buyer_ltv).toBe(60);
@@ -45,6 +51,22 @@ it("reconciles order totals, reports observed buyer revenue, and counts converti
     landingPageKey("https://SHOP.test/offer?utm_campaign=test#top"),
   );
   expect(landingPage({ sessions: 0, converting_sessions: 0 }).session_cvr).toBeNull();
+});
+
+it("retains conversion coverage without inferring revenue properties from an anchor event", async () => {
+  const data = await posthogAggregates(
+    async (sql, label) => {
+      if (label === "pages-0") return [];
+      expect(["daily-0", "utm-0"]).toContain(label);
+      expect(sql).toContain("NULL AS unique_buyers");
+      return [{ conversions: 3, total_groups: 1 }];
+    },
+    7,
+    "signup",
+  );
+  expect(data.conversions_daily[0]?.conversions).toBe(3);
+  expect(data.revenue_by_utm).toEqual([]);
+  expect(data.buyer_ltv_by_utm).toEqual([]);
 });
 
 it("withholds incomplete revenue, identity and currency coverage", () => {
