@@ -218,9 +218,11 @@ export function computeCoverageCompleteness(input: {
     hasPositiveAccountConversions && input.adLevelConversions != null
       ? input.adLevelConversions / input.accountConversions!
       : null;
-  const spendOk = spendCoverageRatio >= 0.98;
+  // Allow summation noise in decimal totals, not the much larger display rounding interval.
+  const meetsThreshold = (ratio: number) => ratio >= 0.98 - 1e-12;
+  const spendOk = meetsThreshold(spendCoverageRatio);
   const convOk = hasPositiveAccountConversions
-    ? conversionCoverageRatio !== null && conversionCoverageRatio >= 0.98
+    ? conversionCoverageRatio !== null && meetsThreshold(conversionCoverageRatio)
     : true;
   const coverageComplete = spendOk && convOk && !input.paginationIncomplete;
   return {

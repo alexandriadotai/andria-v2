@@ -98,6 +98,20 @@ it("never claims complete coverage for partial pagination or missing conversions
   );
 });
 
+it("recognizes exact decimal coverage despite floating-point summation", () => {
+  const spend = Array.from({ length: 98 }, () => 0.1).reduce((sum, value) => sum + value, 0);
+  const coverage = (adLevelSpend: number) =>
+    computeCoverageCompleteness({
+      accountSpend: 10,
+      adLevelSpend,
+      accountConversions: null,
+      adLevelConversions: null,
+      paginationIncomplete: false,
+    });
+  expect(coverage(spend)).toMatchObject({ spendCoverageRatio: 0.98, coverageComplete: true });
+  expect(coverage(spend - 0.000001).coverageComplete).toBe(false);
+});
+
 it("supports quoted filter data in CTEs and refuses external readers", () => {
   fc.assert(
     fc.property(
