@@ -933,6 +933,22 @@ describe("deliverRun to a 1:1 chat", () => {
     expect(t.jobs.cancelIn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "402: API key budget exceeded. Private billing details",
+    "402: insufficient funds",
+    "402: insufficient credits",
+    "402: key limit exceeded",
+  ])("reports a billing problem once without exposing %s", async (error) => {
+    const t = setup();
+    addRun(t.world, { status: "failed" });
+    Object.assign(t.world.runs[0]!, { error });
+    await t.delivery.deliverRun("run-1");
+    await t.delivery.deliverRun("run-1");
+    expect(bodies(t)).toEqual([
+      "I couldn’t finish because the model provider rejected the request. Check the account balance and spending limits before retrying.",
+    ]);
+  });
+
   it("sends a chat run's reply to its owner's conversation and settles its jobs", async () => {
     const t = setup();
     addRun(t.world, { replies: [text("m-1", "Hello from your bot")] });
