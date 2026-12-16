@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
+import { newClientId } from "@rakazo/core";
 import { Button, OptionSelect, Spinner, toast } from "@rakazo/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -68,7 +69,7 @@ export function IntegrationSetupPage() {
                     void rpc.threads
                       .send({
                         botId,
-                        clientNonce: crypto.randomUUID(),
+                        clientNonce: newClientId(),
                         text: "Run the parallel Day-0 Onboarding Agent Swarm across all connected read-only tools (Gmail, Google Drive, PostHog, Notion) using run_subagent, enrich our brand ontology page with concrete citations, and summarize what changed.",
                       })
                       .then(() => navigate(`/app/${botId}`))
