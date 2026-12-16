@@ -64,6 +64,8 @@ import {
   readFileFromTool,
   renderPlotFromTool,
 } from "../../tools/workspace-file-tools.js";
+import { EXPORT_WORKBOOK } from "../../warehouse/brand-warehouse.tool-definition.js";
+import { buildXlsxWorkbook } from "../../warehouse/workbook-xlsx.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { conversationGroupId } from "../assembly/run-context.js";
 import {
@@ -485,92 +487,103 @@ export const fileTools: ToolHandlers = {
     const message = await publishMessage(deps, run, "bot", [block]);
     return call.finish({ shown: message === null ? 0 : checked.data.items.length });
   },
-  async attach_file(ctx, call) {
-    const { deps, run, bot } = ctx;
-    const screenshot = call.args.screenshot === true;
-    let filePath = String(call.args.path ?? "");
-    const pathResult = screenshot ? {} : { path: filePath };
-    const fail = async (error: string) => {
-      await recordComputerAction(ctx, call, "attach_file", filePath, { error });
-      return call.finish({ error: redactSecrets(error, ctx.secrets), ...pathResult });
-    };
-    let shown: ReturnType<typeof attachedText> = {};
-    const result = (artifactId: string) => ({ ok: true, artifactId, ...pathResult, ...shown });
-    try {
-      let bytes: Uint8Array;
-      if (screenshot) {
-        filePath = "screenshot";
-        const observation = await captureBotScreen(ctx, call.name);
-        if ("error" in observation) return fail(observation.error);
-        const extension = observation.mimeType === "image/jpeg" ? "jpg" : "png";
-        filePath = `screenshot-${new Date().toISOString().replaceAll(":", "-")}.${extension}`;
-        bytes = observation.image;
-      } else {
-        const read = await readWorkspaceFile(ctx, call, filePath);
-        if ("error" in read) {
-          return fail(
-            read.error === FILE_NOT_READABLE ? attachableHomeError(ctx, filePath) : read.error,
-          );
-        }
-        bytes = read.bytes;
-        shown = attachedText(filePath, bytes, ctx.secrets);
-      }
-      // Background runs post no message (publishMessage drops attachment blocks).
-      const background = isBackgroundRunTrigger(run.trigger);
-      const lease = runLeaseFor(deps, run.id);
-      let committed: Awaited<ReturnType<typeof persistMessageInTransaction>> | undefined;
-      const saved = await saveWorkspaceFile(
-        ctx,
-        call,
-        filePath,
-        bytes,
-        { botId: bot.id, groupId: await artifactGroupId(ctx) },
-        {
-          name: typeof call.args.name === "string" ? call.args.name : undefined,
-          description:
-            typeof call.args.description === "string" ? call.args.description : undefined,
-        },
-        // Commit the artifact, message and tool result together so a retry cannot post twice.
-        background
-          ? undefined
-          : async (tx, artifact) => {
-              committed = await persistMessageInTransaction(
-                tx,
-                run,
-                "bot",
-                [messageBlockForArtifact(artifact)],
-                run.trigger === "bot_message" ? false : undefined,
-                undefined,
-                false,
-                lease,
-              );
-              if (call.applied && !(await call.persistEffectResult(result(artifact.id), tx))) {
-                throw new AttachmentEffectChangedError();
-              }
-            },
-      );
-      if (committed)
-        await deps.events
-          .notify(run.threadId, committed.eventSeq, committed.firstResponseRunId)
-          .catch((error) => getLogger().error("thread message realtime notification", error));
-      await recordComputerAction(ctx, call, "attach_file", filePath);
-      return background ? call.finish(result(saved.artifactId)) : result(saved.artifactId);
-    } catch (error) {
-      ctx.context.signal.throwIfAborted();
-      if (error instanceof AttachmentEffectChangedError && call.applied) {
-        const effect = await deps.prisma.externalEffect.findUnique({
-          where: { id: call.applied.effect.id },
-          select: { status: true, result: true },
-        });
-        const settled = effect && resolveDuplicateEffectGate(effect, call.name);
-        return settled?.action === "return"
-          ? settled.result
-          : uncertainEffectResult(call.name, call.args);
-      }
-      return fail(error instanceof Error ? error.message : "could not attach file");
-    }
-  },
+  attach_file: attachOutput,
+  [EXPORT_WORKBOOK]: attachOutput,
 };
+
+async function attachOutput(ctx: RunContext, call: ToolCall) {
+  const { deps, run, bot } = ctx;
+  const screenshot = call.args.screenshot === true;
+  let filePath = String(call.args.path ?? "");
+  const pathResult = screenshot || call.name === EXPORT_WORKBOOK ? {} : { path: filePath };
+  const fail = async (error: string) => {
+    await recordComputerAction(ctx, call, "attach_file", filePath, { error });
+    return call.finish({ error: redactSecrets(error, ctx.secrets), ...pathResult });
+  };
+  let shown: ReturnType<typeof attachedText> = {};
+  const result = (artifactId: string) => ({ ok: true, artifactId, ...pathResult, ...shown });
+  try {
+    let bytes: Uint8Array;
+    if (call.name === EXPORT_WORKBOOK) {
+      filePath = String(call.args.filename ?? "report.xlsx");
+      if (
+        !/^[^/\\:]+[.]xlsx$/i.test(filePath) ||
+        filePath.length > 120 ||
+        containsSecret(filePath, ctx.secrets)
+      )
+        return fail("Choose a simple .xlsx filename.");
+      bytes = await buildXlsxWorkbook(run.spaceId, call.args.sheets, ctx.secrets);
+    } else if (screenshot) {
+      filePath = "screenshot";
+      const observation = await captureBotScreen(ctx, call.name);
+      if ("error" in observation) return fail(observation.error);
+      const extension = observation.mimeType === "image/jpeg" ? "jpg" : "png";
+      filePath = `screenshot-${new Date().toISOString().replaceAll(":", "-")}.${extension}`;
+      bytes = observation.image;
+    } else {
+      const read = await readWorkspaceFile(ctx, call, filePath);
+      if ("error" in read) {
+        return fail(
+          read.error === FILE_NOT_READABLE ? attachableHomeError(ctx, filePath) : read.error,
+        );
+      }
+      bytes = read.bytes;
+      shown = attachedText(filePath, bytes, ctx.secrets);
+    }
+    // Background runs post no message (publishMessage drops attachment blocks).
+    const background = isBackgroundRunTrigger(run.trigger);
+    const lease = runLeaseFor(deps, run.id);
+    let committed: Awaited<ReturnType<typeof persistMessageInTransaction>> | undefined;
+    const saved = await saveWorkspaceFile(
+      ctx,
+      call,
+      filePath,
+      bytes,
+      { botId: bot.id, groupId: await artifactGroupId(ctx) },
+      {
+        name: typeof call.args.name === "string" ? call.args.name : undefined,
+        description: typeof call.args.description === "string" ? call.args.description : undefined,
+      },
+      // Commit the artifact, message and tool result together so a retry cannot post twice.
+      background
+        ? undefined
+        : async (tx, artifact) => {
+            committed = await persistMessageInTransaction(
+              tx,
+              run,
+              "bot",
+              [messageBlockForArtifact(artifact)],
+              run.trigger === "bot_message" ? false : undefined,
+              undefined,
+              false,
+              lease,
+            );
+            if (call.applied && !(await call.persistEffectResult(result(artifact.id), tx))) {
+              throw new AttachmentEffectChangedError();
+            }
+          },
+    );
+    if (committed)
+      await deps.events
+        .notify(run.threadId, committed.eventSeq, committed.firstResponseRunId)
+        .catch((error) => getLogger().error("thread message realtime notification", error));
+    await recordComputerAction(ctx, call, "attach_file", filePath);
+    return background ? call.finish(result(saved.artifactId)) : result(saved.artifactId);
+  } catch (error) {
+    ctx.context.signal.throwIfAborted();
+    if (error instanceof AttachmentEffectChangedError && call.applied) {
+      const effect = await deps.prisma.externalEffect.findUnique({
+        where: { id: call.applied.effect.id },
+        select: { status: true, result: true },
+      });
+      const settled = effect && resolveDuplicateEffectGate(effect, call.name);
+      return settled?.action === "return"
+        ? settled.result
+        : uncertainEffectResult(call.name, call.args);
+    }
+    return fail(error instanceof Error ? error.message : "could not attach file");
+  }
+}
 
 /** Read a file from this bot's computer that can become an attachment, without saving it. */
 const ATTACHED_TEXT_SHOWN_CHARS = 1_000;

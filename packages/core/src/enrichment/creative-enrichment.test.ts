@@ -124,3 +124,11 @@ describe("3-Pillar System Evals (Eval-D, Eval-C, Executive Visual Compiler)", ()
     expect(svg).toContain("100% spend coverage");
   });
 });
+
+it("fails the format gate when evidence is missing", () => {
+  const record = enrichCreativeAsset({ adId: "empty", adName: "empty" }, {});
+  expect(evaluateCreativeEnrichment([record], { requireZeroUnknownFormat: true })).toMatchObject({
+    passed: false,
+    unknownFormatCount: 1,
+  });
+});

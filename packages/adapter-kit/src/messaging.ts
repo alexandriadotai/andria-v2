@@ -7,6 +7,7 @@ export interface MessagingCapabilities {
   receipt: MessagingReceipt | null;
   /** Sends image and file attachments. Absent means replies go out as text only. */
   files?: boolean;
+  interactiveCards?: boolean;
   /**
    * Keeps unsolicited DMs (bot-to-bot notices, connection invites/confirmations) in Rakazo,
    * sending only replies to customer-initiated turns.
@@ -58,6 +59,13 @@ export interface MessagingSendRequest {
   idempotencyKey?: string;
   /** A file to post as this message; only sent to platforms with the `files` capability. */
   attachment?: MessagingOutboundAttachment;
+  card?: {
+    kind: "approval" | "app_connect" | "takeover" | "vault";
+    messageId: string;
+    url?: string;
+    choices?: string[];
+    detail?: string;
+  };
   /** Also show this thread reply in its parent channel; needs `broadcastReply`. */
   broadcastToChannel?: boolean;
 }
@@ -80,6 +88,8 @@ export type TeamChatMessageKind = "direct" | "mention" | "ambient";
 
 export interface MessagingInboundMessage {
   type: "message";
+  /** Only set by the authenticated platform callback for a button on an existing DM. */
+  approvalChoice?: { messageId: string; answer: string; postId: string };
   provider: string;
   /** Per-message transport when one provider spans multiple networks (for example SMS vs RCS). */
   transport?: string;

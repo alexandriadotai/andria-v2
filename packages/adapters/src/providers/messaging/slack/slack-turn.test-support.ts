@@ -10,6 +10,7 @@ import type { ChatSdkMessagingSurface } from "../../../messaging/chat-sdk-surfac
 import { attachPresentation, presentationHandlers } from "../../../messaging/reply-presentation.js";
 import type { RunContext } from "../../../runs/assembly/run-context.js";
 import type { ToolCall } from "../../../runs/tools/run-tool-gate.js";
+import { saveGovernedMetricDefinition } from "../../../warehouse/brand-ontology-store.js";
 import { getBrandWarehouseManifest } from "../../../warehouse/brand-warehouse.js";
 import {
   QUERY_BRAND_WAREHOUSE_TOOL,
@@ -82,9 +83,17 @@ export async function replayWarehouseTurn(
       calls.push(executionId);
       const payload =
         tool === "query-run"
-          ? executionId.endsWith("-daily")
-            ? data.daily
-            : [{ utm_source: "demo", conversions: data.expected.conversions }]
+          ? executionId.endsWith("-daily-0")
+            ? data.daily.map((row) => ({ ...row, total_groups: data.daily.length }))
+            : executionId.endsWith("-utm-0")
+              ? [
+                  {
+                    utm_source: "demo",
+                    conversions: data.daily.reduce((sum, row) => sum + row.conversions, 0),
+                    total_groups: 1,
+                  },
+                ]
+              : []
           : tool === "ad_accounts_list_ad_accounts"
             ? [{ id: "account" }]
             : tool === "zernio_execute_tool" && args.name === "accounts_list_accounts"
@@ -139,6 +148,12 @@ export async function replayWarehouseTurn(
     });
     expect((await surface.handleWebhook("slack", mention(data.question)))?.status).toBe(200);
     expect(threadId).toBe("slack:CTEST:1700000000.000001");
+    await saveGovernedMetricDefinition(spaceId, {
+      connector: "posthog",
+      metricName: "Paid",
+      rawAction: "checkout_complete",
+      attributionWindow: "7d_click",
+    });
     const sync = await invoke(SYNC_BRAND_WAREHOUSE_TOOL, { force: true });
     expect(sync).toMatchObject({ errors: [], skippedFresh: false });
     const result = await invoke(QUERY_BRAND_WAREHOUSE_TOOL, { sql });

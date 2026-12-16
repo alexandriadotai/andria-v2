@@ -227,6 +227,7 @@ describe("P1: Living Brand Brain, Evidence Reconciliation (E4/E6) & Per-Brand Me
       "Clinician-prescribed Rx telehealth membership",
     );
 
+    expect(formatBrandBrainContextForWorkspace("ws_without_ontology")).toBeNull();
     const ctx = formatBrandBrainContextForWorkspace("ws_ontology_iso");
     expect(ctx).toContain("BRAND ONTOLOGY & GROUND TRUTH");
     expect(ctx).toContain("[northstar-rx]");

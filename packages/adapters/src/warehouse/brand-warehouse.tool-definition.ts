@@ -4,7 +4,57 @@ export const SYNC_BRAND_WAREHOUSE_TOOL = "sync_brand_warehouse";
 export const QUERY_BRAND_WAREHOUSE_TOOL = "query_brand_warehouse";
 export const SET_BRAND_METRIC_DEFINITION_TOOL = "set_brand_metric_definition";
 
+export const CORRECT_CLASSIFICATION = "correct_brand_classification";
+export const EXPORT_WORKBOOK = "export_workbook";
 export const brandWarehouseTools: ConnectorTool[] = [
+  {
+    name: CORRECT_CLASSIFICATION,
+    description:
+      "Save the owner’s explicit correction to an existing creative in this space. Read its exact asset_key and source from the warehouse. Applies to all ads using that asset and becomes a gold example for future evals.",
+    inputSchema: {
+      type: "object",
+      required: ["source", "asset_key", "dimension", "expected"],
+      properties: {
+        source: { type: "string", description: "Warehouse source prefix" },
+        asset_key: { type: "string" },
+        dimension: { type: "string", enum: ["angle", "format"] },
+        expected: { type: "string", description: "Exact canonical label" },
+      },
+    },
+  },
+  {
+    name: EXPORT_WORKBOOK,
+    description:
+      "Create and attach Excel. Use summary for supplied totals or counts, even on separate tabs. Null for gaps. sum_columns adds totals automatically, so omit manual total rows.",
+    inputSchema: {
+      type: "object",
+      required: ["filename", "sheets"],
+      properties: {
+        filename: { type: "string", description: ".xlsx name" },
+        sheets: {
+          type: "array",
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: "object",
+            required: ["name"],
+            properties: {
+              name: { type: "string", maxLength: 31 },
+              summary: { type: "object", additionalProperties: true },
+              sql: { type: "string", description: "SELECT, max 1000 rows" },
+              rows: {
+                type: "array",
+                items: { type: "object", additionalProperties: true },
+                description: "Known records only. Never split totals into records.",
+              },
+              sum_columns: { type: "array", items: { type: "string" } },
+            },
+          },
+        },
+      },
+    },
+    readOnly: false,
+  },
   {
     name: SYNC_BRAND_WAREHOUSE_TOOL,
     description:
@@ -74,6 +124,18 @@ export const brandWarehouseTools: ConnectorTool[] = [
         account_id: {
           type: "string",
           description: "Optional ad account scope for this metric definition.",
+        },
+        revenue_properties: {
+          type: "object",
+          description:
+            "Operator-confirmed purchase event properties and amount scale. For example, cents use 100 units per major unit. Never infer a monetary amount from a generic event value.",
+          required: ["customer", "amount", "currency", "units_per_major"],
+          properties: {
+            customer: { type: "string" },
+            amount: { type: "string" },
+            currency: { type: "string" },
+            units_per_major: { type: "integer", minimum: 1 },
+          },
         },
         defined_by: {
           type: "string",

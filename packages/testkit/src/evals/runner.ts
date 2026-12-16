@@ -102,6 +102,9 @@ export type TrialOptions = {
 const PAGE_SOURCE_CHARS = 20_000;
 const WAITING_STATUSES = ["waiting_input", "waiting_approval", "waiting_takeover", "paused"];
 
+// Concurrent fixture setup can conflict on serializable connection writes.
+let connectionSetup: Promise<void> = Promise.resolve();
+
 /** No coaching retries: scenario setup turns are intentional steps, never repair prompts. */
 export async function runTrial(
   scenario: EvalCase,
@@ -270,13 +273,21 @@ export async function runTrial(
       const runsCreatedIntro = scenario.steps.some((step) => "createdIntro" in step);
       if (runsCreatedIntro && scenario.privateChat)
         throw new EvalFailure("harness", "A createdIntro case cannot use privateChat");
-      if (!options.deploymentModel)
-        await rpc(
-          app,
-          cookie,
-          "models/connect",
-          runsCreatedIntro ? { ...options.connection, makeDefault: true } : options.connection,
-        );
+      const configureModel = async () => {
+        if (options.deploymentModel) return;
+        const connect = connectionSetup.then(async () => {
+          await rpc(
+            app,
+            cookie,
+            "models/connect",
+            runsCreatedIntro ? { ...options.connection, makeDefault: true } : options.connection,
+          );
+        });
+        connectionSetup = connect.catch(() => {});
+        await connect;
+      };
+      // Creating a bot with an active model races a disposable greeting against fixture cleanup.
+      if (runsCreatedIntro) await configureModel();
       // Added the way a person adds a remote MCP server: an endpoint and a bearer token.
       for (const [index, service] of apps.entries())
         await rpc(app, cookie, "mcp/servers/create", {
@@ -308,7 +319,10 @@ export async function runTrial(
       });
       // Register before discard so a timeout still reaches cleanupActors.
       actors.push({ botId, cookie, ...persistedBot });
-      if (!runsCreatedIntro) await discardBotIntroRun(trial, cookie, botId);
+      if (!runsCreatedIntro) {
+        await discardBotIntroRun(trial, cookie, botId);
+        await configureModel();
+      }
       // Seeded history goes into the shared chat, which a private bot's members never see.
       if (scenario.privateChat && scenario.history)
         throw new EvalFailure("harness", "A private chat case cannot seed history");
