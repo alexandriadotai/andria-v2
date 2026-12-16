@@ -2,17 +2,18 @@ import type { BrandAngleOntologyEntry, CreativeAssetInput } from "@rakazo/core";
 
 export function creativeEnrichmentInstructions(): string {
   return [
-    "You are a paid-media creative intelligence system classifying unique creative assets into strictly orthogonal semantic dimensions.",
+    "You are a paid-media creative intelligence system classifying EVERY unique creative asset in the batch into strictly orthogonal semantic dimensions.",
     "Return ONLY one JSON object: { \"items\": [ { \"assetKey\", \"angle\", \"hook\", \"format\", \"offer\", \"creator\", \"aspectRatio\", \"confidence\", \"evidenceQuote\" } ] }.",
+    "Return one output item for EVERY input assetKey in the batch — do not omit any assetKey.",
     "Rules:",
-    "- angle: core psychological pain point, desire, or value proposition understood from the creative copy, headline, CTA, transcript, or clear campaign concept (prefer the Brand Brain canonical angles when provided). NEVER put format labels (Talking Head, UGC, Static, TALKH), aspect ratios (9x16, 4x5), prices/offers ($199, 199AD), creator names (Logan), or opaque campaign/date/ID codes in angle. If there is genuinely no semantic signal, set angle to \"Pending enrichment\" and confidence to 0.",
+    "- angle: core psychological pain point, desire, or value proposition understood from title, body, transcript, adName, adsetName, or campaignName. When Brand Brain canonical angles are provided, you MUST assign each asset to the closest Brand Brain canonical angle (exact string match), or \"New Candidate\" only if it clearly represents a distinct strategic theme not covered by any canonical angle. NEVER put format labels (Talking Head, UGC, Static, TALKH), aspect ratios (9x16, 4x5), prices/offers ($199, 199AD), creator names (Logan), or opaque campaign/date/ID codes in angle. ONLY use \"Pending enrichment\" (confidence 0) if ALL text fields are completely opaque numeric IDs with zero semantic words.",
     "- hook: concise opening claim or hook line from the creative content (empty string if unavailable).",
     "- format: Talking Head | UGC | Static | Video | Podcast / Interview | Founder | Carousel | Unknown.",
     "- offer: explicit price, discount, or offer if present (e.g. $199/yr, Free Trial), else empty string.",
     "- creator: creator/talent name if clearly identified, else empty string.",
     "- aspectRatio: 9x16 | 4x5 | 1x1 | 16x9 | Unknown.",
-    "- evidenceQuote: verbatim short quote from the creative content or explicit semantic cue justifying angle (empty string if Pending enrichment).",
-    "- confidence: 0.0 to 1.0 (use >= 0.7 only when clearly supported by evidence).",
+    "- evidenceQuote: short verbatim word or phrase copied directly from title, body, transcript, adName, adsetName, or campaignName justifying the angle (empty string only if Pending enrichment).",
+    "- confidence: 0.0 to 1.0 (>= 0.75 when clear copy/headline/concept cue; 0.55 to 0.74 when inferred from adName, adsetName, or campaignName semantic cues).",
   ].join("\n");
 }
 
@@ -27,25 +28,30 @@ export function buildCreativeEnrichmentBatchPrompt(
   }
   if (ontology.length > 0) {
     parts.push(
-      "Brand Brain canonical angles:\n" +
+      "Brand Brain canonical angles (MUST choose one of these exact strings, or \"New Candidate\"):\n" +
         ontology
           .map((t) => "- " + t.canonicalAngle + (t.description ? ": " + t.description : ""))
           .join("\n"),
     );
   }
-  const payload = items.map(({ assetKey, asset }) => ({
-    assetKey,
-    adName: asset.adName,
-    campaignName: asset.campaignName ?? "",
-    adsetName: asset.adsetName ?? "",
-    title: asset.creativeTitle ?? "",
-    body: (asset.creativeBody ?? "").slice(0, 600),
-    cta: asset.creativeCta ?? "",
-    objectType: asset.objectType ?? "",
-    dimensions: asset.mediaWidth && asset.mediaHeight ? asset.mediaWidth + "x" + asset.mediaHeight : "",
-    transcript: (asset.transcript ?? "").slice(0, 600),
-  }));
-  parts.push("Classify these unique creative assets:\n" + JSON.stringify(payload));
+  const payload = items.map(({ assetKey, asset }) => {
+    const entry: Record<string, string> = {
+      assetKey,
+      adName: asset.adName,
+    };
+    if (asset.campaignName?.trim()) entry.campaignName = asset.campaignName.trim();
+    if (asset.adsetName?.trim()) entry.adsetName = asset.adsetName.trim();
+    if (asset.creativeTitle?.trim()) entry.title = asset.creativeTitle.trim();
+    if (asset.creativeBody?.trim()) entry.body = asset.creativeBody.trim().slice(0, 500);
+    if (asset.creativeCta?.trim()) entry.cta = asset.creativeCta.trim();
+    if (asset.objectType?.trim()) entry.objectType = asset.objectType.trim();
+    if (asset.mediaWidth && asset.mediaHeight) {
+      entry.dimensions = asset.mediaWidth + "x" + asset.mediaHeight;
+    }
+    if (asset.transcript?.trim()) entry.transcript = asset.transcript.trim().slice(0, 500);
+    return entry;
+  });
+  parts.push("Classify ALL " + items.length + " unique creative assets:\n" + JSON.stringify(payload));
   return parts.join("\n\n");
 }
 

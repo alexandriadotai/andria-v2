@@ -26,6 +26,7 @@ import {
 import {
   classifyUniqueCreativesWithLlm,
   discoverBrandCanonicalAngles,
+  MAX_CREATIVE_ENRICH_SYNC_BATCH,
 } from "./creative-semantics-worker.js";
 import { getLogger } from "@rakazo/logging";
 import { withAllowedConnections } from "../integrations/connection-context.js";
@@ -1705,15 +1706,12 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
-  // Skip already-classified assets AND assets attempted within the last 15 minutes (prevents starvation)
+  // Skip ONLY genuinely classified assets — never skip pending_enrichment assets so full backfill always converges
   const classifiedKeys = new Set<string>();
-  const retryCutoffMs = Date.now() - FRESHNESS_TTL_MS;
   for (const [k, v] of enrichmentCache.entries()) {
-    const recentlyAttempted = Date.parse(v.enrichedAt) > retryCutoffMs;
     if (
       v.provenance === "multimodal_llm" ||
-      v.provenance === "brand_ontology_override" ||
-      recentlyAttempted
+      v.provenance === "brand_ontology_override"
     ) {
       classifiedKeys.add(k);
     }
@@ -1839,8 +1837,9 @@ async function syncZernioMetaToWarehouse(
       batchPool = selectUnenrichedUniqueAssets(creativeInputs, classifiedKeys).uniqueAssets;
     }
   }
-  // Classify top-15 highest-spend unseen unique creative assets strictly against the locked BrandOntology taxonomy (zero regex!)
-  const immediateBatch = batchPool.slice(0, 15);
+  // Classify ALL unseen unique creative assets in parallel batches (up to MAX_CREATIVE_ENRICH_SYNC_BATCH per sync)
+  // strictly against the locked BrandOntology taxonomy (zero regex!), persisting every result durably.
+  const immediateBatch = batchPool.slice(0, MAX_CREATIVE_ENRICH_SYNC_BATCH);
   const llmResults = await classifyUniqueCreativesWithLlm(
     ctx,
     immediateBatch,
@@ -1850,15 +1849,17 @@ async function syncZernioMetaToWarehouse(
     primaryConversionAction: governedMetaAction,
     canonicalAngles: brandOntology.canonicalAngles,
   };
-  for (const { assetKey, asset } of batchPool) {
-    enrichmentCache.set(
-      assetKey,
-      enrichCreativeAsset(asset, {
-        llmClassification: llmResults.get(assetKey),
-        ontology: closedOntology,
-        nowIso,
-      }),
-    );
+  for (const { assetKey, asset } of immediateBatch) {
+    const llmItem = llmResults.get(assetKey);
+    if (!llmItem) continue;
+    const enrichedRecord = enrichCreativeAsset(asset, {
+      llmClassification: llmItem,
+      ontology: closedOntology,
+      nowIso,
+    });
+    if (enrichedRecord.provenance !== "pending_enrichment") {
+      enrichmentCache.set(assetKey, enrichedRecord);
+    }
   }
 
   const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
@@ -1988,16 +1989,19 @@ async function syncZernioMetaToWarehouse(
     hardFails: evalD.hardFails,
   });
 
-  const evalC = evaluateCreativeEnrichment(evalCRecords);
+  const evalC = evaluateCreativeEnrichment(evalCRecords, { minEnrichedSpendPct: 0.95 });
   getLogger().info("brand_warehouse.eval_c", {
     spaceId,
     totalAds,
     uniqueAssets: uniqueCount,
     newlyClassifiedLlm: llmResults.size,
+    pendingAdsCount: evalC.pendingAdsCount,
+    pendingSpendPct: evalC.pendingSpendPct,
     passed: evalC.passed,
     evidenceGroundingRate: evalC.evidenceGroundingRate,
     contentCoverageRate: evalC.contentCoverageRate,
     enrichedSpendPct: evalC.enrichedSpendPct,
+    hardFails: evalC.hardFails,
   });
 
   const enrichmentTableRows = [...enrichmentCache.values()].map((e) => ({

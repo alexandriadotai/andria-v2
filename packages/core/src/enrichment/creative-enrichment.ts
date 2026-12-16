@@ -86,6 +86,8 @@ export interface LlmCreativeClassification {
   evidenceQuote: string;
 }
 
+export const MIN_GROUNDED_CONFIDENCE = 0.55;
+
 export interface EvalCCreativeReport {
   passed: boolean;
   totalAds: number;
@@ -94,6 +96,8 @@ export interface EvalCCreativeReport {
   evidenceGroundingRate: number;
   contentCoverageRate: number;
   enrichedSpendPct: number;
+  pendingAdsCount: number;
+  pendingSpendPct: number;
   ungroundedAngles: string[];
   hardFails: string[];
 }
@@ -231,7 +235,7 @@ export function enrichCreativeAsset(
       rawAngle.length > 0 &&
       rawAngle.toLowerCase() !== "untagged" &&
       rawAngle.toLowerCase() !== "pending enrichment" &&
-      llm.confidence >= 0.7 &&
+      llm.confidence >= MIN_GROUNDED_CONFIDENCE &&
       quote.length > 0 &&
       evidenceMatchesSource;
 
@@ -306,6 +310,7 @@ export function selectUnenrichedUniqueAssets(
 
 export function evaluateCreativeEnrichment(
   records: Array<CreativeEnrichmentRecord & { spend?: number }>,
+  options: { minEnrichedSpendPct?: number } = {},
 ): EvalCCreativeReport {
   const totalAds = records.length;
   const uniqueAssets = new Set(records.map((r) => r.assetKey)).size;
@@ -314,6 +319,7 @@ export function evaluateCreativeEnrichment(
   const ungroundedAngles = new Set<string>();
   let classifiedCount = 0;
   let groundedCount = 0;
+  let pendingAdsCount = 0;
   let totalSpend = 0;
   let contentSpend = 0;
   let enrichedSpend = 0;
@@ -324,11 +330,14 @@ export function evaluateCreativeEnrichment(
     if (r.contentFetched) contentSpend += spend;
 
     const isPending = r.provenance === "pending_enrichment" || r.angle === "Pending enrichment" || r.angle === "Untagged";
-    if (isPending) continue;
+    if (isPending) {
+      pendingAdsCount++;
+      continue;
+    }
 
     classifiedCount++;
     enrichedSpend += spend;
-    if (r.evidenceQuote.trim().length > 0 && r.confidence >= 0.7) {
+    if (r.evidenceQuote.trim().length > 0 && r.confidence >= MIN_GROUNDED_CONFIDENCE) {
       groundedCount++;
     } else {
       ungroundedAngles.add(r.angle);
@@ -341,10 +350,32 @@ export function evaluateCreativeEnrichment(
     totalSpend > 0 ? Math.round((contentSpend / totalSpend) * 1000) / 1000 : 0;
   const enrichedSpendPct =
     totalSpend > 0 ? Math.round((enrichedSpend / totalSpend) * 1000) / 1000 : 0;
+  const pendingSpendPct =
+    totalSpend > 0 ? Math.round(((totalSpend - enrichedSpend) / totalSpend) * 1000) / 1000 : 0;
 
   const hardFails: string[] = [];
   if (ungroundedAngles.size > 0) {
-    hardFails.push("Ungrounded semantic angles missing evidenceQuote or confidence >= 0.7: " + [...ungroundedAngles].join(", "));
+    hardFails.push(
+      "Ungrounded semantic angles missing evidenceQuote or confidence >= " +
+        MIN_GROUNDED_CONFIDENCE +
+        ": " +
+        [...ungroundedAngles].join(", "),
+    );
+  }
+  if (
+    typeof options.minEnrichedSpendPct === "number" &&
+    totalSpend > 0 &&
+    enrichedSpendPct < options.minEnrichedSpendPct
+  ) {
+    hardFails.push(
+      "Enriched spend coverage " +
+        Math.round(enrichedSpendPct * 1000) / 10 +
+        "% is below required " +
+        Math.round(options.minEnrichedSpendPct * 1000) / 10 +
+        "% (" +
+        pendingAdsCount +
+        " ads pending enrichment)",
+    );
   }
 
   return {
@@ -355,6 +386,8 @@ export function evaluateCreativeEnrichment(
     evidenceGroundingRate,
     contentCoverageRate,
     enrichedSpendPct,
+    pendingAdsCount,
+    pendingSpendPct,
     ungroundedAngles: [...ungroundedAngles],
     hardFails,
   };

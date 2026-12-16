@@ -13,6 +13,7 @@ import {
   validateReadOnlyBrandSql,
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
+import { evaluateCreativeEnrichment } from "@rakazo/core";
 import {
   buildZernioAsyncReportArgs,
   buildZernioInsightsQueryArgs,
@@ -22,6 +23,7 @@ import {
   paginateZernioInsights,
   resolveRequestedAttributionWindows,
 } from "./brand-warehouse-sync.js";
+import { runBatchedCreativeClassification } from "./creative-semantics-worker.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
   let baseDir: string;
@@ -398,5 +400,91 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(full.coverageComplete).toBe(true);
     expect(full.spendCoverageRatio).toBe(0.995);
     expect(full.conversionCoverageRatio).toBe(0.993);
+  });
+
+  it("classifies 100+ unique creative assets in parallel batches, splits failed batches, and enforces Eval-C pending coverage gate", async () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({ assetKey: "ad_" + i }));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let failedOnce = false;
+
+    const { results, stats } = await runBatchedCreativeClassification(
+      items,
+      async (batch, batchIdx) => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+        // Simulate batch 1 returning empty once -> worker must split & retry so all items converge
+        if (batchIdx === 1 && !failedOnce) {
+          failedOnce = true;
+          return new Map();
+        }
+        const map = new Map();
+        for (const item of batch) {
+          map.set(item.assetKey, {
+            assetKey: item.assetKey,
+            angle: "Price & Value",
+            confidence: 0.72,
+            evidenceQuote: item.assetKey,
+          });
+        }
+        return map;
+      },
+      { batchSize: 35, concurrency: 3 },
+    );
+
+    expect(stats.totalItems).toBe(100);
+    expect(stats.batches).toBe(3);
+    expect(stats.classifiedCount).toBe(100);
+    expect(results.size).toBe(100);
+    expect(maxInFlight).toBeLessThanOrEqual(3);
+
+    const evalFailed = evaluateCreativeEnrichment(
+      [
+        {
+          assetKey: "a1",
+          adId: "1",
+          creativeId: "",
+          angle: "Price & Value",
+          hook: "",
+          format: "Video",
+          offer: "",
+          creator: "",
+          aspectRatio: "9x16",
+          provenance: "multimodal_llm",
+          confidence: 0.72,
+          evidenceQuote: "price",
+          contentFetched: false,
+          creativeTitle: "",
+          creativeBody: "",
+          enrichedAt: "2026-12-16T00:00:00Z",
+          spend: 200,
+        },
+        {
+          assetKey: "a2",
+          adId: "2",
+          creativeId: "",
+          angle: "Pending enrichment",
+          hook: "",
+          format: "Unknown",
+          offer: "",
+          creator: "",
+          aspectRatio: "Unknown",
+          provenance: "pending_enrichment",
+          confidence: 0,
+          evidenceQuote: "",
+          contentFetched: false,
+          creativeTitle: "",
+          creativeBody: "",
+          enrichedAt: "2026-12-16T00:00:00Z",
+          spend: 800,
+        },
+      ],
+      { minEnrichedSpendPct: 0.95 },
+    );
+    expect(evalFailed.passed).toBe(false);
+    expect(evalFailed.pendingAdsCount).toBe(1);
+    expect(evalFailed.pendingSpendPct).toBe(0.8);
   });
 });
