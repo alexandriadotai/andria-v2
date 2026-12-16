@@ -1145,9 +1145,69 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
+  // Coverage recovery: if single-account level="ad" returned <95% of account spend,
+  // fetch level="campaign" and fan out level="ad" per top-spending campaign in parallel!
+  const acctSpendCheck = accountTotalRows.reduce((s, r) => s + r.spend, 0);
+  const initialAdSpend = adRawRows.reduce((s, r) => s + asNumber(r.spend), 0);
+  let allAdRawRows = adRawRows;
+  if (acctSpendCheck > 0 && initialAdSpend / acctSpendCheck < 0.95) {
+    const campRaw = await callZernioOp(
+      "ad_insights_query_ad_insights",
+      directInsightsId,
+      {
+        ...(socialAccountId ? { account_id: socialAccountId } : {}),
+        objectId: accountId,
+        level: "campaign",
+        ...rangeArgs,
+        fields: "campaign_id,campaign_name,spend",
+        limit: 100,
+      },
+      "zernio-campaigns",
+    ).catch(() => null);
+    const topCampaigns = findRowsArray(campRaw)
+      .map((c) => ({
+        id: String(c.campaign_id ?? c.id ?? "").trim(),
+        spend: asNumber(c.spend),
+      }))
+      .filter((c) => c.id && c.spend > 0)
+      .sort((a, b) => b.spend - a.spend)
+      .slice(0, 15);
+    if (topCampaigns.length > 0) {
+      const merged = new Map<string, Record<string, unknown>>();
+      for (const r of adRawRows) {
+        merged.set(String(r.ad_id ?? r.adId ?? r.id ?? `init_${merged.size}`), r);
+      }
+      const campResults = await Promise.all(
+        topCampaigns.map((camp) =>
+          callZernioOp(
+            "ad_insights_query_ad_insights",
+            directInsightsId,
+            {
+              ...(socialAccountId ? { account_id: socialAccountId } : {}),
+              objectId: camp.id,
+              level: "ad",
+              ...rangeArgs,
+              fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+              limit: 100,
+            },
+            `zernio-camp-${camp.id}`,
+          ).catch(() => null),
+        ),
+      );
+      for (const res of campResults) {
+        for (const r of findRowsArray(res)) {
+          const key = String(r.ad_id ?? r.adId ?? r.id ?? `camp_${merged.size}`);
+          merged.set(key, r);
+        }
+      }
+      allAdRawRows = [...merged.values()];
+      adPagesFetched += topCampaigns.length;
+    }
+  }
+
   // Incremental write-time asset-hash cache: reuse already-classified unique creative assets
   const enrichmentCache = await loadExistingCreativeEnrichmentCache(spaceId);
-  const creativeInputs: CreativeAssetInput[] = adRawRows.map((r) => {
+  const creativeInputs: CreativeAssetInput[] = allAdRawRows.map((r) => {
     const adId = String(r.ad_id ?? r.adId ?? r.id ?? "");
     const detail = creativeByAdId.get(adId);
     return {
@@ -1168,10 +1228,16 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
-  // Treat cached "Pending enrichment" / "Untagged" records as eligible for LLM classification
+  // Skip already-classified assets AND assets attempted within the last 15 minutes (prevents starvation)
   const classifiedKeys = new Set<string>();
+  const retryCutoffMs = Date.now() - FRESHNESS_TTL_MS;
   for (const [k, v] of enrichmentCache.entries()) {
-    if (v.provenance === "multimodal_llm" || v.provenance === "brand_ontology_override") {
+    const recentlyAttempted = Date.parse(v.enrichedAt) > retryCutoffMs;
+    if (
+      v.provenance === "multimodal_llm" ||
+      v.provenance === "brand_ontology_override" ||
+      recentlyAttempted
+    ) {
       classifiedKeys.add(k);
     }
   }
@@ -1194,7 +1260,7 @@ async function syncZernioMetaToWarehouse(
   const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
   const adActionRows: Array<Record<string, unknown>> = [];
   let totalAdLevelSpend = 0;
-  const adRows = adRawRows.map((r, idx) => {
+  const adRows = allAdRawRows.map((r, idx) => {
     const asset = creativeInputs[idx]!;
     const assetKey = computeCreativeAssetKey(asset);
     const cached = enrichmentCache.get(assetKey) ?? enrichCreativeAsset(asset, { nowIso });

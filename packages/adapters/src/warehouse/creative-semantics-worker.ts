@@ -4,7 +4,7 @@ import { z } from "zod";
 import { resolveDeploymentModel } from "../models/deployment-model.js";
 import { parseModelJson } from "../models/model-json.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
-import { resolveModelKey, resolvedModelRunFields } from "../runs/turn/run-model.js";
+import { resolveConnectedModelKey, resolvedModelRunFields } from "../runs/turn/run-model.js";
 import {
   buildCreativeEnrichmentBatchPrompt,
   creativeEnrichmentInstructions,
@@ -27,7 +27,8 @@ const llmBatchSchema = z.object({
 });
 
 async function loadBrandBrainContext(ctx: RunContext): Promise<string> {
-  if (!ctx.memory.semantic?.reflect || !ctx.memory.scope) return "";
+  // Respect channel memory isolation: never reflect bot memory on shared channel runs
+  if (ctx.source.channelId || !ctx.memory.semantic?.reflect || !ctx.memory.scope) return "";
   try {
     const res = await ctx.memory.semantic.reflect(
       {
@@ -49,24 +50,28 @@ export async function classifyUniqueCreativesWithLlm(
 ): Promise<Map<string, LlmCreativeClassification>> {
   const out = new Map<string, LlmCreativeClassification>();
   if (items.length === 0) return out;
-  if (!ctx.deps.deploymentModelConfigured) return out;
 
   try {
-    const deployment = resolveDeploymentModel();
-    const resolved = await resolveModelKey(
+    const fallback = ctx.deps.deploymentModelConfigured ? resolveDeploymentModel() : null;
+    const provider = ctx.bot.modelProvider || fallback?.provider || "";
+    const modelId = ctx.bot.modelId || fallback?.model || "";
+    if (!provider || !modelId) {
+      getLogger().warn("brand_warehouse.creative_llm_no_model", { "space.id": ctx.run.spaceId });
+      return out;
+    }
+    const { resolved } = await resolveConnectedModelKey(
       ctx.deps,
-      ctx.run.userId,
-      ctx.run.spaceId,
-      null,
-      deployment.provider,
-      deployment.model,
+      { userId: ctx.run.userId, spaceId: ctx.run.spaceId },
+      provider,
+      modelId,
       undefined,
-      { operatorFunded: true },
+      false,
+      undefined,
     );
     const brandContext = await loadBrandBrainContext(ctx);
     const prompt = buildCreativeEnrichmentBatchPrompt(items, [], brandContext);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 18_000);
+    const timer = setTimeout(() => controller.abort(), 22_000);
     let finalText = "";
     try {
       for await (const event of ctx.deps.runtime.run(
@@ -80,8 +85,8 @@ export async function classifyUniqueCreativesWithLlm(
           history: [],
           tools: [],
           model: {
-            provider: deployment.provider,
-            id: deployment.model,
+            provider,
+            id: modelId,
             ...resolvedModelRunFields(resolved, null),
           },
         },
@@ -109,6 +114,7 @@ export async function classifyUniqueCreativesWithLlm(
       getLogger().warn("brand_warehouse.creative_llm_parse_failed", {
         "space.id": ctx.run.spaceId,
         itemCount: items.length,
+        preview: finalText.slice(0, 200),
       });
     }
   } catch (err) {

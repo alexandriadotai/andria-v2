@@ -188,12 +188,30 @@ export function enrichCreativeAsset(
   if (llm) {
     const rawAngle = llm.angle.trim();
     const quote = llm.evidenceQuote.trim().slice(0, 220);
+    const corpusLower = [
+      asset.creativeTitle ?? "",
+      asset.creativeBody ?? "",
+      asset.creativeCta ?? "",
+      asset.transcript ?? "",
+      asset.adName,
+      asset.campaignName ?? "",
+      asset.adsetName ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    const quoteTokens = quote
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 4);
+    const evidenceMatchesSource =
+      quoteTokens.length === 0 || quoteTokens.some((tok) => corpusLower.includes(tok));
     const isGrounded =
       rawAngle.length > 0 &&
       rawAngle.toLowerCase() !== "untagged" &&
       rawAngle.toLowerCase() !== "pending enrichment" &&
       llm.confidence >= 0.7 &&
-      quote.length > 0;
+      quote.length > 0 &&
+      evidenceMatchesSource;
 
     const llmFmt = normalizeCanonicalFormat(llm.format);
     const llmAr = normalizeCanonicalAspectRatio(llm.aspectRatio);
