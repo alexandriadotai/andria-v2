@@ -58,8 +58,9 @@ export async function classifyUniqueCreativesWithLlm(
     const brandContext = await loadBrandBrainContext(ctx);
     const prompt = buildCreativeEnrichmentBatchPrompt(items, [], brandContext);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25_000);
+    const timer = setTimeout(() => controller.abort(), 45_000);
     let finalText = "";
+    const fastModel = { ...model, thinkingLevel: null };
     try {
       for await (const event of ctx.deps.runtime.run(
         {
@@ -71,7 +72,7 @@ export async function classifyUniqueCreativesWithLlm(
           instructions: creativeEnrichmentInstructions(),
           history: [],
           tools: [],
-          model,
+          model: fastModel,
         },
         {
           operationId: "creative-enrich:" + ctx.runId,

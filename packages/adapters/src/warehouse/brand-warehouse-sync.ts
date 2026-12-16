@@ -1216,7 +1216,20 @@ async function syncZernioMetaToWarehouse(
         }
         return { rows: collected, pages };
       };
-      const campResults = await Promise.all(topCampaigns.map((c) => fetchCampaignAdPages(c.id)));
+      const campResults: Array<{ rows: Record<string, unknown>[]; pages: number }> = [];
+      const CONCURRENCY = 4;
+      for (let i = 0; i < topCampaigns.length; i += CONCURRENCY) {
+        const chunk = topCampaigns.slice(i, i + CONCURRENCY);
+        const batch = await Promise.all(
+          chunk.map(async (c) => {
+            const first = await fetchCampaignAdPages(c.id);
+            if (first.rows.length > 0) return first;
+            await new Promise((r) => setTimeout(r, 350));
+            return fetchCampaignAdPages(c.id);
+          }),
+        );
+        campResults.push(...batch);
+      }
       for (const { rows, pages } of campResults) {
         adPagesFetched += pages;
         for (const r of rows) {
@@ -1271,7 +1284,7 @@ async function syncZernioMetaToWarehouse(
   const nowIso = new Date().toISOString();
 
   // Classify top-25 highest-spend unseen unique creative assets via the Space's LLM (zero regex!)
-  const immediateBatch = uniqueAssets.slice(0, 25);
+  const immediateBatch = uniqueAssets.slice(0, 15);
   const llmResults = await classifyUniqueCreativesWithLlm(ctx, immediateBatch);
   for (const { assetKey, asset } of uniqueAssets) {
     enrichmentCache.set(
