@@ -1187,7 +1187,16 @@ async function syncZernioMetaToWarehouse(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (windows.length > 0 && /attribution|invalid.*param|400/i.test(msg)) {
-        return callZernioOp("ad_insights_query_ad_insights", directInsightsId, args, label);
+        const fallbackRes = await callZernioOp(
+          "ad_insights_query_ad_insights",
+          directInsightsId,
+          args,
+          label,
+        );
+        for (const r of findRowsArray(fallbackRes)) {
+          r.__windowFallback = true;
+        }
+        return fallbackRes;
       }
       throw err;
     }
@@ -1647,7 +1656,7 @@ async function syncZernioMetaToWarehouse(
       aspectRatio: nativeAr !== "Unknown" ? nativeAr : cached.aspectRatio,
     };
     const bd = extractMetaActionBreakdown(r, metaMapping, {
-      payloadHasRequestedWindow: adsHaveWindow,
+      payloadHasRequestedWindow: adsHaveWindow && !r.__windowFallback,
       accountId,
     });
     if (bd.conversions != null) totalPublishedMetaConversions += bd.conversions;
