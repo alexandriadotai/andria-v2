@@ -1,3 +1,4 @@
+import type { ReplyPresentation } from "@rakazo/contracts";
 import { planVisual } from "@rakazo/core/visual-planner";
 import { recordThreadVisual } from "@rakazo/core/visual-thread-state";
 import type { SlackChartSpec } from "./slack-chart-spec.js";
@@ -26,6 +27,7 @@ export {
 } from "./slack-chart-spec.js";
 
 interface SlackChartBlockContext {
+  presentation?: ReplyPresentation;
   question?: string;
   threadId?: string;
 }
@@ -46,14 +48,13 @@ function toSlackMrkdwn(md: string): string {
     .trim();
 }
 
+function stripLegacyMarker(line: string) {
+  const marker = line.search(/\[(?:CHART|ACTION_BUTTONS):/);
+  return marker < 0 ? line : line.slice(0, marker).trimEnd();
+}
+
 export function stripChartTags(body: string): string {
-  return stripActionButtonTags(
-    body
-      .split("\n")
-      .filter((l) => !CHART_LINE_RE.test(l.trim()) && !parseActionButtonsLine(l))
-      .join("\n")
-      .trim(),
-  );
+  return stripActionButtonTags(body.split("\n").map(stripLegacyMarker).join("\n").trim());
 }
 
 function splitMarkdownTableRow(line: string): string[] {
@@ -181,7 +182,12 @@ function formatFallbackMonospaceTable(headerCells: string[], bodyRows: string[][
 }
 
 export function hasRichSlackFormatting(body: string): boolean {
-  if (body.includes("[CREATOR_ACTION:") || body.includes("[CHART:{")) return true;
+  if (
+    body.includes("[CREATOR_ACTION:") ||
+    body.includes("[CHART:") ||
+    body.includes("[ACTION_BUTTONS:")
+  )
+    return true;
   const lines = body.split("\n");
   for (let i = 0; i < lines.length - 1; i++) {
     if (
@@ -214,6 +220,64 @@ export function buildSlackChartMessageBlocks(
     }
   };
 
+  function appendChart(parsed: SlackChartSpec | null) {
+    const hasData =
+      (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
+      (parsed?.type === "scatter" && extractScatterPoints(parsed).length > 0);
+    if (parsed?.title && hasData) {
+      const planned = planVisual(parsed, { question: context.question });
+      const compiled = planned.spec;
+      if (context.threadId) {
+        recordThreadVisual(context.threadId, compiled);
+      }
+      let url = buildQuickChartUrl(compiled);
+      if (
+        url.length > 3000 &&
+        (compiled.type === "line" || compiled.type === "combo") &&
+        Array.isArray(compiled.labels) &&
+        compiled.labels.length > 5
+      ) {
+        const n = compiled.labels.length;
+        for (const maxPts of [10, 7, 5]) {
+          if (url.length <= 3000 || n <= maxPts) break;
+          const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
+          const indices: number[] = [];
+          for (let idx = n - 1; idx >= 0; idx -= stride) {
+            indices.unshift(idx);
+          }
+          const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
+            Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
+          const remappedPartial =
+            typeof compiled.partialDayIndex === "number"
+              ? indices.indexOf(compiled.partialDayIndex)
+              : -1;
+          const downsampled: SlackChartSpec = {
+            ...compiled,
+            labels: indices.map((idx) => compiled.labels[idx] ?? ""),
+            values: pick(compiled.values),
+            datasets: compiled.datasets?.map((ds) => ({
+              ...ds,
+              data: pick(ds.data),
+              values: pick(ds.values),
+            })),
+            partialDayIndex: remappedPartial >= 0 ? remappedPartial : undefined,
+          };
+          url = buildQuickChartUrl(downsampled);
+        }
+      }
+      if (url.length <= 3000) {
+        flushText();
+        blocks.push({
+          type: "image",
+          title: { type: "plain_text", text: compiled.title.slice(0, 120) },
+          image_url: url,
+          alt_text: compiled.title.slice(0, 120),
+        });
+      }
+    }
+  }
+  const chart = context.presentation?.chart;
+  if (chart) appendChart(chart.type === "scatter" ? { ...chart, labels: [] } : chart);
   const lines = body.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i] ?? "";
@@ -240,60 +304,7 @@ export function buildSlackChartMessageBlocks(
           }
         }
       }
-      const hasData =
-        (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
-        (parsed?.type === "scatter" && extractScatterPoints(parsed).length > 0);
-      if (parsed?.title && hasData) {
-        const planned = planVisual(parsed, { question: context.question });
-        const compiled = planned.spec;
-        if (context.threadId) {
-          recordThreadVisual(context.threadId, compiled);
-        }
-        let url = buildQuickChartUrl(compiled);
-        if (
-          url.length > 3000 &&
-          (compiled.type === "line" || compiled.type === "combo") &&
-          Array.isArray(compiled.labels) &&
-          compiled.labels.length > 5
-        ) {
-          const n = compiled.labels.length;
-          for (const maxPts of [10, 7, 5]) {
-            if (url.length <= 3000 || n <= maxPts) break;
-            const stride = Math.max(1, Math.ceil((n - 1) / (maxPts - 1)));
-            const indices: number[] = [];
-            for (let idx = n - 1; idx >= 0; idx -= stride) {
-              indices.unshift(idx);
-            }
-            const pick = <T>(arr: readonly T[] | undefined): T[] | undefined =>
-              Array.isArray(arr) ? indices.map((idx) => arr[idx] as T) : undefined;
-            const remappedPartial =
-              typeof compiled.partialDayIndex === "number"
-                ? indices.indexOf(compiled.partialDayIndex)
-                : -1;
-            const downsampled: SlackChartSpec = {
-              ...compiled,
-              labels: indices.map((idx) => compiled.labels[idx] ?? ""),
-              values: pick(compiled.values),
-              datasets: compiled.datasets?.map((ds) => ({
-                ...ds,
-                data: pick(ds.data),
-                values: pick(ds.values),
-              })),
-              partialDayIndex: remappedPartial >= 0 ? remappedPartial : undefined,
-            };
-            url = buildQuickChartUrl(downsampled);
-          }
-        }
-        if (url.length <= 3000) {
-          flushText();
-          blocks.push({
-            type: "image",
-            title: { type: "plain_text", text: compiled.title.slice(0, 120) },
-            image_url: url,
-            alt_text: compiled.title.slice(0, 120),
-          });
-        }
-      }
+      if (!context.presentation) appendChart(parsed);
       // Never leak raw [CHART:{...}] tags as plain text into Slack.
       continue;
     }
@@ -369,10 +380,12 @@ export function buildSlackChartMessageBlocks(
       continue;
     }
 
-    textBuffer.push(rawLine);
+    textBuffer.push(stripLegacyMarker(rawLine));
   }
   flushText();
-  const explicitActionSpec = extractActionButtonsSpec(body);
+  const explicitActionSpec = context.presentation
+    ? context.presentation.buttons
+    : extractActionButtonsSpec(body);
   const hasChartOrTable = blocks.some((b) => b.type === "image" || b.type === "table");
   const actionBlocks = buildAnalyticalActionBlocks({
     question: context?.question,

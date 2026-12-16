@@ -18,6 +18,7 @@ import type {
   ComputerMode,
   MessageBlock,
   ReplyMode,
+  ReplyPresentation,
   ToolStepCall,
 } from "@rakazo/contracts";
 import type { ToolStepOutcome } from "@rakazo/core";
@@ -209,6 +210,7 @@ export interface ScreenState {
 
 /** What one attempt changes while it runs. Every piece shares these objects by reference. */
 export interface RunState {
+  presentation?: ReplyPresentation;
   routineItemNotes?: RoutineItemNote[];
   lease: RunLeaseState;
   computerUse: RunComputerUseState;

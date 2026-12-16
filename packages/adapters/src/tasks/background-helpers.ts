@@ -452,7 +452,7 @@ export async function returnHelperOutcome(
           combinedPrompt = [
             "All " +
               parts.length +
-              " parallel subagents finished. Combine their results into ONE complete, structured final answer (with [CHART:{...}], Markdown table, and [ACTION_BUTTONS:{...}] where applicable):",
+              " parallel subagents finished. Combine their results into ONE complete, structured final answer (use the available presentation tools and a Markdown table where applicable):",
             ...parts,
           ].join("\n\n");
         } else if (parts.length === 1) {

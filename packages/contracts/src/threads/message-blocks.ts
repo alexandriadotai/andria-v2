@@ -14,6 +14,7 @@ import { OutgoingDraft } from "../integrations/outgoing-draft.js";
 import { ToolQuestionSchema } from "../integrations/tool-question.js";
 import { PhoneCallEndReason, PhoneCallStatus } from "../phone-calls/phone-calls.js";
 import { MAX_CHART_DATA_ROWS } from "./chart-limits.js";
+import { ReplyPresentationSchema } from "./reply-presentation.js";
 
 export const MessageRole = z.enum(["user", "bot", "system"]);
 export const BotMessageIntent = z.enum(["request", "result", "question", "status", "fyi"]);
@@ -145,6 +146,7 @@ export type RoutineUpdateApproval = z.infer<typeof RoutineUpdateApproval>;
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"),
+    presentation: ReplyPresentationSchema.optional(),
     text: z.string(),
     /** A peer turn's reply the person needs to see in their own chat. */
     peerInline: z.literal(true).optional(),

@@ -2,9 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AdapterContext } from "@rakazo/adapter-kit";
+import type { MessageBlock } from "@rakazo/contracts";
+import { ReplyPresentationSchema } from "@rakazo/contracts";
 import { expect, vi } from "vitest";
 import { z } from "zod";
 import type { ChatSdkMessagingSurface } from "../../../messaging/chat-sdk-surface.js";
+import { attachPresentation, presentationHandlers } from "../../../messaging/reply-presentation.js";
 import type { RunContext } from "../../../runs/assembly/run-context.js";
 import type { ToolCall } from "../../../runs/tools/run-tool-gate.js";
 import { getBrandWarehouseManifest } from "../../../warehouse/brand-warehouse.js";
@@ -94,12 +97,14 @@ export async function replayWarehouseTurn(
   };
   const ctx = {
     context,
+    state: {},
+    secrets: [],
     run: { spaceId, id: "replay" },
     source: { channelId: "CTEST" },
     deps: { connector, prisma: { spacePolicy: { findUnique: async () => null } } },
   } as unknown as RunContext;
   const invoke = (name: string, args: Record<string, unknown>) =>
-    brandWarehouseToolHandlers[name]!(ctx, {
+    (brandWarehouseToolHandlers[name] ?? presentationHandlers[name])!(ctx, {
       args,
       finish: (result: unknown) => result,
     } as ToolCall);
@@ -167,13 +172,37 @@ export async function replayWarehouseTurn(
     };
     const body = [
       `Conversions: ${totals.conversions} · Spend: ${totals.spend}`,
-      `[CHART:${JSON.stringify(chart)}]`,
       "| Day | Conversions |",
       "| --- | ---: |",
       ...rows.map((r) => `| ${r.day} | ${r.conversions} |`),
-      `[ACTION_BUTTONS:${JSON.stringify(actions)}]`,
     ].join("\n");
-    await surface.sendToThread({ threadId, body }, context);
+    expect(await invoke("prepare_reply_chart", { chart: { ...chart, values: [] } })).toHaveProperty(
+      "error",
+    );
+    expect(
+      await invoke("prepare_reply_actions", { actions: [...actions.actions, ...actions.actions] }),
+    ).toHaveProperty("error");
+    const sensitive = "fixture-only-sensitive-field";
+    ctx.secrets.push(sensitive);
+    expect(
+      await invoke("prepare_reply_chart", { chart: { ...chart, title: sensitive } }),
+    ).toHaveProperty("error");
+    expect(
+      await invoke("prepare_reply_actions", { routine: { cadence: "daily", prompt: sensitive } }),
+    ).toHaveProperty("error");
+    expect(
+      await invoke("prepare_reply_chart", { chart: { ...chart, values: [1] } }),
+    ).toHaveProperty("error");
+    expect(ctx.state.presentation).toBeUndefined();
+    expect(await invoke("prepare_reply_chart", { chart })).toEqual({ prepared: true });
+    expect(await invoke("prepare_reply_actions", actions)).toEqual({ prepared: true });
+    const text: MessageBlock = { kind: "text", text: body };
+    attachPresentation([text], ctx.state.presentation, ctx.secrets);
+    const presentation = ReplyPresentationSchema.parse(
+      JSON.parse(JSON.stringify(text.presentation)),
+    );
+    expect(presentation).toEqual({ chart, buttons: actions });
+    await surface.sendToThread({ threadId, body, presentation }, context);
     expect(posts).toHaveLength(1);
     expect(JSON.stringify(posts)).not.toMatch(/\[(CHART|ACTION_BUTTONS):/);
     const post = z
@@ -194,6 +223,7 @@ export async function replayWarehouseTurn(
           threadId,
           inboundText,
           calls,
+          presentation,
           sync,
           sql,
           result,

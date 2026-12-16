@@ -6,6 +6,7 @@ import type {
   MessagingInboundMessage,
   MessagingOutbound,
 } from "@rakazo/adapter-kit";
+import type { ReplyPresentation } from "@rakazo/contracts";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import { bestEffort } from "@rakazo/logging";
 import type { Adapter } from "chat";
@@ -74,6 +75,7 @@ export const slackMessaging = defineMessagingPlatform({
     };
     let loaded: SlackAdapter | undefined;
     // Set while a post should also show in the channel; the adapter has no option for it.
+    const richReply = new AsyncLocalStorage<ReplyPresentation>();
     const broadcastReply = new AsyncLocalStorage<boolean>();
     const adapter = lazyChatAdapter("slack", async () => {
       const { createSlackAdapter } = await import("@chat-adapter/slack");
@@ -190,7 +192,8 @@ export const slackMessaging = defineMessagingPlatform({
                 ? message
                 : (stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "");
             const hasCarousel = bodyText.includes("[CREATOR_ACTION:");
-            const hasRich = hasRichSlackFormatting(bodyText);
+            const presentation = richReply.getStore();
+            const hasRich = !!presentation || hasRichSlackFormatting(bodyText);
             if (!hasCarousel && !hasRich) {
               return await origPostMessage(threadId, message);
             }
@@ -198,7 +201,7 @@ export const slackMessaging = defineMessagingPlatform({
             const channelId = parts[1];
             const threadTs = parts[2];
             if (!channelId) return await origPostMessage(threadId, message);
-            const chartCtx = { threadId, question: getLastThreadQuestion(threadId) };
+            const chartCtx = { presentation, threadId, question: getLastThreadQuestion(threadId) };
             const blocks =
               hasCarousel && hasRich
                 ? [
@@ -218,21 +221,22 @@ export const slackMessaging = defineMessagingPlatform({
               "$1 — $2",
             );
             let uploadedExecutiveChart = false;
-            const executiveSpec = extractExecutiveVisualSpecFromBody(bodyText);
+            const executiveSpec = extractExecutiveVisualSpecFromBody(bodyText, presentation?.chart);
             if (executiveSpec && env.slackBotToken) {
-              try {
-                const pngBuffer = await renderExecutiveChartPng(executiveSpec);
-                const uploadRes = await uploadExecutiveChartToSlack({
-                  token: env.slackBotToken,
-                  channel: channelId,
-                  threadTs,
-                  pngBuffer,
-                  title: executiveSpec.actionTitle,
-                });
-                uploadedExecutiveChart = uploadRes.ok;
-              } catch {
-                uploadedExecutiveChart = false;
-              }
+              const uploadRes = await bestEffort(
+                "Upload reply chart",
+                (async () => {
+                  const pngBuffer = await renderExecutiveChartPng(executiveSpec);
+                  return uploadExecutiveChartToSlack({
+                    token: env.slackBotToken,
+                    channel: channelId,
+                    threadTs,
+                    pngBuffer,
+                    title: executiveSpec.actionTitle,
+                  });
+                })(),
+              );
+              uploadedExecutiveChart = uploadRes?.ok === true;
             }
             const finalBlocks = uploadedExecutiveChart
               ? blocks.filter(
@@ -255,7 +259,8 @@ export const slackMessaging = defineMessagingPlatform({
               signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
             });
             const data = (await res.json().catch(() => ({}))) as { ok?: boolean; ts?: string };
-            if (!res.ok || !data.ok) return await origPostMessage(threadId, message);
+            if (!res.ok || !data.ok)
+              return await origPostMessage(threadId, fallbackText || "Chart update");
             return { id: data.ts ?? "", threadId, raw: data };
           } finally {
             await clearStatusForThread(threadId);
@@ -311,6 +316,12 @@ export const slackMessaging = defineMessagingPlatform({
       isPermanentSendError: (error) =>
         error instanceof SlackRequestError ||
         SLACK_PERMANENT_ERRORS.has(slackPlatformError(error) ?? ""),
+      postPresentation: async (threadId, body, presentation) => {
+        const sent = await richReply.run(presentation, () =>
+          slackClient().postMessage(threadId, body),
+        );
+        return { id: sent.id };
+      },
       postBroadcast: async (threadId, message) => {
         const slack = slackClient();
         if (!slack.decodeThreadId(threadId).threadTs)

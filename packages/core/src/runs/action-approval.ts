@@ -338,6 +338,8 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "remember",
   "render_plot",
   "show_products",
+  "prepare_reply_chart",
+  "prepare_reply_actions",
   "request_secret",
   "save_memory",
   "save_page",

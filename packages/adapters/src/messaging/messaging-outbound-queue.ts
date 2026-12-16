@@ -8,6 +8,7 @@ import type {
   MessagingSurface,
 } from "@rakazo/adapter-kit";
 import { messagingSendJob, messagingSendJobKey, RetryJobLaterError } from "@rakazo/adapter-kit";
+import { ReplyPresentationSchema } from "@rakazo/contracts";
 import type { DatabaseOutage, Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   accountDeactivated,
@@ -17,6 +18,7 @@ import {
   isDatabaseUnavailable,
   runAsSystem,
   spacePaused,
+  storedMessageBlocks,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { MessagingSendError, providerOfThreadId } from "./chat-sdk-surface.js";
@@ -729,7 +731,7 @@ export class MessagingOutboundQueue {
           threadId,
           body: row.body,
           idempotencyKey: row.idempotencyKey,
-          ...(attachment ? { attachment } : {}),
+          ...(attachment ? { attachment } : await this.replyPresentation(row, identity.provider)),
         },
         context,
       );
@@ -750,6 +752,27 @@ export class MessagingOutboundQueue {
     return settleBy(work, deadline, late);
   }
 
+  private async replyPresentation(row: LaneRow, provider: string) {
+    // Only the first part owns the visual, including on a durable retry.
+    if (
+      provider !== "slack" ||
+      !row.sourceMessageId ||
+      !(
+        row.idempotencyKey === `msg:${row.sourceMessageId}` ||
+        /^(?:external-message|team-chat-run):[^:]+$/.test(row.idempotencyKey)
+      )
+    )
+      return {};
+    const message = await this.deps.prisma.message.findUnique({
+      where: { id: row.sourceMessageId, role: "bot" },
+      select: { id: true, blocks: true },
+    });
+    const presentation =
+      message && storedMessageBlocks(message).find((b) => b.kind === "text")?.presentation;
+    const result = ReplyPresentationSchema.safeParse(presentation);
+    return result.success ? { presentation: result.data } : {};
+  }
+
   /** Group posts, the group intro, and team-chat replies go straight to their provider thread. */
   private async sendToThread(row: LaneRow, context: AdapterContext): Promise<SendOutcome> {
     if (!row.threadId) return { kind: "failed" };
@@ -765,7 +788,12 @@ export class MessagingOutboundQueue {
         return { kind: "failed" };
     }
     const sent = await this.deps.messaging.sendToThread(
-      { threadId: row.threadId, body: row.body, idempotencyKey: row.idempotencyKey },
+      {
+        threadId: row.threadId,
+        body: row.body,
+        idempotencyKey: row.idempotencyKey,
+        ...(await this.replyPresentation(row, providerOfThreadId(row.threadId) ?? "")),
+      },
       context,
     );
     return {

@@ -2334,12 +2334,22 @@ describe("deliverRun for team chat", () => {
   it("splits a long reply into platform-sized parts, sent once in order", async () => {
     const t = setup();
     const paragraphs = ["a".repeat(8_000), "b".repeat(8_000)];
-    teamChatRun(t.world, { replies: [text("m-1", paragraphs.join("\n\n"))] });
+    const presentation = { chart: { type: "bar", title: "Counts", labels: ["A"], values: [4] } };
+    teamChatRun(t.world, {
+      replies: [
+        { id: "m-1", blocks: [{ kind: "text", text: paragraphs.join("\n\n"), presentation }] },
+      ],
+    });
     await t.delivery.deliverRun("run-1");
     await t.delivery.deliverRun("run-1");
 
     expect(requests(t)).toEqual([
-      { threadId: teamThread, idempotencyKey: "external-message:em-1", body: paragraphs[0] },
+      {
+        threadId: teamThread,
+        idempotencyKey: "external-message:em-1",
+        presentation,
+        body: paragraphs[0],
+      },
       { threadId: teamThread, idempotencyKey: "external-message:em-1:2", body: paragraphs[1] },
     ]);
   });
