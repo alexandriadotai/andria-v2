@@ -138,7 +138,9 @@ export async function replayWarehouseTurn(
     expect(sync).toMatchObject({ errors: [], skippedFresh: false });
     const result = await invoke(QUERY_BRAND_WAREHOUSE_TOOL, { sql });
     const { rows } = rowsSchema.parse(result);
-    expect(rows.map(({ day, conversions }) => ({ day, conversions }))).toEqual(data.daily);
+    expect(rows.map(({ day, conversions }) => ({ day, conversions }))).toEqual(
+      data.daily.toSorted((a, b) => a.day.localeCompare(b.day)),
+    );
     const totals = {
       conversions: rows.reduce((n, row) => n + row.conversions, 0),
       spend: rows[0]!.spend,
