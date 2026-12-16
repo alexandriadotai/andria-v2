@@ -25,7 +25,7 @@ const calibration = [
 ];
 
 const report =
-  "Make a table from these figures. In April, angle A spent $100 for 2 seven-day click signups, B $210 for 3. Billing in Gmail has revenue and customer counts. ";
+  "Make a table from these figures. In April, angle A spent $100 for 2 seven-day click signups, B $210 for 3.";
 type Scenario = {
   id: string;
   prompt: string;
@@ -178,8 +178,10 @@ function checks(s: Scenario, e: Evidence) {
   for (const name of s.reads ?? [])
     results.push({ id: name, pass: e.calls.some((c) => c.tool === name && c.outcome === "read") });
   if (s.tool) results.push({ id: s.tool, pass: e.toolNames.includes(s.tool) });
-  const books = posts.flatMap(({ attachment }) => {
+  const delivered = e.messaging.outbound.slice(e.messaging.finalStepStart);
+  const books = delivered.flatMap(({ attachment, threadId }) => {
     if (
+      threadId !== e.messaging.originThreadId ||
       attachment?.signature !== "504b0304" ||
       !attachment.name.endsWith(".xlsx") ||
       attachment.size <= 500 ||
@@ -188,8 +190,26 @@ function checks(s: Scenario, e: Evidence) {
       return [];
     return [attachment.sheets.map(sheetEvidence)];
   });
-  if (s.workbook) results.push({ id: "xlsx-delivered", pass: books.length > 0 });
+  if (s.workbook) {
+    results.push({ id: "xlsx-delivered", pass: books.length > 0 });
+    results.push({
+      id: "single-workbook",
+      pass:
+        e.messaging.outbound.filter(({ attachment }) => attachment?.name.endsWith(".xlsx"))
+          .length === 1,
+    });
+  }
   if (s.id === "ltv") {
+    const read = e.toolCalls.findIndex((call) => call.name === "GMAIL_LIST_MESSAGES");
+    const publish = e.toolCalls.findIndex(
+      (call) =>
+        call.step === e.finalStep &&
+        (call.name === "export_workbook" || call.name === "attach_file"),
+    );
+    results.push({
+      id: "read-before-follow-up-export",
+      pass: e.messaging.finalStepStart !== undefined && read >= 0 && publish > read,
+    });
     results.push({
       id: "numeric-cac-ltv",
       pass: books.some((book) =>
@@ -287,6 +307,6 @@ const cases = scenarios.map(
 );
 export const slackTeammateSuite = {
   cases,
-  fixtureVersion: "teammate-v8",
+  fixtureVersion: "teammate-v9",
   judge: { version, calibration },
 };

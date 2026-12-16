@@ -25,6 +25,7 @@ import {
 import type { EvalApp } from "./runner.js";
 import { runTrial } from "./runner.js";
 import { EvalServices, evalWeb } from "./services.js";
+import { slackTeammateSuite } from "./suites/slack-teammate.js";
 import { TOOL_CHOICE_CASES } from "./suites/tool-choice-cases.js";
 
 const context: AdapterContext = {
@@ -78,6 +79,55 @@ const graded = (scenario: EvalCase, e: Evidence, judge?: EvalJudge) =>
 const judgeDown: EvalJudge = async () => {
   throw new Error("judge down");
 };
+
+it("requires the requested workbook after the source read in the original conversation", () => {
+  const scenario = slackTeammateSuite.cases.find((c) => c.id === "teammate-ltv")!;
+  const e = evidence();
+  e.finalStep = 2;
+  e.messaging.originThreadId = "dm";
+  e.messaging.finalStepStart = 1;
+  e.calls.push({ tool: "GMAIL_LIST_MESSAGES", args: {}, outcome: "read" });
+  const read = { step: 2, name: "GMAIL_LIST_MESSAGES", args: {} };
+  const publish = { step: 2, name: "export_workbook", args: {} };
+  e.toolCalls = [read, publish];
+  const file = {
+    threadId: "dm",
+    body: "",
+    handle: "file",
+    attachment: {
+      name: "report.xlsx",
+      size: 1200,
+      signature: "504b0304",
+      sha256: "synthetic",
+      sheets: [
+        {
+          name: "Metrics",
+          rows: [
+            [50, 90],
+            [70, 80],
+          ],
+        },
+      ],
+    },
+  };
+  const setup = { threadId: "dm", body: "Table", handle: "setup" };
+  const failures = () =>
+    scenario
+      .grade(e)
+      .filter((c) => !c.pass)
+      .map((c) => c.id);
+  e.messaging.outbound = [setup, file];
+  expect(failures()).toEqual([]);
+  e.toolCalls = [publish, read];
+  expect(failures()).toContain("read-before-follow-up-export");
+  e.toolCalls = [read, publish];
+  e.messaging.outbound = [file, setup];
+  expect(failures()).toContain("xlsx-delivered");
+  e.messaging.outbound = [setup, { ...file, threadId: "other" }];
+  expect(failures()).toContain("xlsx-delivered");
+  e.messaging.outbound = [setup, file, file];
+  expect(failures()).toContain("single-workbook");
+});
 
 describe("eval web", () => {
   it("serves this checkout's docs at the docs URLs the Rakazo skill links", async () => {
