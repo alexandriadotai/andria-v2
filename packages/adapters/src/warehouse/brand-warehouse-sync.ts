@@ -293,12 +293,16 @@ export function computeCoverageCompleteness(input: {
     input.accountSpend > 0
       ? Math.round((input.adLevelSpend / input.accountSpend) * 1000) / 1000
       : 1;
+  const hasPositiveAccountConversions =
+    input.accountConversions != null && input.accountConversions > 0;
   const conversionCoverageRatio =
-    input.accountConversions != null && input.accountConversions > 0 && input.adLevelConversions != null
-      ? Math.round((input.adLevelConversions / input.accountConversions) * 1000) / 1000
+    hasPositiveAccountConversions && input.adLevelConversions != null
+      ? Math.round((input.adLevelConversions / input.accountConversions!) * 1000) / 1000
       : null;
   const spendOk = spendCoverageRatio >= 0.98;
-  const convOk = conversionCoverageRatio === null || conversionCoverageRatio >= 0.98;
+  const convOk = hasPositiveAccountConversions
+    ? conversionCoverageRatio !== null && conversionCoverageRatio >= 0.98
+    : true;
   const coverageComplete = spendOk && convOk && !input.paginationIncomplete;
   return {
     spendCoverageRatio,
@@ -1274,9 +1278,24 @@ async function syncZernioMetaToWarehouse(
         level: "ad",
         fields:
           "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-        datePreset: typeof rangeArgs.datePreset === "string" ? rangeArgs.datePreset : undefined,
-        fromDate: typeof rangeArgs.fromDate === "string" ? rangeArgs.fromDate : undefined,
-        toDate: typeof rangeArgs.toDate === "string" ? rangeArgs.toDate : undefined,
+        datePreset:
+          typeof rangeArgs.datePreset === "string"
+            ? rangeArgs.datePreset
+            : typeof (rangeArgs as Record<string, unknown>).date_preset === "string"
+              ? String((rangeArgs as Record<string, unknown>).date_preset)
+              : undefined,
+        fromDate:
+          typeof rangeArgs.fromDate === "string"
+            ? rangeArgs.fromDate
+            : typeof (rangeArgs as Record<string, unknown>).from_date === "string"
+              ? String((rangeArgs as Record<string, unknown>).from_date)
+              : undefined,
+        toDate:
+          typeof rangeArgs.toDate === "string"
+            ? rangeArgs.toDate
+            : typeof (rangeArgs as Record<string, unknown>).to_date === "string"
+              ? String((rangeArgs as Record<string, unknown>).to_date)
+              : undefined,
         windows: requestedWindows,
       });
       const created = await callZernioOp(
