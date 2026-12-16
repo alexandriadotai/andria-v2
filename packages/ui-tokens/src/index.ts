@@ -535,4 +535,3 @@ export function renderTokensCss(): string {
     renderBlock('[data-theme="light"]', "light", webLightTokens),
   ].join("\n\n")}\n`;
 }
-export { iconRoles } from "./icons.js";
