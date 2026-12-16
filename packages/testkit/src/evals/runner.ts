@@ -756,6 +756,7 @@ export async function runTrial(
       };
     };
     let settingsBefore = EMPTY_SETTINGS;
+    let finalStepStart = 0;
     for (const [stepIndex, step] of scenario.steps.entries()) {
       stepFirstCall[stepIndex] =
         "createdIntro" in step
@@ -764,7 +765,10 @@ export async function runTrial(
       // Each step waits for its run to finish, so a wake's shifted clock ends with its step.
       clockShiftMs = 0;
       if (Date.now() >= deadline) throw new EvalFailure("incomplete", "Trial time budget exceeded");
-      if (stepIndex === scenario.steps.length - 1) settingsBefore = await settingsSnapshot();
+      if (stepIndex === scenario.steps.length - 1) {
+        settingsBefore = await settingsSnapshot();
+        finalStepStart = messaging.sent.length;
+      }
       if ("advanceDays" in step) {
         advancedMs += step.advanceDays * 86_400_000;
         continue;
@@ -1446,6 +1450,7 @@ export async function runTrial(
       settingsBefore,
       messaging: {
         originThreadId: messagingOriginThreadId,
+        finalStepStart,
         outbound: structuredClone(messaging.sent),
       },
     };

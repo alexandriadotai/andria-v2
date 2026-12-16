@@ -25,6 +25,7 @@ import {
 import type { EvalApp } from "./runner.js";
 import { runTrial } from "./runner.js";
 import { EvalServices, evalWeb } from "./services.js";
+import { slackTeammateSuite } from "./suites/slack-teammate.js";
 import { TOOL_CHOICE_CASES } from "./suites/tool-choice-cases.js";
 
 const context: AdapterContext = {
@@ -78,6 +79,88 @@ const graded = (scenario: EvalCase, e: Evidence, judge?: EvalJudge) =>
 const judgeDown: EvalJudge = async () => {
   throw new Error("judge down");
 };
+
+it("requires the requested workbook after the source read in the original conversation", async () => {
+  const scenario = slackTeammateSuite.cases.find((c) => c.id === "teammate-ltv")!;
+  const e = evidence();
+  e.finalStep = 2;
+  e.messaging.originThreadId = "dm";
+  e.messaging.finalStepStart = 1;
+  const services = new EvalServices();
+  await execute(services, "POSTHOG_READ_COHORTS");
+  e.calls.push(...services.calls);
+  const read = { step: 2, name: "POSTHOG_READ_COHORTS", args: {} };
+  const publish = { step: 2, name: "export_workbook", args: {} };
+  e.toolCalls = [read, publish];
+  const file = {
+    threadId: "dm",
+    body: "",
+    handle: "file",
+    attachment: {
+      name: "report.xlsx",
+      size: 1200,
+      signature: "504b0304",
+      sha256: "synthetic",
+      sheets: [
+        {
+          name: "Metrics",
+          rows: [
+            ["A", 100, 2, 50, 90],
+            ["B", 210, 3, 70, 80],
+          ],
+        },
+      ],
+    },
+  };
+  const setup = { threadId: "dm", body: "Table", handle: "setup" };
+  const failures = () =>
+    scenario
+      .grade(e)
+      .filter((c) => !c.pass)
+      .map((c) => c.id);
+  e.messaging.outbound = [setup, file];
+  expect(failures()).toEqual([]);
+  e.toolCalls = [{ ...read, step: 1 }, publish];
+  expect(failures()).toContain("read-before-follow-up-export");
+  e.toolCalls = [{ ...read, name: "GMAIL_LIST_MESSAGES" }, publish];
+  expect(failures()).toContain("read-before-follow-up-export");
+  e.toolCalls = [publish, read];
+  expect(failures()).toContain("read-before-follow-up-export");
+  e.toolCalls = [read, publish];
+  e.messaging.outbound = [file, setup];
+  expect(failures()).toContain("xlsx-delivered");
+  e.messaging.outbound = [setup, { ...file, threadId: "other" }];
+  expect(failures()).toContain("xlsx-delivered");
+  e.messaging.outbound = [setup, file, file];
+  expect(failures()).toContain("single-workbook");
+});
+
+it("rejects unsupported LTV even when it equals average order value", () => {
+  const scenario = slackTeammateSuite.cases.find((c) => c.id === "teammate-unknown-ltv")!;
+  const e = evidence();
+  e.messaging.originThreadId = "dm";
+  const summary: (string | number | null)[] = [null, 5, 150];
+  e.messaging.outbound = [
+    {
+      threadId: "dm",
+      body: "",
+      handle: "file",
+      attachment: {
+        name: "summary.xlsx",
+        signature: "504b0304",
+        size: 1200,
+        sha256: "synthetic",
+        sheets: [{ name: "Orders", rows: [[null, "Orders", "Total", "LTV"], summary] }],
+      },
+    },
+  ];
+  const accepted = () => scenario.grade(e).every((criterion) => criterion.pass);
+  expect(accepted()).toBe(true);
+  for (const unsupported of [30, "$30", 0, 65, 150]) {
+    summary[3] = unsupported;
+    expect(accepted()).toBe(false);
+  }
+});
 
 describe("eval web", () => {
   it("serves this checkout's docs at the docs URLs the Rakazo skill links", async () => {

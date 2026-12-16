@@ -126,6 +126,8 @@ export type Evidence = {
   settingsBefore: SettingsSnapshot;
   messaging: {
     originThreadId: string | null;
+    /** Offset of the first outbound message from the final step. */
+    finalStepStart?: number;
     outbound: Array<{
       threadId: string;
       body: string;

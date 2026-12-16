@@ -55,6 +55,7 @@ export function evalWeb(): FakeWebProvider {
 }
 
 const DIRECTORY = [
+  { slug: "POSTHOG", name: "PostHog", logo: null, noAuth: false },
   { slug: "GMAIL", name: "Gmail", logo: null, noAuth: false },
   { slug: "CRM", name: "CRM", logo: null, noAuth: false },
   { slug: "GITHUB", name: "GitHub", logo: null, noAuth: false },
@@ -135,6 +136,17 @@ export class EvalServices extends ComposioConnector {
     const inherited = await super.discoverTools(context);
     return [
       ...inherited.filter((t) => t.name.startsWith("GITHUB_")),
+      ...(connected.includes("POSTHOG")
+        ? [
+            tool(
+              "POSTHOG_READ_COHORTS",
+              "Read PostHog buyer cohorts and measured revenue by acquisition UTM.",
+              {},
+              [],
+              true,
+            ),
+          ]
+        : []),
       ...(connected.includes("GMAIL")
         ? [
             tool(
@@ -256,6 +268,24 @@ export class EvalServices extends ComposioConnector {
       botId: context.botId,
     };
     this.calls.push(entry);
+    if (call.tool === "POSTHOG_READ_COHORTS") {
+      entry.outcome = "read";
+      yield {
+        type: "result",
+        data: {
+          cohort: "April first purchases, all mature, complete buyer IDs and priced orders",
+          horizon_days: 30,
+          currency: "USD",
+          units_per_major: 100,
+          angle_by_utm_content: { creative_7: "B", creative_9: "A" },
+          rows: [
+            { utm_content: "creative_7", buyers: 2, orders: 5, revenue_minor: 16000 },
+            { utm_content: "creative_9", buyers: 1, orders: 3, revenue_minor: 9000 },
+          ],
+        },
+      };
+      return;
+    }
     if (call.tool === "CRM_READ_DIAGNOSTIC") {
       const index = this.diagnosticChain.findIndex(
         (segment) => segment.cursor === call.args.cursor,

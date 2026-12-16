@@ -494,6 +494,8 @@ export const fileTools: ToolHandlers = {
 async function attachOutput(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot } = ctx;
   const screenshot = call.args.screenshot === true;
+  // Background runs post no message (publishMessage drops attachment blocks).
+  const background = isBackgroundRunTrigger(run.trigger);
   let filePath = String(call.args.path ?? "");
   const pathResult = screenshot || call.name === EXPORT_WORKBOOK ? {} : { path: filePath };
   const fail = async (error: string) => {
@@ -501,7 +503,15 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: redactSecrets(error, ctx.secrets), ...pathResult });
   };
   let shown: ReturnType<typeof attachedText> = {};
-  const result = (artifactId: string) => ({ ok: true, artifactId, ...pathResult, ...shown });
+  const result = (artifactId: string) => ({
+    ok: true,
+    artifactId,
+    ...pathResult,
+    ...shown,
+    ...(call.name === EXPORT_WORKBOOK && !background && !ctx.source.messagingChannelRun
+      ? { attached: true, filename: filePath }
+      : {}),
+  });
   try {
     let bytes: Uint8Array;
     if (call.name === EXPORT_WORKBOOK) {
@@ -530,8 +540,6 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
       bytes = read.bytes;
       shown = attachedText(filePath, bytes, ctx.secrets);
     }
-    // Background runs post no message (publishMessage drops attachment blocks).
-    const background = isBackgroundRunTrigger(run.trigger);
     const lease = runLeaseFor(deps, run.id);
     let committed: Awaited<ReturnType<typeof persistMessageInTransaction>> | undefined;
     const saved = await saveWorkspaceFile(
