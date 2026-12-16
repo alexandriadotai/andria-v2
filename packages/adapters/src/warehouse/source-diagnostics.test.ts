@@ -14,6 +14,11 @@ describe("source diagnostics", () => {
       retryable: false,
       requiresUserReconnect: true,
     });
+    expect(classifySourceError(new Error("PostHog HogQL HTTP 401"))).toEqual({
+      code: "auth_expired",
+      retryable: false,
+      requiresUserReconnect: false,
+    });
     expect(classifySourceError(new Error("PostHog HogQL HTTP 403 permission_denied"))).toEqual({
       code: "permission_denied",
       retryable: false,

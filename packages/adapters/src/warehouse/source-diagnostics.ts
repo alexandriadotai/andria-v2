@@ -41,12 +41,16 @@ export function classifySourceError(error: unknown): SourceErrorClassification {
   if (
     message.includes("reauthoriz") ||
     message.includes("reconnect") ||
-    message.includes("authorization expired") ||
+    message.includes("authorization expired")
+  ) {
+    return { code: "auth_expired", retryable: false, requiresUserReconnect: true };
+  }
+  if (
     message.includes("invalid_token") ||
     message.includes("http 401") ||
     message.includes("authentication_failed")
   ) {
-    return { code: "auth_expired", retryable: false, requiresUserReconnect: true };
+    return { code: "auth_expired", retryable: false, requiresUserReconnect: false };
   }
   if (
     message.includes("permission_denied") ||
