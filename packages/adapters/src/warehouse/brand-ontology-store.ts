@@ -56,9 +56,11 @@ function withOntologyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = ontologyLocks.get(key) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   ontologyLocks.set(key, next);
-  void next.finally(() => {
-    if (ontologyLocks.get(key) === next) ontologyLocks.delete(key);
-  });
+  void next
+    .finally(() => {
+      if (ontologyLocks.get(key) === next) ontologyLocks.delete(key);
+    })
+    .catch(() => undefined);
   return next;
 }
 

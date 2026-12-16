@@ -1387,7 +1387,7 @@ async function syncZernioMetaToWarehouse(
     primaryConversionAction: calibratedMetaAction,
     canonicalAngles: brandOntology.canonicalAngles,
   };
-  for (const { assetKey, asset } of uniqueAssets) {
+  for (const { assetKey, asset } of batchPool) {
     enrichmentCache.set(
       assetKey,
       enrichCreativeAsset(asset, {
