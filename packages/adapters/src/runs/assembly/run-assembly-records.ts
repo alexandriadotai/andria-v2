@@ -62,6 +62,7 @@ import {
   loadRunCodeRedactions,
   loadRunLoginRedactions,
 } from "../../secrets/bot-secrets.js";
+import { linkedReplyIdentity } from "../../threads/linked-chat-thread.js";
 import { listAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { PausedTurnModelUnlistedError } from "../lifecycle/run-lifecycle.js";
@@ -414,6 +415,15 @@ export async function loadRunRecords(
       : Promise.resolve(null),
     privateMemberOfRun(deps.prisma, run, thread),
   ]);
+  const relayedReply =
+    peerMessage?.repliesToRequest && !thread.externalConversationId
+      ? await linkedReplyIdentity(deps.prisma, {
+          botId: run.botId,
+          userId: run.userId,
+          bot,
+          thread,
+        })
+      : undefined;
   const memberComputer = privateMemberUserId
     ? await privateChatComputer(deps.prisma, bot, privateMemberUserId)
     : undefined;
@@ -431,7 +441,7 @@ export async function loadRunRecords(
     replyProvider: source?.intact
       ? (sourceBlocks?.find((block) => block.kind === "channel_message")?.provider ??
         messagingSource?.clientNonce?.split(":", 2)[1])
-      : undefined,
+      : relayedReply?.provider,
     channelId,
     messagingChannelRun,
     unknownChannelSourceId,

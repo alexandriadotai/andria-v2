@@ -32,6 +32,7 @@ import {
   resolveRuntimeModel,
   thinkingLevelFor,
 } from "../../runtime/pi/pi-runtime-models.js";
+import { linkedReplyIdentity } from "../../threads/linked-chat-thread.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   dockerComputerToolInstruction,
@@ -604,6 +605,39 @@ describe("run workspace checkpoint", () => {
 });
 
 describe("run tool selection", () => {
+  it.each([
+    ["shared", null, "slack", true],
+    ["shared", null, "telegram", false],
+    ["private", "owner", "slack", true],
+    ["private", null, "slack", false],
+    ["private", "other", "slack", false],
+  ] as const)(
+    "selects relay tools for a linked %s chat (%s, %s)",
+    async (conversationMode, memberUserId, provider, enabled) => {
+      const prisma = {
+        messagingIdentity: {
+          findUnique: async () => ({ userId: memberUserId ?? "owner", provider }),
+        },
+      } as unknown as PrismaClient;
+      const identity = await linkedReplyIdentity(prisma, {
+        botId: "bot",
+        userId: "owner",
+        bot: { conversationMode },
+        thread: { memberUserId },
+      });
+      const tools = selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        pageBrowserAllowed: true,
+        groupId: null,
+        trigger: "bot_message",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        replyProvider: identity?.provider,
+      });
+      for (const name of ["prepare_reply_chart", "prepare_reply_actions"])
+        expect(tools.some((tool) => tool.name === name)).toBe(enabled);
+    },
+  );
   it.each(["slack", "telegram", "whatsapp", undefined])(
     "offers structured replies only for supported delivery (%s)",
     (replyProvider) => {
