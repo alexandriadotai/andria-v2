@@ -275,7 +275,7 @@ export async function paginateZernioInsights(options: {
   const baseDelay = options.retryDelayMs ?? 300;
   const keyFn =
     options.keyFn ??
-    ((r, idx) => String(r.ad_id ?? r.adId ?? r.adset_id ?? r.campaign_id ?? r.id ?? `row_${idx}`));
+    ((r, idx) => String(r.ad_id ?? r.adId ?? r.id ?? r.adset_id ?? r.campaign_id ?? `row_${idx}`));
 
   const byKey = new Map<string, Record<string, unknown>>();
   const seenCursors = new Set<string>();
@@ -1182,7 +1182,15 @@ async function syncZernioMetaToWarehouse(
     windows: readonly string[] = requestedWindows,
   ): Promise<unknown> => {
     const outbound = buildZernioInsightsQueryArgs(args, windows);
-    return callZernioOp("ad_insights_query_ad_insights", directInsightsId, outbound, label);
+    try {
+      return await callZernioOp("ad_insights_query_ad_insights", directInsightsId, outbound, label);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (windows.length > 0 && /attribution|invalid.*param|400/i.test(msg)) {
+        return callZernioOp("ad_insights_query_ad_insights", directInsightsId, args, label);
+      }
+      throw err;
+    }
   };
 
   const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
@@ -1353,7 +1361,7 @@ async function syncZernioMetaToWarehouse(
   const acctSpendCheck = accountTotalRows.reduce((s, r) => s + asNumber(r.spend), 0);
   const initialAdSpend = adRawRows.reduce((s, r) => s + asNumber(r.spend), 0);
   let allAdRawRows = adRawRows;
-  if (acctSpendCheck > 0 && initialAdSpend / acctSpendCheck < 0.95) {
+  if (paginationIncomplete || (acctSpendCheck > 0 && initialAdSpend / acctSpendCheck < 0.98)) {
     const campMap = new Map<string, { id: string; spend: number }>();
     let campCursor: string | undefined;
     for (let cp = 0; cp < 10; cp++) {
@@ -1710,7 +1718,7 @@ async function syncZernioMetaToWarehouse(
     spendingAdsCount: adRows.filter((r) => r.spend > 0).length,
     pagesFetched: adPagesFetched,
   });
-  const coverageComplete = evalD.spendCoverageRatio >= 0.95;
+  const coverageComplete = evalD.spendCoverageRatio >= 0.95 && (!paginationIncomplete || evalD.spendCoverageRatio >= 0.99);
   for (const row of accountTotalRows) {
     (row as Record<string, unknown>).ad_level_spend_captured = Math.round(totalAdLevelSpend * 100) / 100;
     (row as Record<string, unknown>).spend_coverage_ratio = evalD.spendCoverageRatio;
