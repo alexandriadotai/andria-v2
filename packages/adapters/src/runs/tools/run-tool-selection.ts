@@ -243,6 +243,8 @@ export function selectBuiltinToolsForRun(options: {
   /** The name of the deployment's credential proxy, when it has one. */
   credentialProxy?: string;
   messagingChannelRun: boolean;
+  /** Allows Space-scoped shared tools (routines, skills, collections, boards, ontology) in a shared messaging channel while keeping private owner memory excluded. */
+  spaceScopedToolsAllowed?: boolean;
   /** Hanging up is only offered to a turn the caller spoke on a live call. */
   voiceCall?: boolean;
   /** Built-in names this bot turned off. Unknown names are ignored. */
@@ -320,6 +322,7 @@ export function selectBuiltinToolsForRun(options: {
       ((options.trigger !== BACKGROUND_HELPER_TRIGGER && options.replyProvider === "slack") ||
         !["prepare_reply_chart", "prepare_reply_actions"].includes(tool.name)) &&
       (ownChatRun ||
+        Boolean(options.spaceScopedToolsAllowed) ||
         !["correct_brand_classification", "set_brand_metric_definition"].includes(tool.name)) &&
       (options.computerAvailable !== false || !COMPUTER_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
@@ -379,25 +382,26 @@ export function selectBuiltinToolsForRun(options: {
       (options.teamChatCapabilities?.deleteOwnMessage || tool.name !== DELETE_TEAM_CHAT_MESSAGE) &&
       (options.memoryArchiveAvailable || tool.name !== "read_memory_archive") &&
       (!options.messagingChannelRun ||
-        (!SCHEDULE_TOOL_NAMES.has(tool.name) &&
-          !SKILL_TOOL_NAMES.has(tool.name) &&
-          !COLLECTION_TOOL_NAMES.has(tool.name) &&
-          ![
-            "remember",
-            "read_memory_archive",
-            "delete_shared_memory",
-            "suggest_team_learning",
-            "remove_mcp_server",
-            "save_memory",
-            "recall_memory",
-            "forget_memory",
-            "reflect_memory",
-            "task_catalog",
-            "board_tickets",
-            "workspace_calendar",
-          ].includes(tool.name) &&
+        (![
+          "remember",
+          "read_memory_archive",
+          "delete_shared_memory",
+          "remove_mcp_server",
+          "save_memory",
+          "recall_memory",
+          "forget_memory",
+          "reflect_memory",
+          "task_catalog",
+          "workspace_calendar",
+        ].includes(tool.name) &&
           !tool.name.startsWith("scratchpad_") &&
-          !tool.name.startsWith("ticket_"))),
+          (Boolean(options.spaceScopedToolsAllowed) ||
+            (!SCHEDULE_TOOL_NAMES.has(tool.name) &&
+              !SKILL_TOOL_NAMES.has(tool.name) &&
+              !COLLECTION_TOOL_NAMES.has(tool.name) &&
+              tool.name !== "suggest_team_learning" &&
+              tool.name !== "board_tickets" &&
+              !tool.name.startsWith("ticket_"))))),
   );
   const routed =
     options.hasTeammates !== false && offered.some((tool) => tool.name === "create_child_routine")
