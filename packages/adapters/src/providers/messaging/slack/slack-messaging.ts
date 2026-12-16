@@ -222,7 +222,7 @@ export const slackMessaging = defineMessagingPlatform({
             );
             let uploadedExecutiveChart = false;
             const executiveSpec = extractExecutiveVisualSpecFromBody(bodyText, presentation?.chart);
-            if (executiveSpec && env.slackBotToken) {
+            if (executiveSpec && env.slackBotToken && !broadcastReply.getStore()) {
               const uploadRes = await bestEffort(
                 "Upload reply chart",
                 (async () => {
@@ -322,12 +322,16 @@ export const slackMessaging = defineMessagingPlatform({
         );
         return { id: sent.id };
       },
-      postBroadcast: async (threadId, message) => {
+      postBroadcast: async (threadId, message, presentation) => {
         const slack = slackClient();
         if (!slack.decodeThreadId(threadId).threadTs)
           throw new SlackRequestError("Only a thread reply can be broadcast");
         // The adapter's own post resolves mentions and formats the message as any reply.
-        const sent = await broadcastReply.run(true, () => slack.postMessage(threadId, message));
+        const sent = await broadcastReply.run(true, () =>
+          presentation
+            ? richReply.run(presentation, () => slack.postMessage(threadId, message))
+            : slack.postMessage(threadId, message),
+        );
         return { id: typeof sent.id === "string" ? sent.id : "" };
       },
       getMessageLink: async (threadId, handle) => {

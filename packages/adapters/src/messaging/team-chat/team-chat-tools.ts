@@ -4,7 +4,7 @@ import type {
   MessagingPlatformDescriptor,
   MessagingSurface,
 } from "@rakazo/adapter-kit";
-import { BOT_MESSAGE_MAX_HOPS, deadlineSignal, redactSecrets } from "@rakazo/core";
+import { BOT_MESSAGE_MAX_HOPS, containsSecret, deadlineSignal, redactSecrets } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import type { RunContext } from "../../runs/assembly/run-context.js";
@@ -447,6 +447,13 @@ async function broadcastReply(ctx: RunContext, call: ToolCall) {
     return prior;
   }
   const { conversation, surface } = scope;
+  const includeChart = input.success && input.data.includeChart;
+  const chart = includeChart ? ctx.state.presentation?.chart : undefined;
+  if (
+    includeChart &&
+    (!chart || conversation.provider !== "slack" || containsSecret(chart, ctx.secrets))
+  )
+    return call.finish({ error: "No shareable chart prepared for this conversation." });
   const threadId = resolveMessagingThreadId(conversation.conversationId, replyThreadId);
   const key = `${teamChatBroadcastKeyPrefix(conversation.id, ctx.run.id)}${call.effectKey}`;
   const parts = splitOutboundBody(scope.outbound, message);
@@ -470,7 +477,13 @@ async function broadcastReply(ctx: RunContext, call: ToolCall) {
     let result: Awaited<ReturnType<MessagingSurface["sendToThread"]>>;
     try {
       result = await surface.sendToThread(
-        { threadId, body, idempotencyKey, broadcastToChannel: index === 0 },
+        {
+          threadId,
+          body,
+          idempotencyKey,
+          broadcastToChannel: index === 0,
+          ...(index === 0 && chart ? { presentation: { chart } } : {}),
+        },
         adapterContext(ctx, BROADCAST_TEAM_CHAT_REPLY),
       );
     } catch (error) {

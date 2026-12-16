@@ -213,6 +213,14 @@ export async function replayWarehouseTurn(
       "andria_governed_act:review",
     );
     expect(png?.subarray(1, 4).toString()).toBe("PNG");
+    await surface.sendToThread(
+      { threadId, body, broadcastToChannel: true, presentation: { chart: presentation.chart } },
+      context,
+    );
+    expect(posts[1]).toMatchObject({
+      reply_broadcast: true,
+      blocks: expect.arrayContaining([expect.objectContaining({ type: "image" })]),
+    });
     if (dir && png) {
       const save = (name: string, value: unknown) =>
         writeFile(join(dir, `${name}.json`), JSON.stringify(value, null, 2));

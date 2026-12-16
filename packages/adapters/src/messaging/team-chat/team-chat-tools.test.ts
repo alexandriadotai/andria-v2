@@ -330,6 +330,18 @@ beforeEach(() => {
 });
 
 describe(BROADCAST_TEAM_CHAT_REPLY, () => {
+  it("shares only the requested chart on the first broadcast part", async () => {
+    const chart = { type: "line", title: "Trend", labels: ["A", "B"], values: [1, 2] };
+    const state = {
+      presentation: { chart, buttons: { routine: { cadence: "daily", prompt: "private" } } },
+    };
+    await call(
+      BROADCAST_TEAM_CHAT_REPLY,
+      { message: "Shipped it all today", includeChart: true },
+      { state },
+    );
+    expect(sends.map((send) => send.presentation)).toEqual([{ chart }, undefined]);
+  });
   it("shows only the first part in the channel, records every part, and links the reply", async () => {
     const result = await call(BROADCAST_TEAM_CHAT_REPLY, { message: "Shipped it all today" });
 

@@ -9,6 +9,7 @@ export const DELETE_TEAM_CHAT_MESSAGE = "delete_team_chat_message";
 const BROADCAST_MAX_LENGTH = 12_000;
 
 export const broadcastTeamChatReplyArgs = z.object({
+  includeChart: z.boolean().optional(),
   message: z.string().trim().min(1).max(BROADCAST_MAX_LENGTH),
 });
 
@@ -19,7 +20,7 @@ export const teamChatMessageArgs = z.object({
 const broadcastTeamChatReplyTool: ConnectorTool = {
   name: BROADCAST_TEAM_CHAT_REPLY,
   description:
-    "Post your reply in this thread and in its channel, only when asked to share it there. Then reply NO_RESPONSE unless more is needed.",
+    "Post your reply in this thread and in its channel, only when asked to share it there. Set includeChart only when asked to share the chart, after preparing it. Then reply NO_RESPONSE unless more is needed.",
   inputSchema: z.toJSONSchema(broadcastTeamChatReplyArgs, { io: "input" }),
 };
 

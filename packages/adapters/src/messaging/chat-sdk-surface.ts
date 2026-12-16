@@ -99,7 +99,11 @@ export interface MessagingPlatform extends MessagingPlatformDescriptor {
    * Posts a thread reply that also shows in the parent channel, for platforms with
    * `broadcastReply`. `threadId` is the adapter's own.
    */
-  postBroadcast?: (threadId: string, message: string | PostableMarkdown) => Promise<{ id: string }>;
+  postBroadcast?: (
+    threadId: string,
+    message: string | PostableMarkdown,
+    presentation?: MessagingSendRequest["presentation"],
+  ) => Promise<{ id: string }>;
   /** A link that opens a message, for platforms with `messageLinks`; null when none is found. */
   getMessageLink?: (threadId: string, handle: string) => Promise<string | null>;
   /**
@@ -402,7 +406,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       }
       const postOnce = mounted.platform.postOnce;
       const sent = request.broadcastToChannel
-        ? await postBroadcast!(threadId, text)
+        ? await postBroadcast!(threadId, text, request.presentation)
         : request.presentation && !attachment && mounted.platform.postPresentation
           ? await mounted.platform.postPresentation(threadId, request.body, request.presentation)
           : mounted.platform.provider === "slack" &&
