@@ -210,3 +210,15 @@ it("drops a checkpoint that used item tracking once item tracking is turned off"
   const resumed = fixture([tool("browser_act")]);
   expect(restoreTurnCheckpointEffects(resumed, saved.blob, model)).toBeUndefined();
 });
+
+it("keeps a prepared reply through an approval pause", async () => {
+  const paused = Object.assign(fixture([tool("browser_act")]), { deps: {}, run: {} });
+  paused.state.presentation = {
+    chart: { type: "line", title: "Trend", labels: ["A", "B"], values: [1, 2] },
+    buttons: { routine: { cadence: "daily", prompt: "check trend" } },
+  };
+  await saveTurnCheckpoint(paused, checkpoint("browser_act"));
+  const resumed = fixture([tool("browser_act")]);
+  expect(restoreTurnCheckpointEffects(resumed, saved.blob, model)).toBe(saved.blob);
+  expect(resumed.state.presentation).toEqual(paused.state.presentation);
+});
