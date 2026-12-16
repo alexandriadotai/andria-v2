@@ -1,12 +1,4 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
-import { buildSlackChartMessageBlocks, hasRichSlackFormatting, stripChartTags } from "./slack-charts";
-import {
-  extractExecutiveVisualSpecFromBody,
-  renderExecutiveChartPng,
-  uploadExecutiveChartToSlack,
-} from "./slack-executive-chart.js";
-import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status";
 import { replaceBareMentions } from "@chat-adapter/shared";
 import type { SlackAdapter } from "@chat-adapter/slack";
 import type {
@@ -14,6 +6,7 @@ import type {
   MessagingInboundMessage,
   MessagingOutbound,
 } from "@rakazo/adapter-kit";
+import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
 import type { Adapter } from "chat";
 import { convertEmojiPlaceholders } from "chat";
 import { boundInboundMarkdown } from "../../../messaging/chat-sdk-surface.js";
@@ -25,6 +18,21 @@ import {
   MESSAGING_SEND_TIMEOUT_MS,
   stringField,
 } from "../../../messaging/messaging-platform-descriptor.js";
+import type { PersistedCarouselState, PersistedCreatorCard } from "./creator-action-gate.js";
+import { andriaActionGate, evaluateCreatorDueDiligence } from "./creator-action-gate.js";
+import { slackCardBlocks } from "./slack-card.js";
+import {
+  buildSlackChartMessageBlocks,
+  hasRichSlackFormatting,
+  stripChartTags,
+} from "./slack-charts.js";
+import {
+  executiveChartSources,
+  extractExecutiveVisualSpecFromBody,
+  renderExecutiveChartPng,
+  uploadExecutiveChartToSlack,
+} from "./slack-executive-chart.js";
+import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status.js";
 
 /** What Slack supports, for both the deployment's own bot and workspace installs. */
 export const SLACK_MESSAGING_CAPABILITIES: MessagingCapabilities = {
@@ -34,6 +42,8 @@ export const SLACK_MESSAGING_CAPABILITIES: MessagingCapabilities = {
   broadcastReply: true,
   messageLinks: true,
   deleteOwnMessage: true,
+  files: true,
+  interactiveCards: true,
 };
 
 /**
@@ -143,13 +153,12 @@ export const slackMessaging = defineMessagingPlatform({
           const thinking = buildSlackThinkingStatus(question);
           const messageTs = status && SLACK_MESSAGE_TS_RE.test(status) ? status : threadTs;
           const isFirstAck = markAcked(`${channelId}:${messageTs}`);
+          let reaction: Promise<void> | undefined;
           const ops: Promise<unknown>[] = [
             setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages),
           ];
           if (isFirstAck) {
-            ops.push(
-              addReaction(threadId, messageTs, "eyes").catch(() => undefined),
-            );
+            reaction = slack.addReaction(threadId, messageTs, "eyes");
             const ackText = buildSlackQuestionAck(question);
             if (ackText) {
               ops.push(
@@ -169,15 +178,17 @@ export const slackMessaging = defineMessagingPlatform({
               );
             }
           }
-          await Promise.allSettled(ops);
+          await Promise.all([Promise.allSettled(ops), reaction]);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {
             const msgObj = typeof message === "string" ? null : asRecord(message);
+            if (Array.isArray(msgObj?.files) && msgObj.files.length)
+              return origPostMessage(threadId, message);
             const bodyText =
               typeof message === "string"
                 ? message
-                : stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "";
+                : (stringField(msgObj ?? {}, "markdown") ?? stringField(msgObj ?? {}, "raw") ?? "");
             const hasCarousel = bodyText.includes("[CREATOR_ACTION:");
             const hasRich = hasRichSlackFormatting(bodyText);
             if (!hasCarousel && !hasRich) {
@@ -192,7 +203,12 @@ export const slackMessaging = defineMessagingPlatform({
               hasCarousel && hasRich
                 ? [
                     ...buildCreatorActionBlocks(stripChartTags(bodyText)),
-                    ...buildSlackChartMessageBlocks(bodyText, chartCtx).filter((b) => b.type === "image" && typeof (b as { image_url?: unknown }).image_url === "string" && ((b as { image_url: string }).image_url.length <= 3000)),
+                    ...buildSlackChartMessageBlocks(bodyText, chartCtx).filter(
+                      (b) =>
+                        asRecord(b)?.type === "image" &&
+                        typeof (b as { image_url?: unknown }).image_url === "string" &&
+                        (b as { image_url: string }).image_url.length <= 3000,
+                    ),
                   ]
                 : hasCarousel
                   ? buildCreatorActionBlocks(bodyText)
@@ -201,26 +217,30 @@ export const slackMessaging = defineMessagingPlatform({
               /\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g,
               "$1 — $2",
             );
-            let uploadedExecutiveChart = false;
-            const executiveSpec = extractExecutiveVisualSpecFromBody(bodyText);
-            if (executiveSpec && env.slackBotToken) {
-              try {
-                const pngBuffer = await renderExecutiveChartPng(executiveSpec);
-                const uploadRes = await uploadExecutiveChartToSlack({
-                  token: env.slackBotToken,
-                  channel: channelId,
-                  threadTs,
-                  pngBuffer,
-                  title: executiveSpec.actionTitle,
-                });
-                uploadedExecutiveChart = uploadRes.ok;
-              } catch {
-                uploadedExecutiveChart = false;
+            const sources = executiveChartSources(bodyText);
+            const images = blocks.filter((b) => asRecord(b)?.type === "image");
+            const uploaded = new Set<unknown>();
+            // Preserve the existing renderer for complex series or a partial parse.
+            if (env.slackBotToken && (sources.length === 1 || sources.length === images.length)) {
+              for (const [index, source] of sources.entries()) {
+                const spec = extractExecutiveVisualSpecFromBody(source);
+                if (!spec) continue;
+                try {
+                  const pngBuffer = await renderExecutiveChartPng(spec);
+                  const result = await uploadExecutiveChartToSlack({
+                    token: env.slackBotToken,
+                    channel: channelId,
+                    threadTs,
+                    pngBuffer,
+                    title: spec.actionTitle,
+                  });
+                  if (result.ok) uploaded.add(images[index]);
+                } catch {
+                  // Keep only this image's fallback when a native upload fails.
+                }
               }
             }
-            const finalBlocks = uploadedExecutiveChart
-              ? blocks.filter((b) => b.type !== "image")
-              : blocks;
+            const finalBlocks = blocks.filter((b) => !uploaded.has(b));
             const res = await fetch("https://slack.com/api/chat.postMessage", {
               method: "POST",
               headers: {
@@ -243,7 +263,7 @@ export const slackMessaging = defineMessagingPlatform({
             await clearStatusForThread(threadId);
           }
         },
-              deleteMessage: async (threadId, messageId) => {
+        deleteMessage: async (threadId, messageId) => {
           if (!SLACK_MESSAGE_TS_RE.test(messageId))
             throw new SlackRequestError("Invalid Slack message timestamp");
           // A message already gone is what the delete asked for.
@@ -265,6 +285,27 @@ export const slackMessaging = defineMessagingPlatform({
       outbound: slackOutbound,
       capabilities: SLACK_MESSAGING_CAPABILITIES,
       adapter,
+      postCard: async (threadId, body, card) => {
+        const [, channel, thread_ts] = threadId.split(":");
+        const result = await fetch("https://slack.com/api/chat.postMessage", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + env.slackBotToken,
+            "content-type": "application/json; charset=utf-8",
+          },
+          body: JSON.stringify({
+            channel,
+            thread_ts: thread_ts || undefined,
+            text: body,
+            blocks: slackCardBlocks(body, card),
+            unfurl_links: false,
+          }),
+          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
+        });
+        const data = (await result.json()) as { ok?: boolean; ts?: string };
+        if (!result.ok || !data.ok || !data.ts) throw new Error("Slack card delivery failed");
+        return { handle: data.ts };
+      },
       postBlocks: async (channelId, text, blocks, threadTs) => {
         const res = await fetch("https://slack.com/api/chat.postMessage", {
           method: "POST",
@@ -455,7 +496,9 @@ export const creatorCarouselStore = {
 
 const DEFAULT_THUMB_BASE =
   process.env.CREATOR_THUMB_BASE_URL?.trim() ||
-  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/creator-thumbs` : "");
+  (process.env.RAILWAY_PUBLIC_DOMAIN
+    ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/creator-thumbs`
+    : "");
 
 function defaultThumbForHandle(handle: string): string {
   const clean = handle.replace(/^@/, "").trim().toLowerCase();
@@ -492,9 +535,7 @@ export function buildCreatorCarouselBlocks(state: CreatorCarouselState): unknown
             },
             ...(card.decision === "approved" ? { style: "primary" } : { style: "danger" }),
             action_id:
-              card.decision === "approved"
-                ? "creator_carousel_reject"
-                : "creator_carousel_approve",
+              card.decision === "approved" ? "creator_carousel_reject" : "creator_carousel_approve",
             value: val,
           },
         ]
@@ -555,7 +596,7 @@ export function buildCreatorCarouselBlocks(state: CreatorCarouselState): unknown
       elements: [
         {
           type: "mrkdwn",
-          text: `*Scoreboard:* Approved *${approvedCount}/5* · Rejected ${rejectedCount} · Remaining ${remainingCount} · ${state.frozen ? '🛑 LANE FROZEN (Andria, stop)' : '10-min hold · Zero outreach'}`,
+          text: `*Scoreboard:* Approved *${approvedCount}/5* · Rejected ${rejectedCount} · Remaining ${remainingCount} · ${state.frozen ? "🛑 LANE FROZEN (Andria, stop)" : "10-min hold · Zero outreach"}`,
         },
       ],
     },
@@ -583,7 +624,10 @@ function buildCreatorActionBlocks(body: string): unknown[] {
         cards.push({ handle, summary, url, imageUrl, dueDiligence: dd.verdict });
       }
     } else if (trimmed && title === "GLP-1 Creator Review" && !trimmed.startsWith("Scoreboard")) {
-      title = trimmed.replace(/^#+\s*/, "").replace(/\*/g, "").slice(0, 90);
+      title = trimmed
+        .replace(/^#+\s*/, "")
+        .replace(/\*/g, "")
+        .slice(0, 90);
     }
   }
   if (cards.length === 0) {

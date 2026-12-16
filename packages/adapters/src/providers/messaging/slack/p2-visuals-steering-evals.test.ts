@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { messageSteersRun } from "../../../../../core/src/runs/run-state.js";
+import { messageSteersRun } from "@rakazo/core";
 
 const promptFileText = fs.readFileSync(
   path.resolve("packages/core/src/messaging/messaging.prompt.ts"),

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { VisualChartSpec } from "./visual-planner.js";
 import { planVisual } from "./visual-planner.js";
 import {
   clearThreadVisualsForTest,
@@ -47,7 +48,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar on time-indexed dual-scale metrics to dual-axis combo", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Daily spend and CAC",
@@ -69,7 +70,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy horizontalBar with embedded spend labels on scale-vs-cut tradeoff to scatter", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Retargeting beats prospecting by 2x on CAC",
@@ -81,7 +82,10 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
         values: [158, 366, 1029],
         unit: "$",
       },
-      { question: "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?" },
+      {
+        question:
+          "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?",
+      },
     );
     expect(res.chosenType).toBe("scatter");
     expect(res.upgraded).toBe(true);
@@ -202,7 +206,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     );
     expect(emptyScatter.chosenType).toBe("horizontalBar");
 
-    const roasScatter = planVisual(
+    const roasScatter = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Campaign spend vs ROAS",
@@ -222,7 +226,10 @@ describe("visual-thread-state — Grok-style in-place revision without re-fetchi
 
   it("persists question + chart per thread and revises in place", () => {
     const threadId = "slack:D123:1700000000.000100";
-    recordThreadQuestion(threadId, "Which campaigns should we scale vs cut based on spend and CAC?");
+    recordThreadQuestion(
+      threadId,
+      "Which campaigns should we scale vs cut based on spend and CAC?",
+    );
     expect(getLastThreadQuestion(threadId)).toContain("scale vs cut");
 
     recordThreadVisual(threadId, {

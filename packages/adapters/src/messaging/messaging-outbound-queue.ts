@@ -5,9 +5,11 @@ import type {
   BackgroundJobAttempt,
   JobPublisher,
   MessagingOutboundAttachment,
+  MessagingSendRequest,
   MessagingSurface,
 } from "@rakazo/adapter-kit";
 import { messagingSendJob, messagingSendJobKey, RetryJobLaterError } from "@rakazo/adapter-kit";
+import { isPendingTakeoverComputer } from "@rakazo/core";
 import type { DatabaseOutage, Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   accountDeactivated,
@@ -17,6 +19,7 @@ import {
   isDatabaseUnavailable,
   runAsSystem,
   spacePaused,
+  storedMessageBlocks,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { MessagingSendError, providerOfThreadId } from "./chat-sdk-surface.js";
@@ -656,13 +659,52 @@ export class MessagingOutboundQueue {
       signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
     };
     const work = (async (): Promise<SendOutcome> => {
-      if (row.kind !== "dm") return this.sendToThread(row, context);
+      if (row.kind !== "dm") {
+        const fileId = fileArtifactId(row.idempotencyKey);
+        if (row.kind !== "team" || !fileId) return this.sendToThread(row, context);
+        if (!row.threadId || !row.sourceMessageId) return { kind: "failed" };
+        const source = await this.deps.prisma.message.findUnique({
+          where: { id: row.sourceMessageId },
+          select: {
+            id: true,
+            runId: true,
+            role: true,
+            blocks: true,
+            thread: { select: { spaceId: true, userId: true } },
+          },
+        });
+        if (
+          !source?.runId ||
+          source.role !== "bot" ||
+          !storedMessageBlocks(source).some(
+            (block) =>
+              (block.kind === "file" || block.kind === "image") && block.artifactId === fileId,
+          ) ||
+          (await accountDeactivated(this.deps.prisma, source.thread.userId))
+        )
+          return { kind: "failed" };
+        const artifact = await this.deps.prisma.artifact.findFirst({
+          where: { id: fileId, spaceId: source.thread.spaceId, runId: source.runId },
+          select: { name: true, mimeType: true, storageKey: true, userId: true },
+        });
+        if (!artifact) return { kind: "failed" };
+        attachmentName = artifact.name;
+        const scoped = { ...context, spaceId: source.thread.spaceId, userId: artifact.userId };
+        const data = await this.deps.artifacts.get(artifact.storageKey, scoped);
+        return this.sendToThread(row, scoped, {
+          name: artifact.name,
+          mimeType: artifact.mimeType,
+          data,
+        });
+      }
       const identity = row.identityId
         ? await this.deps.prisma.messagingIdentity.findUnique({ where: { id: row.identityId } })
         : null;
       // Nothing more reaches a deactivated person's chat app, including what was queued before.
       if (!identity || (await accountDeactivated(this.deps.prisma, identity.userId)))
         return { kind: "failed" };
+      context.spaceId = identity.spaceId;
+      context.userId = identity.userId;
       const platform = await this.resolvePlatform(identity.provider);
       // Reply-only platforms keep unsolicited notices (connection invites, peer confirmations)
       // in Rakazo, even when an older release or external caller queued one.
@@ -706,6 +748,50 @@ export class MessagingOutboundQueue {
         if (result.kind === "sent") await this.countOutbound(identity);
         return result;
       }
+      let card: MessagingSendRequest["card"];
+      if (
+        platform?.capabilities.interactiveCards &&
+        row.sourceMessageId &&
+        row.idempotencyKey === "msg:" + row.sourceMessageId
+      ) {
+        const source = await this.deps.prisma.message.findFirst({
+          where: { id: row.sourceMessageId, role: "bot", thread: { spaceId: identity.spaceId } },
+          select: { id: true, blocks: true },
+        });
+        if (source) {
+          const url =
+            this.deps.webOrigin &&
+            new URL(
+              "/app/" + encodeURIComponent(identity.botId) + "?m=" + encodeURIComponent(source.id),
+              this.deps.webOrigin,
+            ).href;
+          const target = { messageId: source.id, ...(url ? { url } : {}) };
+          for (const block of storedMessageBlocks(source)) {
+            if (block.kind === "app_connect" && block.status === "pending")
+              card = { kind: "app_connect", ...target };
+            if (isPendingTakeoverComputer(block)) card = { kind: "takeover", ...target };
+            if (block.kind === "ask" && block.status === "pending") {
+              if (block.input === "secret") card = { kind: "vault", ...target };
+              else if (block.approvalEffectId) {
+                const choices =
+                  block.outgoingDraft ||
+                  block.instructionUpdate ||
+                  (block.detail?.length ?? 0) > 2800
+                    ? []
+                    : (block.actions ?? [])
+                        .map((a) => a.id)
+                        .filter((id) => ["allow", "always", "deny"].includes(id));
+                card = {
+                  kind: "approval",
+                  ...target,
+                  choices,
+                  ...(block.detail ? { detail: block.detail } : {}),
+                };
+              }
+            }
+          }
+        }
+      }
       let attachment: MessagingOutboundAttachment | undefined;
       const artifactId = fileArtifactId(row.idempotencyKey);
       if (artifactId) {
@@ -730,6 +816,7 @@ export class MessagingOutboundQueue {
           body: row.body,
           idempotencyKey: row.idempotencyKey,
           ...(attachment ? { attachment } : {}),
+          ...(card ? { card } : {}),
         },
         context,
       );
@@ -751,7 +838,11 @@ export class MessagingOutboundQueue {
   }
 
   /** Group posts, the group intro, and team-chat replies go straight to their provider thread. */
-  private async sendToThread(row: LaneRow, context: AdapterContext): Promise<SendOutcome> {
+  private async sendToThread(
+    row: LaneRow,
+    context: AdapterContext,
+    attachment?: MessagingOutboundAttachment,
+  ): Promise<SendOutcome> {
     if (!row.threadId) return { kind: "failed" };
     if (row.kind === "group" || row.kind === "intro") {
       // A reply a deactivated person's bot queued for a group is not posted after all.
@@ -765,7 +856,12 @@ export class MessagingOutboundQueue {
         return { kind: "failed" };
     }
     const sent = await this.deps.messaging.sendToThread(
-      { threadId: row.threadId, body: row.body, idempotencyKey: row.idempotencyKey },
+      {
+        threadId: row.threadId,
+        body: row.body,
+        idempotencyKey: row.idempotencyKey,
+        ...(attachment ? { attachment } : {}),
+      },
       context,
     );
     return {

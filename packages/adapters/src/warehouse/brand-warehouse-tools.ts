@@ -1,14 +1,80 @@
+import { MEMORY_INDEX_PATH } from "@rakazo/contracts";
+import { isSpaceOwner } from "@rakazo/db";
+import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";
-import { saveGovernedMetricDefinition } from "./brand-ontology-store.js";
+import { saveCreativeGold, saveGovernedMetricDefinition } from "./brand-ontology-store.js";
 import { queryBrandWarehouseSql } from "./brand-warehouse.js";
-import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
 import {
+  CORRECT_CLASSIFICATION,
   QUERY_BRAND_WAREHOUSE_TOOL,
   SET_BRAND_METRIC_DEFINITION_TOOL,
   SYNC_BRAND_WAREHOUSE_TOOL,
 } from "./brand-warehouse.tool-definition.js";
+import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
+
+async function canCorrectBrand(ctx: RunContext) {
+  return (
+    ctx.source.ownerStartedRun &&
+    !ctx.source.channelId &&
+    !ctx.privateMemberUserId &&
+    ctx.run.userId === ctx.bot.userId &&
+    isSpaceOwner(ctx.deps.prisma, { spaceId: ctx.run.spaceId, userId: ctx.run.userId })
+  );
+}
 
 export const brandWarehouseToolHandlers: ToolHandlers = {
+  async [CORRECT_CLASSIFICATION](ctx, call) {
+    const { run, bot, deps, context } = ctx;
+    if (!(await canCorrectBrand(ctx)))
+      return call.finish({ error: "Only a space owner in a direct chat may correct brand data." });
+    const { source, asset_key: assetKey, dimension, expected } = call.args;
+    if (
+      typeof source !== "string" ||
+      !/^[a-z][a-z0-9_]{0,63}$/.test(source) ||
+      typeof assetKey !== "string" ||
+      !assetKey ||
+      assetKey.length > 256 ||
+      typeof expected !== "string" ||
+      (dimension !== "angle" && dimension !== "format")
+    )
+      return call.finish({ error: "Invalid creative correction." });
+    try {
+      const found = await queryBrandWarehouseSql({
+        spaceId: run.spaceId,
+        sql:
+          "SELECT asset_key FROM " +
+          source +
+          "__creative_enrichments WHERE asset_key='" +
+          assetKey.replaceAll("'", "''") +
+          "' LIMIT 1",
+      });
+      if (!found.rows.length) return call.finish({ error: "Unknown asset in this space." });
+      await saveCreativeGold(run.spaceId, { source, assetKey, dimension, expected });
+    } catch (err) {
+      return call.finish({ error: err instanceof Error ? err.message : "Correction failed" });
+    }
+    // Store a pointer so later edits cannot leave obsolete labels in the bot's memory.
+    try {
+      const owner = { scope: "bot" as const, botId: bot.id, path: MEMORY_INDEX_PATH };
+      const memory = (await deps.memory.read(owner, context)).documents[0];
+      const note =
+        "Approved creative corrections are in brand__correction_eval. Use expected as the current label.";
+      if (!memory?.content.includes(note))
+        await deps.memory.commit(
+          {
+            ...owner,
+            content: [memory?.content, note].filter(Boolean).join("\n"),
+            expectedRevision: memory?.revision ?? 0,
+            sourceRunId: run.id,
+            sourceThreadId: ctx.thread.id,
+          },
+          context,
+        );
+    } catch {
+      return call.finish({ saved: true, memoryUpdated: false });
+    }
+    return call.finish({ saved: true, memoryUpdated: true });
+  },
   async [SYNC_BRAND_WAREHOUSE_TOOL](ctx, call) {
     const args = call.args ?? {};
     const sources = Array.isArray(args.sources)
@@ -39,15 +105,20 @@ export const brandWarehouseToolHandlers: ToolHandlers = {
     }
   },
   async [SET_BRAND_METRIC_DEFINITION_TOOL](ctx, call) {
-    if (ctx.source.channelId) {
-      return call.finish({
-        error:
-          "set_brand_metric_definition is restricted to direct operator runs (not shared channels).",
-      });
-    }
+    if (!(await canCorrectBrand(ctx)))
+      return call.finish({ error: "Only a space owner in a direct chat may correct brand data." });
     const args = call.args ?? {};
     try {
+      const revenue = args.revenue_properties as Record<string, unknown> | undefined;
       const saved = await saveGovernedMetricDefinition(ctx.run.spaceId, {
+        revenueProperties: revenue
+          ? {
+              customer: String(revenue.customer ?? ""),
+              amount: String(revenue.amount ?? ""),
+              currency: String(revenue.currency ?? ""),
+              unitsPerMajor: Number(revenue.units_per_major),
+            }
+          : undefined,
         connector: String(args.connector ?? ""),
         metricName: String(args.metric_name ?? ""),
         rawAction: String(args.raw_action ?? ""),
@@ -57,7 +128,12 @@ export const brandWarehouseToolHandlers: ToolHandlers = {
       });
       return call.finish({
         saved: true,
-        mapping: saved.ontology.acquisitionMappings[String(args.connector ?? "").trim().toLowerCase()],
+        mapping:
+          saved.ontology.acquisitionMappings[
+            String(args.connector ?? "")
+              .trim()
+              .toLowerCase()
+          ],
         invalidatedTables: saved.invalidatedTables,
       });
     } catch (err) {

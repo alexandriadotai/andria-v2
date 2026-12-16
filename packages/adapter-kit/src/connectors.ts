@@ -63,6 +63,7 @@ export interface ToolBatch {
 }
 
 export interface ConnectorRoute {
+  readOnly?: boolean;
   connectorId: string;
   toolName: string;
   resourceId?: string;

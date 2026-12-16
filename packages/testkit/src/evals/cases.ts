@@ -126,7 +126,19 @@ export type Evidence = {
   settingsBefore: SettingsSnapshot;
   messaging: {
     originThreadId: string | null;
-    outbound: Array<{ threadId: string; body: string; handle: string }>;
+    outbound: Array<{
+      threadId: string;
+      body: string;
+      handle: string;
+      card?: string;
+      attachment?: {
+        name: string;
+        size: number;
+        signature: string;
+        sha256: string;
+        sheets?: unknown[];
+      };
+    }>;
   };
 };
 export type SettingsSnapshot = {

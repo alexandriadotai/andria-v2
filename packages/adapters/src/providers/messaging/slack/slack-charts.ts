@@ -5,7 +5,7 @@ import {
   extractActionButtonsSpec,
   parseActionButtonsLine,
   stripActionButtonTags,
-} from "./slack-routine-actions";
+} from "./slack-routine-actions.js";
 
 export interface SlackChartBlockContext {
   question?: string;
@@ -310,7 +310,11 @@ export function buildQuickChartUrl(spec: SlackChartSpec): string {
       : "";
   const subtitleParts = [spec.subtitle, annotationNote]
     .filter(Boolean)
-    .flatMap((part) => String(part).split(" · ").map((s) => s.trim()))
+    .flatMap((part) =>
+      String(part)
+        .split(" · ")
+        .map((s) => s.trim()),
+    )
     .filter(Boolean);
   const seenSubtitle = new Set<string>();
   const combinedSubtitle = subtitleParts
@@ -800,8 +804,8 @@ export function hasRichSlackFormatting(body: string): boolean {
 export function buildSlackChartMessageBlocks(
   body: string,
   context: SlackChartBlockContext = {},
-): unknown[] {
-  const blocks: unknown[] = [];
+): Record<string, unknown>[] {
+  const blocks: Record<string, unknown>[] = [];
   const textBuffer: string[] = [];
   let emittedTableCount = 0;
 
@@ -987,7 +991,7 @@ export function buildSlackChartMessageBlocks(
   }
   // Slack allows up to 50 blocks per message; surface truncation explicitly and keep any trailing caveat
   if (blocks.length <= 50) return blocks;
-  const lastBlock = blocks[blocks.length - 1] as { type?: string } | undefined;
+  const lastBlock = blocks[blocks.length - 1]!;
   const hasTrailingCaveat = lastBlock?.type === "context";
   const noticeBlock = {
     type: "context",

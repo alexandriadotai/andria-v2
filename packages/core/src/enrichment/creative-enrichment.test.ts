@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { compileExecutiveChartSvg } from "../plot/executive-chart-compiler.js";
 import { evaluateDataPlaneIntegrity } from "../warehouse/warehouse-evals.js";
+import type { CreativeAssetInput } from "./creative-enrichment.js";
 import {
-  type CreativeAssetInput,
   computeCreativeAssetKey,
   deriveAspectRatioFromDimensions,
   enrichCreativeAsset,
@@ -64,7 +64,10 @@ describe("3-Pillar System Evals (Eval-D, Eval-C, Executive Visual Compiler)", ()
     expect(cold.uniqueCount).toBe(200);
     expect(cold.uniqueAssets[0]!.assetKey).toBe("cid:cr_199");
 
-    const warm = selectUnenrichedUniqueAssets(ads, new Set(cold.uniqueAssets.map((u) => u.assetKey)));
+    const warm = selectUnenrichedUniqueAssets(
+      ads,
+      new Set(cold.uniqueAssets.map((u) => u.assetKey)),
+    );
     expect(warm.uniqueAssets.length).toBe(0);
   });
 
@@ -119,5 +122,13 @@ describe("3-Pillar System Evals (Eval-D, Eval-C, Executive Visual Compiler)", ()
     expect(svg).toContain("Comprehensive Labs drives 42% of conversions at $185 CAC");
     expect(svg).toContain("Target CAC: $220");
     expect(svg).toContain("100% spend coverage");
+  });
+});
+
+it("fails the format gate when evidence is missing", () => {
+  const record = enrichCreativeAsset({ adId: "empty", adName: "empty" }, {});
+  expect(evaluateCreativeEnrichment([record], { requireZeroUnknownFormat: true })).toMatchObject({
+    passed: false,
+    unknownFormatCount: 1,
   });
 });

@@ -34,6 +34,7 @@
     "test:topology": "tsx packages/testkit/src/cli/topology.ts",
     "test:canary": "tsx packages/testkit/src/cli/canary.ts",
     "test:pi": "vitest run packages/testkit/src/model-emulator.test.ts packages/testkit/src/runtime/pi-offline.test.ts",
+    "eval:teammate": "tsx packages/testkit/src/cli/evals.ts --suite andria-slack-teammate",
     "test:evals": "tsx packages/testkit/src/cli/evals.ts",
     "test:evals:compare": "tsx packages/testkit/src/evals/compare.ts",
     "test:computer-replay": "tsx packages/testkit/src/cli/computer-replay.ts",
