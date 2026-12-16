@@ -16,7 +16,12 @@ it("reconciles order totals, reports observed buyer revenue, and counts converti
         expect(sql).toContain("toFloat64OrNull(toString(properties.net_cents)) / 100");
       }
       if (label === "daily-0" || label === "utm-0") return [{ conversions: 3, total_groups: 1 }];
-      if (label === "pages-0")
+      if (label === "pages-0") {
+        // A page viewed at midnight in an existing session must not become a new entry.
+        expect(sql).toContain("GROUP BY sid HAVING minIf(timestamp, event='$pageview') >=");
+        expect(sql).toContain(
+          "FROM events WHERE (event='$pageview' OR event = 'purchase') AND timestamp <",
+        );
         return [
           {
             total_groups: 1,
@@ -26,6 +31,7 @@ it("reconciles order totals, reports observed buyer revenue, and counts converti
             orders: 3,
           },
         ];
+      }
       return [
         {
           total_groups: 1,

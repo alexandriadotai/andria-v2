@@ -78,8 +78,8 @@ export async function posthogAggregates(
   const paid = "event = '" + event + "'";
   if (!Number.isSafeInteger(days) || days < 1) throw new Error("Invalid reporting window");
   const cutoff = "toDateTime(" + Math.floor(Date.now() / 1000) + ")";
-  const period =
-    "timestamp >= " + cutoff + " - INTERVAL " + days + " DAY AND timestamp < " + cutoff;
+  const start = cutoff + " - INTERVAL " + days + " DAY";
+  const period = "timestamp >= " + start + " AND timestamp < " + cutoff;
   const utms = ["utm_source", "utm_campaign", "utm_content"]
     .map((name) => "coalesce(nullIf(properties." + name + ", ''), '(none)') AS " + name)
     .join(", ");
@@ -135,10 +135,12 @@ export async function posthogAggregates(
       FROM (
         SELECT properties.$session_id AS sid,
           argMinIf(concat('https://',domain(properties.$current_url),path(properties.$current_url)), timestamp, event='$pageview') AS entry_url,
-          countIf(${paid}) AS orders
-        FROM events WHERE (event='$pageview' OR ${paid}) AND ${period}
+          countIf(${paid} AND ${period}) AS orders
+        FROM events WHERE (event='$pageview' OR ${paid}) AND timestamp < ${cutoff}
           AND coalesce(properties.$session_id,'')!=''
-        GROUP BY sid HAVING countIf(event='$pageview')>0)
+          AND properties.$session_id IN (
+            SELECT properties.$session_id FROM events WHERE event='$pageview' AND ${period})
+        GROUP BY sid HAVING minIf(timestamp, event='$pageview') >= ${start})
       GROUP BY entry_url ORDER BY entry_url`,
       "pages",
     ),
