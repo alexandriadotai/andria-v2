@@ -225,7 +225,10 @@ export function buildSlackChartMessageBlocks(
       (Array.isArray(parsed?.labels) && parsed.labels.length > 0) ||
       (parsed?.type === "scatter" && extractScatterPoints(parsed).length > 0);
     if (parsed?.title && hasData) {
-      const planned = planVisual(parsed, { question: context.question });
+      // A prepared chart must compile identically at validation and delivery, even on another thread.
+      const planned = planVisual(parsed, {
+        question: context.presentation ? undefined : context.question,
+      });
       const compiled = planned.spec;
       if (context.threadId) {
         recordThreadVisual(context.threadId, compiled);

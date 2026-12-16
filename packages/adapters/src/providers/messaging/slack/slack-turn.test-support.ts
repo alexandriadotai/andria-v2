@@ -193,6 +193,13 @@ export async function replayWarehouseTurn(
     expect(
       await invoke("prepare_reply_chart", { chart: { ...chart, values: [1] } }),
     ).toHaveProperty("error");
+    const tooLarge = {
+      ...chart,
+      type: "bar",
+      labels: Array.from({ length: 100 }, (_, i) => `${i}-${"category".repeat(12)}`),
+      values: Array.from({ length: 100 }, (_, i) => i),
+    };
+    expect(await invoke("prepare_reply_chart", { chart: tooLarge })).toHaveProperty("error");
     expect(ctx.state.presentation).toBeUndefined();
     expect(await invoke("prepare_reply_chart", { chart })).toEqual({ prepared: true });
     expect(await invoke("prepare_reply_actions", actions)).toEqual({ prepared: true });
