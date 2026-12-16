@@ -186,7 +186,9 @@ it("reads one complete generation while replacing and invalidating tables", asyn
           const files = await readdir(
             path.join(resolveBrandWarehouseDir(scope.spaceId, baseDir), "tables", "ads"),
           );
-          expect(files.filter((name) => name.endsWith(".parquet"))).toHaveLength(2);
+          // The previous release deletes unknown *.parquet files even for preserved tables.
+          expect(files.filter((name) => name.endsWith(".parquet"))).toEqual([]);
+          expect(files.filter((name) => !name.endsWith(".meta.json"))).toHaveLength(2);
           const manifest = await getBrandWarehouseManifest(scope.spaceId, baseDir);
           expect(Object.keys(manifest.tables).sort()).toEqual([
             "ads__creative_enrichments",

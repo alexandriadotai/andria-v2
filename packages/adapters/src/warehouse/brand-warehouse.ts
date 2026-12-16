@@ -209,6 +209,9 @@ export async function getBrandWarehouseManifest(
   return readManifestFile(warehouseDir, spaceId);
 }
 
+// The previous release invalidates every unfamiliar *.parquet file, including creatives.
+const GENERATION_SUFFIX = ".parquet.gen";
+
 // A writer keeps its input beside the generation until its metadata rename commits.
 // Snapshot retired candidates *before* reading the live pointer: new generations
 // can never re-use a name, even when another process publishes during cleanup.
@@ -216,7 +219,7 @@ async function retireGenerations(dir: string, table: string) {
   const candidates = (await readdir(dir)).filter(
     (file) =>
       file.startsWith(`${table}.`) &&
-      file.endsWith(".parquet") &&
+      (file === `${table}.parquet` || file.endsWith(GENERATION_SUFFIX)) &&
       !existsSync(path.join(dir, `${file}.ndjson`)),
   );
   const meta = path.join(dir, `${table}.meta.json`);
@@ -273,7 +276,7 @@ export async function writeBrandParquetTable(input: {
   const sourceDir = path.join(warehouseDir, "tables", safeSource);
   await mkdir(sourceDir, { recursive: true });
 
-  const parquetPath = path.join(sourceDir, `${safeTable}.${randomUUID()}.parquet`);
+  const parquetPath = path.join(sourceDir, `${safeTable}.${randomUUID()}${GENERATION_SUFFIX}`);
   const ndjsonPath = `${parquetPath}.ndjson`;
   const rowsToWrite = input.rows.length > 0 ? input.rows : [{ _empty: true }];
   const ndjson = rowsToWrite.map((r) => JSON.stringify(r)).join("\n") + "\n";
