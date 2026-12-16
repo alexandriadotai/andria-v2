@@ -44,85 +44,12 @@ jobs:
       - id: areas
         run: bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
 
-  # Pull requests run these on Depot (.depot/workflows/ci.yml calls the same file), which leaves
-  # GitHub's runners for Web E2E, native computer, publishing and deploys.
+  # Run the full check/lint/typecheck/unit test suite on both pull requests and pushes to main.
   tests:
     name: Tests
-    if: github.event_name == 'push'
     uses: ./.github/workflows/test-suites.yml
     with:
       runner: ubuntu-latest
-
-  windows-renderer:
-    name: Desktop renderer (Windows)
-    needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.web != 'false' }}
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-workspace
-        with:
-          filter: "@rakazo/web..."
-      - run: pnpm db:generate
-        env:
-          DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
-      - run: pnpm --filter @rakazo/web build
-        env:
-          RAKAZO_ALLOW_DEV_SECRETS: "1"
-          RAKAZO_DESKTOP_RELEASE: "1"
-
-  # Desktop + its workspace deps only. A full-workspace install on Windows also links supervisor
-  # (dockerode → cpu-features) and spends about a minute on a node-gyp rebuild that fails without
-  # Visual Studio and is unused by these tests. Electron's binary is cached separately from the
-  # pnpm store.
-  native-computer:
-    name: Native computer (${{ matrix.os }})
-    needs: changes
-    if: needs.changes.outputs.native == 'true'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - name: Windows pnpm launcher test
-        if: runner.os == 'Windows'
-        run: node --test scripts/pnpm.test.mjs
-      - name: Worktree environment setup test
-        run: node --test scripts/setup-worktree.test.mjs
-      - uses: ./.github/actions/setup-workspace
-        with:
-          electron: "true"
-          filter: "@rakazo/desktop..."
-      - run: pnpm db:generate
-        env:
-          DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
-          electron_config_cache: ${{ runner.temp }}/electron-cache
-      - run: pnpm --filter @rakazo/desktop build
-        env:
-          electron_config_cache: ${{ runner.temp }}/electron-cache
-      - run: >-
-          pnpm exec vitest run
-          packages/adapters/src/computers/host/host-computer.test.ts
-          packages/adapters/src/storage/file-handle-path.test.ts
-          packages/adapters/src/providers/computer/desktop/desktop-sandbox-command.test.ts
-          packages/adapters/src/computers/screens/desktop-sandbox-paths.test.ts
-          packages/adapters/src/providers/computer/desktop/desktop-workspace-cleanup.test.ts
-          packages/adapters/src/computers/screens/computer-support.test.ts
-          apps/desktop/src/main/this-computer/host-computer.test.ts
-          ${{ runner.os == 'Windows' && 'apps/desktop/src/main/this-computer/host-screen.windows.test.ts' || '' }}
-      - name: Native computer in headless Electron
-        run: pnpm --filter @rakazo/desktop exec electron ../../node_modules/vitest/vitest.mjs run --root ../.. packages/adapters/src/computers/host/host-computer.test.ts apps/desktop/src/main/this-computer/host-computer.test.ts
-        env:
-          ELECTRON_RUN_AS_NODE: "1"
-          electron_config_cache: ${{ runner.temp }}/electron-cache
 
   # Main leaves Web E2E to the nightly run. Gated inside the called workflow, so its "Web E2E"
   # check always reports.

@@ -1,9 +1,5 @@
-import {
-  type ExecutiveChartDatum,
-  type ExecutiveVisualSpec,
-  compileExecutiveChartSvg,
-} from "@rakazo/core";
-import sharp from "sharp";
+import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@rakazo/core";
+import { compileExecutiveChartSvg } from "@rakazo/core";
 
 function parseNumericCell(raw: string): { value: number; prefix: string; suffix: string } | null {
   const cleaned = raw.replace(/\*\*/g, "").trim();
@@ -129,7 +125,9 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
     }
     if (metricCol < 0) continue;
 
-    const cacCol = headers.findIndex((h, hi) => hi > 0 && hi !== metricCol && /cac|cpa|roas/i.test(h));
+    const cacCol = headers.findIndex(
+      (h, hi) => hi > 0 && hi !== metricCol && /cac|cpa|roas/i.test(h),
+    );
     const parsedItems = filtered
       .map((r) => {
         const parsed = parseNumericCell(r[metricCol] ?? "");
@@ -179,6 +177,7 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
 }
 
 export async function renderExecutiveChartPng(spec: ExecutiveVisualSpec): Promise<Buffer> {
+  const { default: sharp } = await import("sharp");
   const svg = compileExecutiveChartSvg(spec);
   return sharp(Buffer.from(svg, "utf8")).png({ compressionLevel: 9 }).toBuffer();
 }

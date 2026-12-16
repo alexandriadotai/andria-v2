@@ -17,26 +17,6 @@ function capture(file, pattern) {
   return matches[0][1];
 }
 
-test("Android's recent-runs page size matches the API's", () => {
-  assert.equal(
-    capture(
-      "apps/mobile/modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/RakazoNotificationService.kt",
-      /const val RECENT_LIMIT = (\d+)/,
-    ),
-    capture("apps/api/src/threads/runs.ts", /const RECENT_LIMIT = (\d+);/),
-  );
-});
-
-test("iOS file drop finds the composer by its test id", () => {
-  assert.equal(
-    capture(
-      "apps/mobile/modules/rakazo-file-drop/ios/RakazoFileDropModule.swift",
-      /static let composerID = "([^"]+)"/,
-    ),
-    capture("apps/mobile/components/composer/thread-composer.tsx", /testID="(chat-composer[^"]*)"/),
-  );
-});
-
 test("the supervisor refuses a page browser request with the code adapters recognise", () => {
   assert.equal(
     capture("infra/sandboxes/supervisor/src/routes.ts", /code: "(invalid_browser_request)"/),

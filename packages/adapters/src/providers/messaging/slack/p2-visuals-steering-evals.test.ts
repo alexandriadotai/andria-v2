@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { messageSteersRun } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
-import { messageSteersRun } from "../../../../../core/src/runs/run-state.js";
 
 const promptFileText = fs.readFileSync(
   path.resolve("packages/core/src/messaging/messaging.prompt.ts"),
@@ -11,9 +11,9 @@ const promptFileText = fs.readFileSync(
 import { classifyQueryDifficulty } from "./model-routing.js";
 import {
   buildQuickChartUrl,
+  buildSlackChartMessageBlocks,
   computePacingSummary,
   validateVisualFidelity,
-  buildSlackChartMessageBlocks,
 } from "./slack-charts.js";
 
 describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound Honesty (E6) & Routing", () => {
@@ -182,7 +182,8 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
       '[CHART:{"type":"horizontalBar","title":"Retargeting beats prospecting by 2x on CAC","labels":["Retargeting 30D · $11.9K (7%)","Prospecting Scale · $12.4K (8%)","Prospecting Test · $7.2K (5%)"],"values":[158,366,1029],"unit":"$"}]',
     ].join("\n");
     const blocks = buildSlackChartMessageBlocks(body, {
-      question: "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?",
+      question:
+        "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?",
       threadId: "slack:D0TEST:1700000001.000100",
     }) as Array<{ type?: string; image_url?: string }>;
     const img = blocks.find((b) => b.type === "image");
@@ -199,7 +200,8 @@ describe("P2 Evals: Steering (E1), Pacing (E2), Visual Fidelity (E3), Confound H
       '[CHART:{"type":"horizontalBar","title":"Retargeting at $158 CAC crushes prospecting","subtitle":"Meta pixel · Dec 6-12 · 13 campaigns","labels":["Retargeting 30D · $11.9K (7%)","Prosp ASC Scale · $23.3K (15%)","Prosp Holiday-Dec · $7.9K (5%)","Prosp Essentials · $5.2K (3%)","Prosp Attention IA · $12.4K (8%)","Prosp Video Test · $23.8K (15%)","Prosp Static Test · $10.5K (7%)","Prosp Trybe Winners · $12.2K (8%)","Prosp Partners · $2.9K (2%)","Prosp Trybe Test · $20.2K (13%)","Holiday Bundle · $14.8K (10%)","Prosp ASC Test · $7.2K (5%)","Ryan Whitelist · $1.4K (1%)"],"values":[158,248,316,349,366,417,455,489,578,612,642,1029,999999],"unit":"$"}]',
     ].join("\n");
     const blocks = buildSlackChartMessageBlocks(body, {
-      question: "Which campaigns should we scale vs. cut based on spend and CAC from Dec 6 through Dec 12?",
+      question:
+        "Which campaigns should we scale vs. cut based on spend and CAC from Dec 6 through Dec 12?",
     }) as Array<{ type?: string; image_url?: string; text?: { text?: string } }>;
     const img = blocks.find((b) => b.type === "image");
     expect(img?.image_url).toBeTruthy();
