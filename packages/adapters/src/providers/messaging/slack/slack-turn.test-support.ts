@@ -66,11 +66,13 @@ export async function replayWarehouseTurn(
   const connector = {
     discoverTools: async () =>
       [
-        "query-run",
+        "analytics_query",
         "zernio_execute_tool",
         "ad_accounts_list_ad_accounts",
         "ad_insights_query_ad_insights",
-      ].map((name) => ({ name })),
+      ].map((name) =>
+        name === "analytics_query" ? { name, route: { toolName: "query-run" } } : { name },
+      ),
     async *execute({
       tool,
       executionId,
@@ -82,7 +84,7 @@ export async function replayWarehouseTurn(
     }) {
       calls.push(executionId);
       const payload =
-        tool === "query-run"
+        tool === "analytics_query"
           ? executionId.endsWith("-daily-0")
             ? data.daily.map((row) => ({ ...row, total_groups: data.daily.length }))
             : executionId.endsWith("-utm-0")
@@ -162,7 +164,17 @@ export async function replayWarehouseTurn(
       errors: [],
       skippedFresh: false,
     });
-    expect(await invoke(SYNC_BRAND_WAREHOUSE_TOOL, initial)).toMatchObject({ skippedFresh: true });
+    expect(await invoke(SYNC_BRAND_WAREHOUSE_TOOL, initial)).toMatchObject({
+      skippedFresh: true,
+      metricSources: [
+        {
+          connector: "posthog",
+          observedEvent: "checkout_complete",
+          confirmedEvent: "checkout_complete",
+          revenueProperties: null,
+        },
+      ],
+    });
     vi.setSystemTime(new Date("2026-01-08T00:01:00Z"));
     const rollover = await invoke(SYNC_BRAND_WAREHOUSE_TOOL, { ...initial, days: 7 });
     expect(rollover).toMatchObject({ errors: [], skippedFresh: false, windowEnd: "2026-01-08" });
