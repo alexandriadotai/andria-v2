@@ -65,6 +65,8 @@ export function extractExecutiveVisualSpecFromBody(
             : [];
       if (labels.length >= 2 && values.length === labels.length && values.every(Number.isFinite)) {
         const family = spec.type === "line" ? "line" : "ranked_bar";
+        // The fixed-size executive SVG crops longer series. Keep the inline chart instead.
+        if (chart && labels.length > (family === "line" ? 30 : 7)) return null;
         const items: ExecutiveChartDatum[] = labels.map((label, idx) => ({
           label,
           value: values[idx]!,

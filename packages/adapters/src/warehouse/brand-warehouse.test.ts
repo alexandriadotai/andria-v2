@@ -551,6 +551,16 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(evalFailed.pendingSpendPct).toBe(0.8);
   });
 
+  it.each(["line", "bar", "horizontalBar"] as const)(
+    "does not replace a full %s series with a cropped upload",
+    (type) => {
+      const count = type === "line" ? 31 : 8;
+      const values = Array.from({ length: count }, (_, i) => i + 1);
+      const chart = { type, title: "Volume", labels: values.map(String), values };
+      expect(extractExecutiveVisualSpecFromBody("", chart)).toBeNull();
+    },
+  );
+
   it("auto-extracts an ExecutiveVisualSpec from an analytical Markdown table and renders a valid 2x PNG buffer", async () => {
     const md = [
       "### Angle Performance",
