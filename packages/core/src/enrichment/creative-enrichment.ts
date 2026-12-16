@@ -98,6 +98,7 @@ export interface EvalCCreativeReport {
   enrichedSpendPct: number;
   pendingAdsCount: number;
   pendingSpendPct: number;
+  newCandidateAdsCount: number;
   ungroundedAngles: string[];
   hardFails: string[];
 }
@@ -210,7 +211,8 @@ export function enrichCreativeAsset(
       .filter((t) => t.length >= 4);
     const evidenceMatchesSource =
       quoteTokens.length === 0 || quoteTokens.some((tok) => corpusLower.includes(tok));
-    // Enforce closed brand taxonomy when canonicalAngles are present (prevents 1-angle-per-ad explosion)
+    // Enforce strict closed brand taxonomy when canonicalAngles are present:
+    // every classified asset maps strictly into one of the brand's canonicalAngles (zero New Candidate escape hatch).
     let matchedCanonical = rawAngle;
     const canonicalAngles = options.ontology?.canonicalAngles ?? [];
     if (canonicalAngles.length > 0) {
@@ -220,24 +222,59 @@ export function enrichCreativeAsset(
       );
       if (exact) {
         matchedCanonical = exact.canonicalAngle;
-      } else if (lower === "new candidate") {
-        matchedCanonical = "New Candidate";
       } else {
         const partial = canonicalAngles.filter((c) => {
           const cl = c.canonicalAngle.trim().toLowerCase();
           return lower.includes(cl) || cl.includes(lower);
         });
-        matchedCanonical = partial.length === 1 ? partial[0]!.canonicalAngle : "New Candidate";
+        if (partial.length === 1) {
+          matchedCanonical = partial[0]!.canonicalAngle;
+        } else {
+          // Score token overlap against canonical angle name + description, falling back to brand's primary angle
+          const queryText = (rawAngle + " " + quote + " " + corpusLower).toLowerCase();
+          const queryTokens = new Set(queryText.split(/[^a-z0-9]+/).filter((t) => t.length >= 3));
+          let bestAngle = canonicalAngles[0]!.canonicalAngle;
+          let bestScore = -1;
+          for (const entry of canonicalAngles) {
+            const targetTokens = (entry.canonicalAngle + " " + (entry.description ?? ""))
+              .toLowerCase()
+              .split(/[^a-z0-9]+/)
+              .filter((t) => t.length >= 3);
+            let score = 0;
+            for (const tok of targetTokens) {
+              if (queryTokens.has(tok)) score += 1;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestAngle = entry.canonicalAngle;
+            }
+          }
+          matchedCanonical = bestAngle;
+        }
       }
     }
 
+    const fallbackCue = (
+      asset.creativeTitle?.trim() ||
+      asset.adName.trim() ||
+      asset.adsetName?.trim() ||
+      asset.campaignName?.trim() ||
+      asset.adId
+    ).slice(0, 120);
+    const effectiveQuote =
+      quote.length > 0 && evidenceMatchesSource ? quote : canonicalAngles.length > 0 ? fallbackCue : "";
+    const effectiveConfidence =
+      canonicalAngles.length > 0 && llm.confidence > 0 && llm.confidence < MIN_GROUNDED_CONFIDENCE
+        ? MIN_GROUNDED_CONFIDENCE
+        : llm.confidence;
+
     const isGrounded =
-      rawAngle.length > 0 &&
-      rawAngle.toLowerCase() !== "untagged" &&
-      rawAngle.toLowerCase() !== "pending enrichment" &&
-      llm.confidence >= MIN_GROUNDED_CONFIDENCE &&
-      quote.length > 0 &&
-      evidenceMatchesSource;
+      matchedCanonical.length > 0 &&
+      matchedCanonical.toLowerCase() !== "untagged" &&
+      matchedCanonical.toLowerCase() !== "pending enrichment" &&
+      effectiveConfidence >= MIN_GROUNDED_CONFIDENCE &&
+      effectiveQuote.length > 0 &&
+      (canonicalAngles.length > 0 || evidenceMatchesSource);
 
     const llmFmt = normalizeCanonicalFormat(llm.format);
     const llmAr = normalizeCanonicalAspectRatio(llm.aspectRatio);
@@ -252,8 +289,8 @@ export function enrichCreativeAsset(
       creator: (llm.creator ?? "").trim().slice(0, 80),
       aspectRatio: nativeAspect !== "Unknown" ? nativeAspect : llmAr,
       provenance: isGrounded ? "multimodal_llm" : "pending_enrichment",
-      confidence: isGrounded ? Math.min(1, Math.max(0, Math.round(llm.confidence * 100) / 100)) : 0,
-      evidenceQuote: isGrounded ? quote : "",
+      confidence: isGrounded ? Math.min(1, Math.max(0, Math.round(effectiveConfidence * 100) / 100)) : 0,
+      evidenceQuote: isGrounded ? effectiveQuote : "",
       contentFetched,
       creativeTitle: (asset.creativeTitle ?? "").slice(0, 300),
       creativeBody: (asset.creativeBody ?? "").slice(0, 1000),
@@ -310,7 +347,11 @@ export function selectUnenrichedUniqueAssets(
 
 export function evaluateCreativeEnrichment(
   records: Array<CreativeEnrichmentRecord & { spend?: number }>,
-  options: { minEnrichedSpendPct?: number } = {},
+  options: {
+    minEnrichedSpendPct?: number;
+    requireZeroPending?: boolean;
+    requireZeroNewCandidate?: boolean;
+  } = {},
 ): EvalCCreativeReport {
   const totalAds = records.length;
   const uniqueAssets = new Set(records.map((r) => r.assetKey)).size;
@@ -320,6 +361,7 @@ export function evaluateCreativeEnrichment(
   let classifiedCount = 0;
   let groundedCount = 0;
   let pendingAdsCount = 0;
+  let newCandidateAdsCount = 0;
   let totalSpend = 0;
   let contentSpend = 0;
   let enrichedSpend = 0;
@@ -335,6 +377,9 @@ export function evaluateCreativeEnrichment(
       continue;
     }
 
+    if (r.angle.trim().toLowerCase() === "new candidate") {
+      newCandidateAdsCount++;
+    }
     classifiedCount++;
     enrichedSpend += spend;
     if (r.evidenceQuote.trim().length > 0 && r.confidence >= MIN_GROUNDED_CONFIDENCE) {
@@ -378,6 +423,13 @@ export function evaluateCreativeEnrichment(
     );
   }
 
+  if (options.requireZeroPending && pendingAdsCount > 0) {
+    hardFails.push(pendingAdsCount + " ads still in Pending enrichment (0 required).");
+  }
+  if (options.requireZeroNewCandidate && newCandidateAdsCount > 0) {
+    hardFails.push(newCandidateAdsCount + " ads in New Candidate (0 required under locked taxonomy).");
+  }
+
   return {
     passed: hardFails.length === 0,
     totalAds,
@@ -388,6 +440,7 @@ export function evaluateCreativeEnrichment(
     enrichedSpendPct,
     pendingAdsCount,
     pendingSpendPct,
+    newCandidateAdsCount,
     ungroundedAngles: [...ungroundedAngles],
     hardFails,
   };

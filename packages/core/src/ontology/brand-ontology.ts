@@ -522,7 +522,7 @@ export function evaluateBrandOntology(input: EvalOInput): EvalOReport {
     const allowed = new Set(
       input.ontology.canonicalAngles.map((a) => a.canonicalAngle.trim().toLowerCase()),
     );
-    allowed.add("new candidate");
+
     allowed.add("pending enrichment");
     for (const angle of input.assignedAngles) {
       const norm = angle.trim().toLowerCase();

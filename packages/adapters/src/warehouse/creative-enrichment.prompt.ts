@@ -6,7 +6,7 @@ export function creativeEnrichmentInstructions(): string {
     "Return ONLY one minified JSON object: {\"items\":[{\"k\":\"<assetKey>\",\"a\":\"<angle>\",\"p\":0.8,\"q\":\"<verbatim cue>\",\"h\":\"<hook>\",\"f\":\"<format>\",\"o\":\"<offer>\",\"c\":\"<creator>\",\"ar\":\"<aspectRatio>\"}]}.",
     "OMIT optional keys (h, f, o, c, ar) when unknown or empty to keep output compact. Never omit any input assetKey.",
     "Rules:",
-    "- a (angle): MUST be an exact Brand Brain canonical angle string when canonical angles are provided (or \"New Candidate\" only for a clear distinct theme). Use title, body, transcript, adName, adsetName, campaignName. NEVER put format (Talking Head, UGC, Static), aspect ratio (9x16), price ($199), creator name, or opaque codes in a. ONLY use \"Pending enrichment\" (p: 0) if ALL text fields are pure numeric IDs with zero words.",
+    "- a (angle): When Brand Brain canonical angles are provided, MUST be one of those EXACT canonical angle strings for EVERY asset. NEVER output \"New Candidate\", \"Pending enrichment\", or \"Untagged\" when canonical angles are provided — assign every ad to its closest canonical angle using title, body, transcript, adName, adsetName, campaignName, or brand positioning. NEVER put format (Talking Head, UGC, Static), aspect ratio (9x16), price ($199), creator name, or opaque codes in a.",
     "- q (evidenceQuote): 1-5 verbatim words copied directly from adName/adsetName/campaignName/title/body justifying a.",
     "- p (confidence): 0.0-1.0 (>=0.75 clear copy/concept; 0.55-0.74 inferred from ad/adset/campaign naming).",
     "- h (hook, optional): concise opening claim or hook line from the creative copy/title if clearly present.",
@@ -28,7 +28,7 @@ export function buildCreativeEnrichmentBatchPrompt(
   }
   if (ontology.length > 0) {
     parts.push(
-      "Brand Brain canonical angles (MUST choose one of these exact strings, or \"New Candidate\"):\n" +
+      "Brand Brain canonical angles (MUST choose ONE of these exact strings for EVERY asset — NEVER output New Candidate or Pending enrichment):\n" +
         ontology
           .map((t) => "- " + t.canonicalAngle + (t.description ? ": " + t.description : ""))
           .join("\n"),

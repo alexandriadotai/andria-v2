@@ -217,7 +217,7 @@ describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
     expect(evalOk.passed).toBe(true);
   });
 
-  it("enforces closed canonical angle taxonomy (mapping out-of-taxonomy LLM labels to New Candidate)", () => {
+  it("enforces strict closed canonical angle taxonomy (mapping out-of-taxonomy LLM labels into closest canonical angle with zero New Candidate)", () => {
     const ontology = {
       canonicalAngles: [
         { canonicalAngle: "Price & Value", description: "Cost vs traditional labs" },
@@ -241,6 +241,7 @@ describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
         },
       },
     );
-    expect(rec.angle).toBe("New Candidate");
+    expect(["Price & Value", "Preventive Testing", "Comprehensive Coverage"]).toContain(rec.angle);
+    expect(rec.angle).not.toBe("New Candidate");
   });
 });

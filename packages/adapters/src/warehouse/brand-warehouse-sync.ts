@@ -1886,7 +1886,7 @@ async function syncZernioMetaToWarehouse(
     const allowedSet = new Set(
       brandOntology.canonicalAngles.map((a) => a.canonicalAngle.trim().toLowerCase()),
     );
-    allowedSet.add("new candidate");
+
     const staleKeys = new Set<string>();
     for (const [k, v] of enrichmentCache.entries()) {
       if (
@@ -2079,7 +2079,11 @@ async function syncZernioMetaToWarehouse(
     hardFails: evalD.hardFails,
   });
 
-  const evalC = evaluateCreativeEnrichment(evalCRecords, { minEnrichedSpendPct: 0.95 });
+  const evalC = evaluateCreativeEnrichment(evalCRecords, {
+    minEnrichedSpendPct: 1,
+    requireZeroPending: true,
+    requireZeroNewCandidate: brandOntology.canonicalAngles.length > 0,
+  });
   getLogger().info("brand_warehouse.eval_c", {
     spaceId,
     totalAds,
@@ -2087,6 +2091,7 @@ async function syncZernioMetaToWarehouse(
     newlyClassifiedLlm: llmResults.size,
     pendingAdsCount: evalC.pendingAdsCount,
     pendingSpendPct: evalC.pendingSpendPct,
+    newCandidateAdsCount: evalC.newCandidateAdsCount,
     passed: evalC.passed,
     evidenceGroundingRate: evalC.evidenceGroundingRate,
     contentCoverageRate: evalC.contentCoverageRate,
