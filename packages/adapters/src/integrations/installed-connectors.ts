@@ -324,7 +324,7 @@ export class InstalledConnectorProvider implements ConnectorProvider {
             connectorId: "installed",
             resourceId: install.id,
             toolName: tool.name,
-            readOnly: tool.readOnly,
+            readOnly: mcpContinuationApproval(tool.name).readOnly ?? tool.readOnly,
             catalogGroup,
             appResourceUri: tool.appResourceUri,
           },
@@ -431,7 +431,9 @@ export class InstalledConnectorProvider implements ConnectorProvider {
           ...this.mcpSessionOptions(context, install),
         };
         const resolvedToolName = call.route?.toolName ?? call.tool;
-        const isReadOnlyCall = call.route?.readOnly === true;
+        const isReadOnlyCall =
+          call.route?.readOnly === true &&
+          !mcpContinuationApproval(resolvedToolName).explicitApproval;
         const runMcpWithRetry = async () => {
           let result: unknown;
           try {
