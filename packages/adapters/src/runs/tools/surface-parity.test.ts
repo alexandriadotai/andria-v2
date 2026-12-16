@@ -23,8 +23,8 @@ const SPACE_SHARED_TOOLS = [
   "set_brand_metric_definition",
   "board_tickets",
   "schedule_list",
-  "skill_list",
-  "collection_list",
+  "skill_read",
+  "collections",
   "web_fetch",
 ];
 
@@ -44,7 +44,7 @@ describe("Slack <-> Rakazo surface parity & private context isolation", () => {
 
     const nativeTools = selectBuiltinToolsForRun({
       ...base,
-      trigger: "message",
+      trigger: "user",
       messagingChannelRun: false,
     }).map((t) => t.name);
 
