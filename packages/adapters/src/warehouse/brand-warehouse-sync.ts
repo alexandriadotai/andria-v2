@@ -2298,9 +2298,13 @@ async function syncZernioMetaToWarehouse(
     );
   }
   const written = await Promise.all(writes);
+  const initialAdInsightsEntry = written.find(
+    (entry) => entry.source === "meta" && entry.table === "ad_insights",
+  );
+  const initialAdSyncedAt = initialAdInsightsEntry?.syncedAt;
 
   // Durable background drain: if the bounded synchronous pass left pending assets, keep classifying
-  // in parallel batches with per-batch JSONL checkpointing and rewrite Parquet when done.
+  // in bounded continuation passes with per-batch JSONL checkpointing until pending reaches 0 or no progress is made.
   if (remainingForBackground.length > 0 && !activeCreativeBackfillSpaces.has(spaceId)) {
     activeCreativeBackfillSpaces.add(spaceId);
     const bgAssetByKey = new Map(assetByKey);
@@ -2309,41 +2313,45 @@ async function syncZernioMetaToWarehouse(
     const bgCanonicalAngles = [...brandOntology.canonicalAngles];
     void (async () => {
       try {
-        const bgResults = await classifyUniqueCreativesWithLlm(
-          ctx,
-          remainingForBackground,
-          bgCanonicalAngles,
-          {
-            budgetMs: DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS,
-            onBatchComplete: async (batchMap) => {
-              const recs: CreativeEnrichmentRecord[] = [];
-              const batchIso = new Date().toISOString();
-              for (const [k, llm] of batchMap.entries()) {
-                const asset = bgAssetByKey.get(k);
-                if (!asset) continue;
-                const rec = enrichCreativeAsset(asset, {
-                  llmClassification: llm,
-                  ontology: closedOntology,
-                  nowIso: batchIso,
-                });
-                bgCache.set(k, rec);
-                recs.push(rec);
-              }
-              await appendCreativeEnrichmentCheckpoint(spaceId, recs);
+        let pendingQueue = [...remainingForBackground];
+        let totalClassified = 0;
+        for (let pass = 0; pass < 3 && pendingQueue.length > 0; pass++) {
+          const passResults = await classifyUniqueCreativesWithLlm(
+            ctx,
+            pendingQueue,
+            bgCanonicalAngles,
+            {
+              budgetMs: DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS,
+              onBatchComplete: async (batchMap) => {
+                const recs: CreativeEnrichmentRecord[] = [];
+                const batchIso = new Date().toISOString();
+                for (const [k, llm] of batchMap.entries()) {
+                  const asset = bgAssetByKey.get(k);
+                  if (!asset) continue;
+                  const rec = enrichCreativeAsset(asset, {
+                    llmClassification: llm,
+                    ontology: closedOntology,
+                    nowIso: batchIso,
+                  });
+                  bgCache.set(k, rec);
+                  recs.push(rec);
+                }
+                await appendCreativeEnrichmentCheckpoint(spaceId, recs);
+              },
             },
-          },
-        );
-        if (bgResults.size > 0) {
-          const doneIso = new Date().toISOString();
-          for (const { assetKey, asset } of remainingForBackground) {
-            const llm = bgResults.get(assetKey);
+          );
+          if (passResults.size === 0) break;
+          totalClassified += passResults.size;
+          const passIso = new Date().toISOString();
+          for (const { assetKey, asset } of pendingQueue) {
+            const llm = passResults.get(assetKey);
             if (!llm) continue;
             bgCache.set(
               assetKey,
               enrichCreativeAsset(asset, {
                 llmClassification: llm,
                 ontology: closedOntology,
-                nowIso: doneIso,
+                nowIso: passIso,
               }),
             );
           }
@@ -2355,6 +2363,9 @@ async function syncZernioMetaToWarehouse(
             row.format = rec.format;
             row.offer = rec.offer;
             row.creator = rec.creator;
+            if (row.aspect_ratio === "Unknown" && rec.aspectRatio !== "Unknown") {
+              row.aspect_ratio = rec.aspectRatio;
+            }
             row.angle_source = rec.provenance;
             row.angle_confidence = rec.confidence;
             row.evidence_quote = rec.evidenceQuote;
@@ -2377,7 +2388,17 @@ async function syncZernioMetaToWarehouse(
             creative_body: e.creativeBody,
             enriched_at: e.enrichedAt,
           }));
-          await Promise.all([
+          // Only update meta__ad_insights if no newer Meta sync replaced it, and preserve original syncedAt TTL
+          const currentManifest = await getBrandWarehouseManifest(spaceId);
+          const currentAdEntry = currentManifest.tables.find(
+            (t) => t.source === "meta" && t.table === "ad_insights",
+          );
+          const adTableUnchanged =
+            Boolean(initialAdSyncedAt) &&
+            currentAdEntry?.syncedAt === initialAdSyncedAt &&
+            currentAdEntry?.windowStart === windowStart &&
+            currentAdEntry?.windowEnd === windowEnd;
+          const bgWrites: Promise<BrandTableManifestEntry>[] = [
             writeBrandParquetTable({
               spaceId,
               source: "meta",
@@ -2385,23 +2406,37 @@ async function syncZernioMetaToWarehouse(
               rows: updatedEnrichRows,
               windowStart,
               windowEnd,
+              ...(initialAdSyncedAt ? { syncedAt: initialAdSyncedAt } : {}),
             }),
-            writeBrandParquetTable({
-              spaceId,
-              source: "meta",
-              table: "ad_insights",
-              rows: bgAdRows,
-              windowStart,
-              windowEnd,
-              ontologyMetricSignature: metaMetricSignature,
-            }),
-          ]);
+          ];
+          if (adTableUnchanged) {
+            bgWrites.push(
+              writeBrandParquetTable({
+                spaceId,
+                source: "meta",
+                table: "ad_insights",
+                rows: bgAdRows,
+                windowStart,
+                windowEnd,
+                ontologyMetricSignature: metaMetricSignature,
+                syncedAt: initialAdSyncedAt,
+              }),
+            );
+          }
+          await Promise.all(bgWrites);
+          pendingQueue = pendingQueue.filter(({ assetKey }) => {
+            const rec = bgCache.get(assetKey);
+            return (
+              !rec ||
+              (rec.provenance !== "multimodal_llm" && rec.provenance !== "brand_ontology_override")
+            );
+          });
         }
         getLogger().info("brand_warehouse.creative_backfill_completed", {
           spaceId,
           requested: remainingForBackground.length,
-          classified: bgResults.size,
-          remainingPending: Math.max(0, remainingForBackground.length - bgResults.size),
+          classified: totalClassified,
+          remainingPending: pendingQueue.length,
         });
       } catch (err) {
         getLogger().warn("brand_warehouse.creative_backfill_failed", {

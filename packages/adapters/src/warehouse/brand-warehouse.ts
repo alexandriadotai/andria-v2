@@ -215,6 +215,7 @@ export async function writeBrandParquetTable(input: {
   windowStart?: string;
   windowEnd?: string;
   ontologyMetricSignature?: string;
+  syncedAt?: string;
   baseDir?: string;
 }): Promise<BrandTableManifestEntry> {
   const safeSource = sanitizeSegment(input.source, "source");
@@ -263,7 +264,7 @@ export async function writeBrandParquetTable(input: {
 
   await rename(tmpParquetPath, parquetPath);
 
-  const syncedAt = new Date().toISOString();
+  const syncedAt = input.syncedAt ?? new Date().toISOString();
   const entry: BrandTableManifestEntry = {
     source: safeSource,
     table: safeTable,
