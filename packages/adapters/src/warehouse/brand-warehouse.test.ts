@@ -23,6 +23,10 @@ import {
   paginateZernioInsights,
   resolveRequestedAttributionWindows,
 } from "./brand-warehouse-sync.js";
+import {
+  extractExecutiveVisualSpecFromBody,
+  renderExecutiveChartPng,
+} from "../providers/messaging/slack/slack-executive-chart.js";
 import { runBatchedCreativeClassification } from "./creative-semantics-worker.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
@@ -486,5 +490,32 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(evalFailed.passed).toBe(false);
     expect(evalFailed.pendingAdsCount).toBe(1);
     expect(evalFailed.pendingSpendPct).toBe(0.8);
+  });
+
+  it("auto-extracts an ExecutiveVisualSpec from an analytical Markdown table and renders a valid 2x PNG buffer", async () => {
+    const md = [
+      "### Angle Performance",
+      "| Angle | Spend | Conv | CAC |",
+      "|---|---:|---:|---:|",
+      "| Price & Value | $31,990 | 83 | $385 |",
+      "| Preventive Testing | $9,648 | 18 | $536 |",
+      "| Medical Authority | $4,389 | 11 | $399 |",
+      "| **Total** | **$46,027** | **112** | **$411** |",
+    ].join("\n");
+    const spec = extractExecutiveVisualSpecFromBody(md);
+    expect(spec).not.toBeNull();
+    expect(spec!.chartFamily).toBe("ranked_bar");
+    expect(spec!.items).toHaveLength(3);
+    expect(spec!.items[0]!.label).toBe("Price & Value");
+    expect(spec!.items[0]!.value).toBe(31990);
+    expect(spec!.items[0]!.annotation).toBe("CAC $385");
+
+    const png = await renderExecutiveChartPng(spec!);
+    // PNG magic bytes: 89 50 4E 47
+    expect(png.byteLength).toBeGreaterThan(1000);
+    expect(png[0]).toBe(0x89);
+    expect(png[1]).toBe(0x50);
+    expect(png[2]).toBe(0x4e);
+    expect(png[3]).toBe(0x47);
   });
 });
