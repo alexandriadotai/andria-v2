@@ -604,6 +604,22 @@ describe("run workspace checkpoint", () => {
 });
 
 describe("run tool selection", () => {
+  it.each(["slack", "telegram", "whatsapp", undefined])(
+    "offers structured replies only for supported delivery (%s)",
+    (replyProvider) => {
+      const names = selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        pageBrowserAllowed: true,
+        groupId: null,
+        trigger: "messaging",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        replyProvider,
+      }).map((tool) => tool.name);
+      for (const name of ["prepare_reply_chart", "prepare_reply_actions"])
+        expect(names.includes(name)).toBe(replyProvider === "slack");
+    },
+  );
   it.each([
     [false, false],
     [false, true],

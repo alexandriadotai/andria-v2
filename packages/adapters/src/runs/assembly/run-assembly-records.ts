@@ -428,6 +428,10 @@ export async function loadRunRecords(
     conversationRun,
     conversationThread,
     sourceBlocks,
+    replyProvider: source?.intact
+      ? (sourceBlocks?.find((block) => block.kind === "channel_message")?.provider ??
+        messagingSource?.clientNonce?.split(":", 2)[1])
+      : undefined,
     channelId,
     messagingChannelRun,
     unknownChannelSourceId,
