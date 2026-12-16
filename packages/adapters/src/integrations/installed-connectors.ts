@@ -108,7 +108,7 @@ import {
   isUnavailableInstallCall,
   unavailableInstallError,
 } from "./installed-connector-unavailable.js";
-import { sharedReadOnlyMcpCache } from "./read-only-mcp-cache.js";
+import { ReadOnlyMcpCache } from "./read-only-mcp-cache.js";
 
 const ModelHeaderName = HeaderName.refine(
   (name) => !isSensitiveHeader(name),
@@ -193,6 +193,7 @@ type RemoteRequestPolicy = RemoteConnectorDependencies & RemoteUrlPolicy;
 export class InstalledConnectorProvider implements ConnectorProvider {
   /** Run-scoped MCP sessions, so a stateful server sees one session per run. */
   private readonly mcpSessions = new RemoteMcpSessionCache();
+  private readonly mcpReads = new ReadOnlyMcpCache();
 
   constructor(
     private readonly prisma: PrismaClient,
@@ -475,11 +476,11 @@ export class InstalledConnectorProvider implements ConnectorProvider {
           }
           return result;
         };
-        const result = await sharedReadOnlyMcpCache.execute({
+        const result = await this.mcpReads.execute({
           spaceId: context.spaceId,
           installId: install.id,
           toolName: resolvedToolName,
-          args: call.args,
+          args: [context.userId, context.runId ?? context.operationId, call.args],
           readOnly: isReadOnlyCall,
           run: runMcpWithRetry,
         });
