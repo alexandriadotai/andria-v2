@@ -204,12 +204,8 @@ x-app-environment: &app-environment # Runtime
   # Provider keys Pi reads itself when a model has no stored credential
   AI_GATEWAY_API_KEY:
   ALEXANDRIA_APP_URL:
-  ALEXANDRIA_MCP_TOKEN:
-  ALEXANDRIA_MCP_URL:
   ANDRIA_BRAND_BRAIN_DIR:
   ANDRIA_GATE_STATE_PATH:
-  ANDRIA_MCP_TOKEN:
-  ANDRIA_MCP_URL:
   ANDRIA_POSTHOG_API_KEY:
   ANDRIA_POSTHOG_HOST:
   ANDRIA_POSTHOG_PROJECT_ID:

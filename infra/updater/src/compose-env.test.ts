@@ -101,9 +101,16 @@ const NOT_PASSED: Record<string, string> = {
  * the identity provider, so the worker resolves no auth secret. Only the migrate container
  * gets the owner database login, so neither process holds one that bypasses row-level security.
  */
+// Shared lane credentials are not scoped to an individual workspace.
+const SHARED_LANE = [
+  "ALEXANDRIA_MCP_TOKEN",
+  "ALEXANDRIA_MCP_URL",
+  "ANDRIA_MCP_TOKEN",
+  "ANDRIA_MCP_URL",
+];
 const DENIED = {
-  api: ["DATABASE_MIGRATION_URL"],
-  worker: ["BETTER_AUTH_SECRET", "DATABASE_MIGRATION_URL"],
+  api: ["DATABASE_MIGRATION_URL", ...SHARED_LANE],
+  worker: ["BETTER_AUTH_SECRET", "DATABASE_MIGRATION_URL", ...SHARED_LANE],
 } as const;
 
 /** Reads a source scan cannot see: names held in constants or read by third-party SDKs. */
