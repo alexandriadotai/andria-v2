@@ -1773,13 +1773,26 @@ async function syncZernioMetaToWarehouse(
     };
   });
 
-  // Skip ONLY genuinely classified assets — never skip pending_enrichment assets so full backfill always converges
+  // Skip genuinely classified assets, while allowing closed_taxonomy_fallback records to upgrade
+  // if newly fetched creative copy/media becomes available for the same asset_key.
+  const keysWithFreshContent = new Set<string>();
+  for (const asset of creativeInputs) {
+    if (
+      asset.creativeTitle?.trim() ||
+      asset.creativeBody?.trim() ||
+      asset.creativeCta?.trim() ||
+      asset.mediaUrl?.trim()
+    ) {
+      keysWithFreshContent.add(computeCreativeAssetKey(asset));
+    }
+  }
   const classifiedKeys = new Set<string>();
   for (const [k, v] of enrichmentCache.entries()) {
     if (
       v.provenance === "multimodal_llm" ||
       v.provenance === "brand_ontology_override" ||
-      v.provenance === "closed_taxonomy_fallback"
+      (v.provenance === "closed_taxonomy_fallback" &&
+        (v.contentFetched || !keysWithFreshContent.has(k)))
     ) {
       classifiedKeys.add(k);
     }
@@ -2439,7 +2452,9 @@ async function syncZernioMetaToWarehouse(
             const rec = bgCache.get(assetKey);
             return (
               !rec ||
-              (rec.provenance !== "multimodal_llm" && rec.provenance !== "brand_ontology_override")
+              (rec.provenance !== "multimodal_llm" &&
+                rec.provenance !== "brand_ontology_override" &&
+                rec.provenance !== "closed_taxonomy_fallback")
             );
           });
         }
