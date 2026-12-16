@@ -47,7 +47,7 @@ export function mermaidSvgImage(
 }
 
 /** The subset of Mermaid's config that chat diagrams set. Plain data, so a WebView can take it too. */
-export type ChatMermaidConfig = {
+type ChatMermaidConfig = {
   startOnLoad: false;
   securityLevel: "strict";
   secure: string[];

@@ -14,8 +14,12 @@ describe("Pillar 2 & 3: Slack <3s question ack + 1-click governed actions & opt-
     expect(buildSlackQuestionAck("yes")).toBeNull();
     expect(buildSlackQuestionAck("thanks!")).toBeNull();
 
-    const ack7d = buildSlackQuestionAck("<@U0CRSBCBCP7> - whats the top performing angle for superpower over last 7 days");
-    expect(ack7d).toContain("Looking into the top performing angle for superpower over last 7 days");
+    const ack7d = buildSlackQuestionAck(
+      "<@U0CRSBCBCP7> - whats the top performing angle for superpower over last 7 days",
+    );
+    expect(ack7d).toContain(
+      "Looking into the top performing angle for superpower over last 7 days",
+    );
     expect(ack7d).not.toContain("default window");
     expect(ack7d).toContain("45–90 seconds");
 
@@ -40,7 +44,9 @@ describe("Pillar 2 & 3: Slack <3s question ack + 1-click governed actions & opt-
     const blocks = buildSlackChartMessageBlocks(md, {
       question: "whats the top performing angle for superpower over last 7 days",
     });
-    const actionsBlock = blocks.find((b) => b.type === "actions") as { elements?: Array<{ action_id: string; value: string }> } | undefined;
+    const actionsBlock = blocks.find((b) => b.type === "actions") as
+      | { elements?: Array<{ action_id: string; value: string }> }
+      | undefined;
     expect(actionsBlock?.elements?.length).toBe(2);
     expect(actionsBlock?.elements?.[0]?.action_id).toBe("andria_governed_act:pause_burners");
     expect(actionsBlock?.elements?.[1]?.action_id).toBe("andria_routine_promote:opt_in");
@@ -50,7 +56,9 @@ describe("Pillar 2 & 3: Slack <3s question ack + 1-click governed actions & opt-
     expect(actRes.gated).toBe(true);
     expect(actRes.text).toContain("Action Gate");
     expect(actRes.text).toContain("SP_Static_PriceValue_Burner");
-    const gateActions = actRes.blocks.find((b) => b.type === "actions") as { elements?: Array<{ action_id: string }> } | undefined;
+    const gateActions = actRes.blocks.find((b) => b.type === "actions") as
+      | { elements?: Array<{ action_id: string }> }
+      | undefined;
     expect(gateActions?.elements?.map((e) => e.action_id)).toEqual([
       "andria_governed_approve:pause_burners",
       "andria_governed_cancel:pause_burners",

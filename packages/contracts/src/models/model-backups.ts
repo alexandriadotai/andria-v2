@@ -3,7 +3,7 @@ import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./model-connections.js";
 import { canonicalPiProviderId } from "./model-provider.js";
 import type { ModelRoleChoice } from "./model-roles.js";
 
-export type ConnectedBackupOption = ModelBackupChoice & {
+type ConnectedBackupOption = ModelBackupChoice & {
   label: string;
   providerName: string;
   /** The connection serving it; absent for a deployment-managed model. */

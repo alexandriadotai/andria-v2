@@ -127,7 +127,7 @@ export const ReorderBotsInput = z.object({
 });
 export type ReorderBotsInput = z.infer<typeof ReorderBotsInput>;
 
-export const BOT_SECTION_NAME_MAX_LENGTH = 60;
+const BOT_SECTION_NAME_MAX_LENGTH = 60;
 export const BotSectionName = z.string().trim().min(1).max(BOT_SECTION_NAME_MAX_LENGTH);
 
 export const BotSectionSchema = z.object({

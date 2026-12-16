@@ -83,7 +83,13 @@ describe("MessagingTeamChatEmulator", () => {
     expect(emulator.platforms()).toEqual([
       {
         provider: "slack",
-        capabilities: { direct: true, groups: false, receipt: null },
+        capabilities: {
+          direct: true,
+          files: true,
+          interactiveCards: true,
+          groups: false,
+          receipt: null,
+        },
       },
     ]);
     expect(sink).toHaveBeenCalledWith(inbound);

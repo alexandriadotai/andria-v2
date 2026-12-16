@@ -28,13 +28,27 @@ function webRoutes() {
 }
 
 function mobileRoutes(folder = "") {
-  return readdirSync(new URL(`apps/mobile/app/${folder}`, repo), { withFileTypes: true }).flatMap(
-    (entry) => {
-      if (entry.isDirectory()) return mobileRoutes(`${folder}${entry.name}/`);
-      if (!entry.name.endsWith(".tsx") || entry.name.startsWith("_")) return [];
-      return [`${folder}${entry.name.slice(0, -4)}`];
-    },
-  );
+  const dir = new URL(`apps/mobile/app/${folder}`, repo);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) return mobileRoutes(`${folder}${entry.name}/`);
+    if (!entry.name.endsWith(".tsx") || entry.name.startsWith("_")) return [];
+    return [`${folder}${entry.name.slice(0, -4)}`];
+  });
+}
+
+function exactRoutes() {
+  if (!existsSync(new URL("apps/exact/app.contract", repo))) return [];
+  return [
+    ...listIn("apps/exact/app.contract", /^routes nav\n([\s\S]*?)\n\n/m, /^\s+(\w+)\s+"/gm).map(
+      (id) => `route:${id}`,
+    ),
+    ...listIn(
+      "apps/exact/src/settings/settings.contract",
+      /fn panes\(\): Pane\[\] = \[(.*)\]/,
+      /Pane\(id="([\w-]+)"/g,
+    ).map((id) => `pane:${id}`),
+  ];
 }
 
 /** Every place a client offers that the map must name, as `surface` and the place's id. */
@@ -56,16 +70,7 @@ export function readInventory() {
       ).map((id) => `panel:${id}`),
     ],
     mobile: mobileRoutes(),
-    exact: [
-      ...listIn("apps/exact/app.contract", /^routes nav\n([\s\S]*?)\n\n/m, /^\s+(\w+)\s+"/gm).map(
-        (id) => `route:${id}`,
-      ),
-      ...listIn(
-        "apps/exact/src/settings/settings.contract",
-        /fn panes\(\): Pane\[\] = \[(.*)\]/,
-        /Pane\(id="([\w-]+)"/g,
-      ).map((id) => `pane:${id}`),
-    ],
+    exact: exactRoutes(),
   };
 }
 

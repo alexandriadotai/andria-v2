@@ -77,7 +77,7 @@ export function buildPhonePairingUrl(serverOrigin: string, code: string): string
 }
 
 /** Validates raw `server` and `code` pairing parameters from a deep link or URL. */
-export function parsePhonePairingParams(
+function parsePhonePairingParams(
   rawServerInput: string,
   rawCodeInput: string,
 ): ParsedPhonePairingUrl {

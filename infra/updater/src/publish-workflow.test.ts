@@ -142,7 +142,6 @@ describe("server image publish workflow", () => {
     expect(publish?.uses).toBe("./.github/workflows/publish-server-image.yml");
     expect(publish?.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
     expect(ci.jobs["deploy-production"]?.needs).toEqual(["tests", "publish-server-image"]);
-    expect(ci.jobs["publish-mobile-update"]?.needs).toBe("tests");
     expect(ci.jobs.tests?.uses).toBe("./.github/workflows/test-suites.yml");
   });
 
@@ -155,7 +154,6 @@ describe("server image publish workflow", () => {
     }
     for (const job of [
       ci.jobs["deploy-production"],
-      ci.jobs["publish-mobile-update"],
       workflow.jobs["build-depot"],
       workflow.jobs.publish,
     ]) {

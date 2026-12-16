@@ -17,7 +17,7 @@ export type VisualChartType =
   | "stackedBar"
   | "doughnut";
 
-export type VisualIntent =
+type VisualIntent =
   | "pacing"
   | "trend"
   | "trend_efficiency"
@@ -27,13 +27,13 @@ export type VisualIntent =
   | "mix"
   | "ranking";
 
-export interface VisualPoint {
+interface VisualPoint {
   label: string;
   x: number;
   y: number;
 }
 
-export interface VisualDataset {
+interface VisualDataset {
   label: string;
   data?: Array<number | VisualPoint>;
   values?: Array<number | VisualPoint>;
@@ -43,7 +43,7 @@ export interface VisualDataset {
   yAxisID?: "y" | "y1" | string;
 }
 
-export interface VisualAnnotation {
+interface VisualAnnotation {
   label: string;
   dateOrIndex: string | number;
   kind?: "price_change" | "offer_change" | "launch" | "policy";
@@ -70,7 +70,7 @@ export interface VisualChartSpec {
   annotations?: VisualAnnotation[];
 }
 
-export interface VisualDataShape {
+interface VisualDataShape {
   isTimeSeries: boolean;
   hasPoints: boolean;
   datasetCount: number;
@@ -80,13 +80,13 @@ export interface VisualDataShape {
   hasEmbeddedSpendInLabels: boolean;
 }
 
-export interface VisualPlanInput {
+interface VisualPlanInput {
   question?: string;
   explicitType?: VisualChartType;
   intent?: VisualIntent;
 }
 
-export interface VisualPlanResult<T extends VisualChartSpec = VisualChartSpec> {
+interface VisualPlanResult<T extends VisualChartSpec = VisualChartSpec> {
   spec: T;
   originalType: VisualChartType;
   chosenType: VisualChartType;
@@ -121,7 +121,7 @@ export function detectExplicitChartType(question?: string): VisualChartType | un
   return undefined;
 }
 
-export function inferVisualIntent(question?: string, title?: string): VisualIntent {
+function inferVisualIntent(question?: string, title?: string): VisualIntent {
   const combined = ((question ?? "") + " " + (title ?? "")).toLowerCase();
   if (
     /\b(?:waterfall|what\s+changed|variance|bridge|driver|decomp|delta\s+from|vs\.?\s+(?:sep|oct|nov|dec|last\s+month|prior)\s+bridge)\b/.test(
@@ -274,7 +274,10 @@ function isGenericBarType(type?: VisualChartType): boolean {
   return !type || type === "bar" || type === "horizontalBar";
 }
 
-function matchYAxisMeta(text: string, explicitUnit?: string): { yLabel: string; unit?: string } | null {
+function matchYAxisMeta(
+  text: string,
+  explicitUnit?: string,
+): { yLabel: string; unit?: string } | null {
   const lower = text.toLowerCase();
   if (/\broas\b/.test(lower)) return { yLabel: "ROAS", unit: explicitUnit ?? "x" };
   if (/\bcvr\b|conversion\s+rate/.test(lower)) return { yLabel: "CVR", unit: explicitUnit ?? "%" };
@@ -290,8 +293,7 @@ function inferYAxisMeta(
 ): { yLabel: string; unit?: string } {
   return (
     matchYAxisMeta(title ?? "", explicitUnit) ??
-    matchYAxisMeta(question ?? "", explicitUnit) ??
-    { yLabel: "Value", unit: explicitUnit }
+    matchYAxisMeta(question ?? "", explicitUnit) ?? { yLabel: "Value", unit: explicitUnit }
   );
 }
 

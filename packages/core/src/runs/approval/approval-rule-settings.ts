@@ -35,7 +35,7 @@ export function approvalRuleEffectChoices(
 }
 
 export type AppPermissionTool = RpcOutput<"connections/tools">[number];
-export type AppToolPermission = ActionApprovalRule["effect"] | "default";
+type AppToolPermission = ActionApprovalRule["effect"] | "default";
 export type AppToolPermissionChange = { key: string; permission: AppToolPermission };
 
 export function appToolPermissionChoices(mode: ApprovalMode | null | undefined) {

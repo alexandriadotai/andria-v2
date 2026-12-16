@@ -1,8 +1,8 @@
 /** Speeds for calls, read-aloud and voice notes, in button order. */
 export const SPEECH_RATES = [1, 1.25, 1.5, 2] as const;
-export type SpeechRate = (typeof SPEECH_RATES)[number];
+type SpeechRate = (typeof SPEECH_RATES)[number];
 
-export const DEFAULT_SPEECH_RATE: SpeechRate = 1;
+const DEFAULT_SPEECH_RATE: SpeechRate = 1;
 
 /** A saved speed, or the default when nothing valid is saved. */
 function parseSpeechRate(value: string | null): SpeechRate {

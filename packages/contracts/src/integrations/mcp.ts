@@ -132,7 +132,7 @@ export function resolveMcpOAuthFileTemplate(
  * a value. The key is the env variable that receives the file's path; the value
  * is the file content template, which may use the same `{{oauth.*}}` references.
  */
-export const McpStdioFilesSchema = z
+const McpStdioFilesSchema = z
   .record(z.string().regex(/^[A-Z_][A-Z0-9_]*$/), z.string().max(65536))
   .superRefine((value, ctx) => {
     if (Object.keys(value).length > 8) {

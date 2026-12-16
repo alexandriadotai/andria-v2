@@ -2,9 +2,10 @@
  * Bounded per-thread visual memory for question-intent context and
  * Grok-style deterministic in-place chart revisions (zero re-fetching).
  */
-import { planVisual, type VisualChartSpec, type VisualChartType } from "./visual-planner.js";
+import type { VisualChartSpec, VisualChartType } from "./visual-planner.js";
+import { planVisual } from "./visual-planner.js";
 
-export interface ThreadVisualRevision {
+interface ThreadVisualRevision {
   type?: VisualChartType;
   targetValue?: number;
   targetLabel?: string;
@@ -101,9 +102,7 @@ export function reviseThreadVisual(
         : {}),
       ...(Array.isArray(next.points)
         ? {
-            points: next.points.filter(
-              (p) => !drop.some((d) => p.label.toLowerCase().includes(d)),
-            ),
+            points: next.points.filter((p) => !drop.some((d) => p.label.toLowerCase().includes(d))),
           }
         : {}),
       ...(Array.isArray(next.datasets)

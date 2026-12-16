@@ -3,9 +3,7 @@ import { messagingProviderLabel } from "../messaging/messaging-providers.js";
 import { productTextLines } from "./product-text.js";
 
 /** A relayed chat-app message with who sent it and over what. */
-export function channelMessageLine(
-  block: Extract<MessageBlock, { kind: "channel_message" }>,
-): string {
+function channelMessageLine(block: Extract<MessageBlock, { kind: "channel_message" }>): string {
   return `${block.fromLabel} (${messagingProviderLabel(block.provider, block.transport)}): ${block.text}`;
 }
 

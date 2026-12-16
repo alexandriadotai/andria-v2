@@ -58,7 +58,7 @@ export function buildCreativeEnrichmentBatchPrompt(
   return parts.join("\n\n");
 }
 
-export function creativeEvalJudgeInstructions(): string {
+function creativeEvalJudgeInstructions(): string {
   return [
     "You are the Eval-C semantic quality judge for paid-media creative enrichments.",
     "Grade each classified creative asset on 3 binary criteria (0 or 1):",

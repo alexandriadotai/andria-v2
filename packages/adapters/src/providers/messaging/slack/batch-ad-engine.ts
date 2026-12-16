@@ -1,8 +1,8 @@
-import { getActionGateForWorkspace } from "./creator-action-gate.js";
 import { getBrandBrainStore } from "./brand-evidence-telemetry.js";
+import { getActionGateForWorkspace } from "./creator-action-gate.js";
 
-export type AdPlatform = "meta" | "tiktok";
-export type ReviewVerdict = "auto_approved" | "auto_rejected" | "needs_review";
+type AdPlatform = "meta" | "tiktok";
+type ReviewVerdict = "auto_approved" | "auto_rejected" | "needs_review";
 
 export interface TrybeAdSubmission {
   id: string;
@@ -18,7 +18,7 @@ export interface TrybeAdSubmission {
   qualityScore?: number; // 0..100
 }
 
-export interface BrandBriefPolicy {
+interface BrandBriefPolicy {
   brandSlug: string;
   requiredOfferPhrases: string[];
   prohibitedClaims: string[];
@@ -28,7 +28,7 @@ export interface BrandBriefPolicy {
   maxDailySpendCapUsd: number;
 }
 
-export interface AdReviewDecision {
+interface AdReviewDecision {
   adId: string;
   verdict: ReviewVerdict;
   confidence: number;
@@ -37,7 +37,7 @@ export interface AdReviewDecision {
   reviewerUsed: "primary" | "fallback";
 }
 
-export type AdReviewerFn = (
+type AdReviewerFn = (
   ad: TrybeAdSubmission,
   policy: BrandBriefPolicy,
 ) => Promise<{
@@ -46,7 +46,7 @@ export type AdReviewerFn = (
   confidence: number;
 }>;
 
-export interface BatchReviewResult {
+interface BatchReviewResult {
   decisions: AdReviewDecision[];
   autoApproved: AdReviewDecision[];
   autoRejected: AdReviewDecision[];
@@ -78,9 +78,9 @@ export function deterministicComplianceCheck(
       violatedRules.push(`prohibited_claim:${banned}`);
     }
   }
-  const borderlineHits = (policy.borderlineKeywords ?? ["best ever", "guaranteed", "limited time"]).filter((kw) =>
-    fullText.includes(kw.toLowerCase()),
-  );
+  const borderlineHits = (
+    policy.borderlineKeywords ?? ["best ever", "guaranteed", "limited time"]
+  ).filter((kw) => fullText.includes(kw.toLowerCase()));
   const borderline = violatedRules.length === 0 && borderlineHits.length > 0;
   const confidence = violatedRules.length > 0 ? 0.97 : borderline ? 0.68 : 0.96;
   return { violatedRules, borderline, confidence };
@@ -140,7 +140,9 @@ export async function reviewAdBatch(
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, submissions.length)) }, () => worker()));
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, Math.max(1, submissions.length)) }, () => worker()),
+  );
 
   const autoApproved = decisions.filter((d) => d.verdict === "auto_approved");
   const autoRejected = decisions.filter((d) => d.verdict === "auto_rejected");
@@ -157,34 +159,34 @@ export async function reviewAdBatch(
   };
 }
 
-export interface AllocationPolicy {
+interface AllocationPolicy {
   maxAdsPerAdGroup: number;
   minDailySpendFloorUsd: number;
   adGroupDailyBudgetUsd: number;
   maxAdsPerAnglePerGroup?: number;
 }
 
-export interface AllocatedAd {
+interface AllocatedAd {
   ad: TrybeAdSubmission;
   adGroup: string;
   trybeAdName: string;
   allocatedDailySpendUsd: number;
 }
 
-export interface QueuedAd {
+interface QueuedAd {
   adId: string;
   adGroup: string;
   reason: "ad_group_density_cap" | "below_min_daily_spend_floor" | "duplicate_angle";
 }
 
-export interface AllocationResult {
+interface AllocationResult {
   selected: AllocatedAd[];
   queued: QueuedAd[];
   adGroupCounts: Record<string, number>;
   overcrowdedGroups: number;
 }
 
-export function buildTrybeAdName(ad: TrybeAdSubmission, dateYmd = "20261213"): string {
+function buildTrybeAdName(ad: TrybeAdSubmission, dateYmd = "20261213"): string {
   const clean = (s: string) =>
     s
       .toUpperCase()
@@ -201,7 +203,9 @@ export function allocateAdGroups(
   policy: AllocationPolicy,
   dateYmd = "20261213",
 ): AllocationResult {
-  const maxByBudget = Math.floor(policy.adGroupDailyBudgetUsd / Math.max(1, policy.minDailySpendFloorUsd));
+  const maxByBudget = Math.floor(
+    policy.adGroupDailyBudgetUsd / Math.max(1, policy.minDailySpendFloorUsd),
+  );
   const effectiveCap = Math.max(0, Math.min(policy.maxAdsPerAdGroup, maxByBudget));
   const maxPerAngle = policy.maxAdsPerAnglePerGroup ?? 2;
 
@@ -242,7 +246,10 @@ export function allocateAdGroups(
     }
 
     adGroupCounts[group] = chosen.length;
-    const perAdSpend = chosen.length > 0 ? Math.round((policy.adGroupDailyBudgetUsd / chosen.length) * 100) / 100 : 0;
+    const perAdSpend =
+      chosen.length > 0
+        ? Math.round((policy.adGroupDailyBudgetUsd / chosen.length) * 100) / 100
+        : 0;
     for (const ad of chosen) {
       selected.push({
         ad,
@@ -257,7 +264,7 @@ export function allocateAdGroups(
   return { selected, queued, adGroupCounts, overcrowdedGroups };
 }
 
-export interface LaunchPayload {
+interface LaunchPayload {
   idempotencyKey: string;
   adId: string;
   trybeAdName: string;
@@ -267,9 +274,11 @@ export interface LaunchPayload {
   dailySpendCapUsd: number;
 }
 
-export type AdPlatformTransport = (payload: LaunchPayload) => Promise<{ externalAdId: string; status: "PAUSED" }>;
+type AdPlatformTransport = (
+  payload: LaunchPayload,
+) => Promise<{ externalAdId: string; status: "PAUSED" }>;
 
-export interface BatchLaunchResult {
+interface BatchLaunchResult {
   launched: Array<{ adId: string; trybeAdName: string; externalAdId: string; status: "PAUSED" }>;
   blockedByExecutor: Array<{ adId: string; reason: string }>;
   retries: number;
@@ -373,21 +382,21 @@ export function applyHumanAdOverride(params: {
   const gate = getActionGateForWorkspace(params.workspaceId);
   const demotion = gate.recordAutonomyOutcome("draft_compliance", "overridden", actor);
   gate.recordAutonomyOutcome("metashipper_launch", "overridden", actor);
-  const banMatch = params.reason.match(/\bnever\s+(?:mention|say|use|claim)\s+["']?([^"'\n.;,]{2,48})/i);
+  const banMatch = params.reason.match(
+    /\bnever\s+(?:mention|say|use|claim)\s+["']?([^"'\n.;,]{2,48})/i,
+  );
   const compiled = banMatch?.[1]
     ? gate.addEvalRule({
-        kind: "ban_term",
+        kind: "blocked_term",
         gate: "Draft Compliance",
-        term: banMatch[1].trim(),
-        description: `Block "${banMatch[1].trim()}" in ${normBrand} drafts (from ${normAdId} override)`,
+        terms: [banMatch[1].trim()],
         sourceText: `override_ad:${normBrand}:${normAdId} | ${params.reason}`,
         createdBy: actor,
         createdAt: new Date().toISOString(),
       })
     : gate.addEvalRule({
-        kind: "custom_note",
+        kind: "custom_policy",
         gate: "Draft Compliance",
-        description: `Ad ${normAdId} (${normBrand}) overridden: ${params.reason}`,
         sourceText: `override_ad:${normBrand}:${normAdId} | ${params.reason}`,
         createdBy: actor,
         createdAt: new Date().toISOString(),
@@ -410,14 +419,28 @@ export function applyHumanAdOverride(params: {
   });
   return {
     demotedToStage: demotion.stage,
-    ruleCompiled: compiled.description ?? compiled.sourceText,
+    ruleCompiled: compiled.sourceText,
     reworkRecorded: true,
   };
 }
 
 export function generateSyntheticTrybeBatch(brandSlug: string, count = 1000): TrybeAdSubmission[] {
-  const angles = ["BusinessCards", "Flyers", "Stickers", "Posters", "PhotoBooks", "TShirts", "Invitations", "Brochures"];
-  const groups = ["AG_US_Print_Cards", "AG_US_Print_Merch", "AG_AU_Print_Events", "AG_UK_Print_Signage"];
+  const angles = [
+    "BusinessCards",
+    "Flyers",
+    "Stickers",
+    "Posters",
+    "PhotoBooks",
+    "TShirts",
+    "Invitations",
+    "Brochures",
+  ];
+  const groups = [
+    "AG_US_Print_Cards",
+    "AG_US_Print_Merch",
+    "AG_AU_Print_Events",
+    "AG_UK_Print_Signage",
+  ];
   const batch: TrybeAdSubmission[] = [];
   for (let i = 1; i <= count; i++) {
     const isOfferBug = i % 10 === 0; // 10% missing required offer wording
@@ -433,7 +456,9 @@ export function generateSyntheticTrybeBatch(brandSlug: string, count = 1000): Tr
         : isBorderline
           ? "Honestly the best ever quality prints for small business owners."
           : "Ordered my studio flyers in Canva Print and they arrived crisp in 3 days.",
-      offerText: isOfferBug ? "Shop now for cool prints" : "Save 20% on Canva Print with code PRINT20",
+      offerText: isOfferBug
+        ? "Shop now for cool prints"
+        : "Save 20% on Canva Print with code PRINT20",
       claims: isBannedClaim ? ["100% free unlimited"] : ["fast delivery"],
       targetPlatform: i % 2 === 0 ? "meta" : "tiktok",
       targetAdGroup: groups[i % groups.length]!,

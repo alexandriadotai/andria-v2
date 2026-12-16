@@ -7,5 +7,5 @@ import { createElement } from "react";
  */
 const StubComponent = () => createElement("rn-stub");
 
-export const MaterialDesignIcons = StubComponent;
+const MaterialDesignIcons = StubComponent;
 export default StubComponent;

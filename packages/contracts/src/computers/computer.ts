@@ -152,7 +152,7 @@ export const computerProviderProblems = {
 
 const safeComputerProviderProblems = new Set<string>(Object.values(computerProviderProblems));
 
-export function safeComputerProviderProblem(message: string): string {
+function safeComputerProviderProblem(message: string): string {
   return safeComputerProviderProblems.has(message)
     ? message
     : "Could not save the computer provider.";

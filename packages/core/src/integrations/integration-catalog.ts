@@ -42,7 +42,7 @@ export function presetsOutsideCatalog<T extends Pick<McpSourcePreset, "id" | "na
   );
 }
 
-export type SignInMcpServer = { name: string; endpoint: string };
+type SignInMcpServer = { name: string; endpoint: string };
 
 /** Remote MCP servers a person can connect by signing in, without pasting a key first. */
 export function signInMcpServers(results: readonly IntegrationCatalogResult[]): SignInMcpServer[] {

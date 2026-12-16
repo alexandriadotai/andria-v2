@@ -34,6 +34,7 @@ import {
 } from "../../routines/items/routine-items.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { strategicInitiativeToolAllowed } from "../../routines/strategic-initiative.js";
+import { brandWarehouseToolHandlers } from "../../warehouse/brand-warehouse-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
 import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
@@ -57,7 +58,6 @@ import { computerTools, pageBrowserTool } from "./run-tools-computer.js";
 import { emailTools } from "./run-tools-email.js";
 import { feedbackTools } from "./run-tools-feedback.js";
 import { fileTools } from "./run-tools-files.js";
-import { brandWarehouseToolHandlers } from "../../warehouse/brand-warehouse-tools.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
 import { memoryTools } from "./run-tools-memory.js";

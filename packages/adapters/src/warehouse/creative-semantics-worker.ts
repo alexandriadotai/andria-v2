@@ -190,13 +190,13 @@ export async function discoverBrandCanonicalAngles(
   return [];
 }
 
-export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 20;
-export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 5;
+const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 20;
+const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 5;
 export const MAX_CREATIVE_ENRICH_SYNC_BATCH = 1050;
 export const DEFAULT_CREATIVE_ENRICH_SYNC_BUDGET_MS = 45_000;
 export const DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS = 600_000;
 
-export interface BatchedClassificationStats {
+interface BatchedClassificationStats {
   totalItems: number;
   batches: number;
   classifiedCount: number;

@@ -58,15 +58,14 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: SYNC_BRAND_WAREHOUSE_TOOL,
     description:
-      "Deterministically sync connected analytics sources (e.g. Meta Ads via Zernio, PostHog conversions) in parallel into this brand's isolated embedded DuckDB + Parquet warehouse. Instant (<10ms) when already fresh within 15 minutes; otherwise pulls all sources in parallel without LLM pagination.",
+      "Sync connected analytics sources into isolated brand tables. Reuse data under 15 minutes old.",
     inputSchema: {
       type: "object",
       properties: {
         sources: {
           type: "array",
           items: { type: "string" },
-          description:
-            "Optional list of sources to sync (default: all connected sources, e.g. ['meta', 'posthog']).",
+          description: "Defaults to all connected sources.",
         },
         days: {
           type: "integer",
@@ -82,16 +81,14 @@ export const brandWarehouseTools: ConnectorTool[] = [
   },
   {
     name: QUERY_BRAND_WAREHOUSE_TOOL,
-    description:
-      "Execute a read-only DuckDB SQL query (SELECT / WITH / DESCRIBE / SHOW) against this brand's physically isolated Parquet tables in milliseconds. Returns exact SQL aggregations, row counts, and table freshness metadata.",
+    description: "Query this brand’s synced tables with read-only DuckDB SQL.",
     inputSchema: {
       type: "object",
       required: ["sql"],
       properties: {
         sql: {
           type: "string",
-          description:
-            "Single read-only DuckDB SQL query against synced views (e.g. meta__ad_insights, meta__creative_enrichments, meta__ad_actions, meta__account_totals, meta__daily_insights, posthog__conversions_daily, posthog__conversions_by_utm, posthog__revenue_by_utm, posthog__buyer_ltv_by_utm, posthog__landing_pages). For observed 30-day buyer LTV use only mature first-purchase cohorts with complete customer IDs and amounts. Report the cohort window and missing coverage. Revenue is observed per distinct buyer within each UTM, amount field and currency. Verify units and cohort mapping. Never sum distinct buyers across groups or call this lifetime value. Join landing_page by host/path after aggregating each side independently. In meta__ad_insights / meta__creative_enrichments, angle, hook, format, offer, creator, and aspect_ratio are strictly orthogonal columns.",
+          description: "One SELECT, WITH, DESCRIBE or SHOW statement.",
         },
         limit: {
           type: "integer",
@@ -103,30 +100,26 @@ export const brandWarehouseTools: ConnectorTool[] = [
   },
   {
     name: SET_BRAND_METRIC_DEFINITION_TOOL,
-    description:
-      "Persist a scoped, governed acquisition metric definition (connector, canonical metric name, exact raw provider action ID, and required attribution window such as '7d_click') into this brand's Brand Ontology and immediately invalidate stale cached warehouse tables.",
+    description: "Save a governed brand metric and invalidate affected tables.",
     inputSchema: {
       type: "object",
       required: ["connector", "metric_name", "raw_action", "attribution_window"],
       properties: {
         connector: {
           type: "string",
-          description: "Connector identifier (e.g. 'meta_ads', 'google_ads', 'tiktok_ads').",
+          description: "Connector ID.",
         },
         metric_name: {
           type: "string",
-          description:
-            "Canonical business metric name (e.g. 'Subscription_Created', 'Order_Paid').",
+          description: "Canonical metric.",
         },
         raw_action: {
           type: "string",
-          description:
-            "Exact provider raw action identifier (e.g. 'offsite_conversion.custom.<id>'). Forbidden catch-all buckets are rejected.",
+          description: "Exact action ID, not a catch-all.",
         },
         attribution_window: {
           type: "string",
-          description:
-            "Required attribution window (e.g. '7d_click', '1d_click', '7d_click_1d_view'). Never falls back to default attribution when specified.",
+          description: "Exact attribution window, e.g. 7d_click.",
         },
         account_id: {
           type: "string",

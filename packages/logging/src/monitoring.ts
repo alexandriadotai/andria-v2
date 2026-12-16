@@ -301,11 +301,7 @@ function correlationUUID(): string {
 }
 
 /** Native SDKs cannot run the JavaScript filter on native crashes; the API is their collector. */
-export function nativeMonitoringDsn(
-  base: string,
-  dsn: string,
-  surface: "mobile" | "desktop",
-): string {
+function nativeMonitoringDsn(base: string, dsn: string, surface: "mobile" | "desktop"): string {
   const collector = new URL(dsn);
   const target = new URL(base);
   target.username = collector.username;

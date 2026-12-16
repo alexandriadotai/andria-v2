@@ -1,10 +1,10 @@
 import { performance } from "node:perf_hooks";
 import { describe, expect, it } from "vitest";
-import { ReadOnlyMcpCache, stableSerializeArgs } from "./read-only-mcp-cache.js";
 import {
   formatMcpSelfCorrectionError,
   isTransientReadOnlyMcpError,
 } from "./installed-connectors.js";
+import { ReadOnlyMcpCache, stableSerializeArgs } from "./read-only-mcp-cache.js";
 
 describe("ReadOnlyMcpCache (speed, write-invalidation, tenant isolation, LRU bound)", () => {
   it("achieves >100x speedup on warm read-only MCP calls & coalesces concurrent identical reads", async () => {
@@ -166,10 +166,22 @@ describe("ReadOnlyMcpCache (speed, write-invalidation, tenant isolation, LRU bou
   });
 
   it("retries transient MCP errors, skips immediate retry on rate-limit cooldowns, and appends self-correction hints on validation errors", () => {
-    expect(isTransientReadOnlyMcpError("Error: [400] Your request encountered an intermittent error, please retry")).toBe(true);
+    expect(
+      isTransientReadOnlyMcpError(
+        "Error: [400] Your request encountered an intermittent error, please retry",
+      ),
+    ).toBe(true);
     expect(isTransientReadOnlyMcpError("Error: [503] Service Unavailable")).toBe(true);
-    expect(isTransientReadOnlyMcpError("Error: [429] Meta rate limit reached. Retry in 88s. (code: rate_limited)")).toBe(false);
-    expect(isTransientReadOnlyMcpError("Error: [400] objectId is required (code: missing_required_field)")).toBe(false);
+    expect(
+      isTransientReadOnlyMcpError(
+        "Error: [429] Meta rate limit reached. Retry in 88s. (code: rate_limited)",
+      ),
+    ).toBe(false);
+    expect(
+      isTransientReadOnlyMcpError(
+        "Error: [400] objectId is required (code: missing_required_field)",
+      ),
+    ).toBe(false);
 
     const hinted = formatMcpSelfCorrectionError(
       "ad_insights_query_ad_insights",

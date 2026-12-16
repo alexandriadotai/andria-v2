@@ -3,7 +3,7 @@
  * for verified read-only remote MCP tool calls.
  */
 
-export interface ReadOnlyMcpCacheOptions {
+interface ReadOnlyMcpCacheOptions {
   ttlMs?: number;
   maxEntries?: number;
   now?: () => number;
@@ -24,17 +24,21 @@ export function stableSerializeArgs(value: unknown): string {
   return (
     "{" +
     keys
-      .map((k) => JSON.stringify(k) + ":" + stableSerializeArgs((value as Record<string, unknown>)[k]))
+      .map(
+        (k) => JSON.stringify(k) + ":" + stableSerializeArgs((value as Record<string, unknown>)[k]),
+      )
       .join(",") +
     "}"
   );
 }
 
-function isErrorResult(value: unknown): boolean {
+function isUncacheableResult(value: unknown): boolean {
+  if (value && typeof value === "object" && "structuredContent" in value) {
+    const content = value.structuredContent;
+    if (content && typeof content === "object" && "executionId" in content) return true;
+  }
   return (
-    value !== null &&
-    typeof value === "object" &&
-    (value as { isError?: unknown }).isError === true
+    value !== null && typeof value === "object" && (value as { isError?: unknown }).isError === true
   );
 }
 
@@ -104,7 +108,7 @@ export class ReadOnlyMcpCache {
     const promise = params
       .run()
       .then((result) => {
-        if (!isErrorResult(result)) {
+        if (!isUncacheableResult(result)) {
           if (this.entries.size >= this.maxEntries) {
             const oldestKey = this.entries.keys().next().value;
             if (oldestKey !== undefined) this.entries.delete(oldestKey);
@@ -136,5 +140,3 @@ export class ReadOnlyMcpCache {
     this.misses = 0;
   }
 }
-
-export const sharedReadOnlyMcpCache = new ReadOnlyMcpCache();

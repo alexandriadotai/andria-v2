@@ -1,6 +1,6 @@
-export type RoutingTier = "fast" | "frontier";
+type RoutingTier = "fast" | "frontier";
 
-export interface ModelRoutingDecision {
+interface ModelRoutingDecision {
   tier: RoutingTier;
   model: string;
   reason: string;

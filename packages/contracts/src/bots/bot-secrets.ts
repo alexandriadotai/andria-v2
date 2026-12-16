@@ -586,7 +586,7 @@ export const ContactFields = z.object({
   email: optionalText(254),
 });
 export type ContactFields = z.output<typeof ContactFields>;
-export const CONTACT_FIELDS = Object.keys(ContactFields.shape) as (keyof ContactFields)[];
+const CONTACT_FIELDS = Object.keys(ContactFields.shape) as (keyof ContactFields)[];
 
 export const ContactSecretValue = ContactFields.strict().refine(
   (contact) => Object.values(contact).some(Boolean),
@@ -707,7 +707,7 @@ export function parseCardExpiry(text: string): { expMonth: number; expYear: numb
 /** What people call a vault item, such as "Home" or "Work card"; empty uses a default. */
 export const VaultItemTitle = z.string().trim().max(80);
 /** When the bot should use an item, such as "For travel". */
-export const VaultItemNote = z.string().trim().max(200);
+const VaultItemNote = z.string().trim().max(200);
 
 export const VAULT_ALSO_ON_LIMIT = 10;
 /** The most items one vault holds. */

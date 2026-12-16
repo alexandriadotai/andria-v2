@@ -83,7 +83,7 @@ export function isConnectionFailure(error: unknown): boolean {
 }
 
 /** True for the gateway answers a proxy gives while the server is down or restarting. */
-export function isUnreachableStatus(status: number): boolean {
+function isUnreachableStatus(status: number): boolean {
   return status === 502 || status === 503 || status === 504;
 }
 

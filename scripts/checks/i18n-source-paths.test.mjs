@@ -19,7 +19,6 @@ for (const folder of [".", "apps/web"]) {
       const sources = catalogs
         .flatMap((catalog) => catalog.sourcePaths)
         .map((file) => file.replaceAll("\\", "/"));
-      assert(sources.some((file) => file.endsWith("/apps/mobile/lib/i18n/i18n.ts")));
       assert(sources.some((file) => file.includes("/apps/web/src/")));
       assert(
         sources.some((file) =>

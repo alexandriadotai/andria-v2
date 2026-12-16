@@ -24,7 +24,7 @@ export type AgentDesktopRun = (
   signal: AbortSignal,
 ) => Promise<AgentDesktopEnvelope>;
 
-export interface AgentDesktopHostScreenOptions {
+interface AgentDesktopHostScreenOptions {
   run: AgentDesktopRun;
   /** This app's own process. Driving it could answer its own approval cards. */
   selfPid: number;

@@ -13,6 +13,6 @@ export const organizationSignInProblems = {
 
 const safeProblems = new Set<string>(Object.values(organizationSignInProblems));
 
-export function safeOrganizationSignInProblem(message: string): string {
+function safeOrganizationSignInProblem(message: string): string {
   return safeProblems.has(message) ? message : "Could not save the protected session.";
 }

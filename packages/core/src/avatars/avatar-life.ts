@@ -39,7 +39,7 @@ export function avatarLifeState(
  * - live: blinks at rest too (the call card);
  * - running: always moving (the activity mark in a chat).
  */
-export type AvatarMotionMode = "static" | "lazy" | "live" | "running";
+type AvatarMotionMode = "static" | "lazy" | "live" | "running";
 
 /**
  * How an avatar moves right now:
@@ -47,7 +47,7 @@ export type AvatarMotionMode = "static" | "lazy" | "live" | "running";
  * - parked: no motion, but it blinks (a live avatar at rest, or anything under Reduce Motion);
  * - running: it plays its clips.
  */
-export type AvatarClock = "still" | "parked" | "running";
+type AvatarClock = "still" | "parked" | "running";
 
 /** After a bot goes back to rest, its avatar keeps moving this long, then goes still. */
 export const AVATAR_SETTLE_MS = 1400;
@@ -89,7 +89,7 @@ export function avatarClipPool(
 }
 
 /** One stretch of an avatar's timeline: a clip, or a bridge between two poses. */
-export interface AvatarSegment {
+interface AvatarSegment {
   start: number;
   duration: number;
   clip?: AvatarClipName;
@@ -304,7 +304,7 @@ export const AVATAR_EYE_REACH = { x: 34, y: 36 };
 /** How much a head turned a quarter turn would narrow. */
 const TURN_NARROWING = 0.16;
 /** How far a shut lid closes the eyes: a shut eye keeps a thin line. */
-export const AVATAR_LID_CLOSE = 0.9;
+const AVATAR_LID_CLOSE = 0.9;
 
 /** A flat frame: body rotation (degrees), translation and scale (fractions of size), eyes. */
 export interface AvatarFrame {
@@ -452,7 +452,7 @@ export function avatarWorkingDot(size: number): { diameter: number; inset: numbe
 }
 
 /** A tap on the activity mark plays the next of these, in turn. */
-export type AvatarPoke = "spin" | "bounce" | "nod";
+type AvatarPoke = "spin" | "bounce" | "nod";
 export const AVATAR_POKES: readonly AvatarPoke[] = ["spin", "bounce", "nod"];
 /** How long each tap reaction lasts, in seconds. */
 export const AVATAR_POKE_SECONDS: Record<AvatarPoke, number> = {

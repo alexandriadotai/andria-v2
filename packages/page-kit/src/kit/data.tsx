@@ -606,7 +606,7 @@ export function Table({
   );
 }
 
-export type SegmentedOption =
+type SegmentedOption =
   | string
   | number
   | { value: string | number; label?: ReactNode; count?: number | string };

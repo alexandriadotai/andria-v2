@@ -9,13 +9,13 @@
  * - Eval-C verifies evidence grounding, confidence calibration, deduplication ratio, and spend coverage.
  */
 
-export type CreativeEnrichmentProvenance =
+type CreativeEnrichmentProvenance =
   | "multimodal_llm"
   | "brand_ontology_override"
   | "closed_taxonomy_fallback"
   | "pending_enrichment";
 
-export type CanonicalCreativeFormat =
+type CanonicalCreativeFormat =
   | "Talking Head"
   | "UGC"
   | "Static"
@@ -25,11 +25,11 @@ export type CanonicalCreativeFormat =
   | "Carousel"
   | "Unknown";
 
-export type CanonicalAspectRatio = "9x16" | "4x5" | "1x1" | "16x9" | "Unknown";
+type CanonicalAspectRatio = "9x16" | "4x5" | "1x1" | "16x9" | "Unknown";
 
-export type CanonicalDeliveryIdentity = "Brand Handle" | "Partnership / Creator" | "Unknown";
+type CanonicalDeliveryIdentity = "Brand Handle" | "Partnership / Creator" | "Unknown";
 
-export type DeliveryIdentityProvenance =
+type DeliveryIdentityProvenance =
   | "platform_identity"
   | "brand_ontology_override"
   | "multimodal_llm"
@@ -114,7 +114,7 @@ export interface LlmCreativeClassification {
   evidenceQuote: string;
 }
 
-export const MIN_GROUNDED_CONFIDENCE = 0.55;
+const MIN_GROUNDED_CONFIDENCE = 0.55;
 
 export interface EvalCCreativeReport {
   passed: boolean;
@@ -174,7 +174,7 @@ export function normalizeCanonicalFormat(raw: string | undefined): CanonicalCrea
   return "Unknown";
 }
 
-export function normalizeCanonicalAspectRatio(raw: string | undefined): CanonicalAspectRatio {
+function normalizeCanonicalAspectRatio(raw: string | undefined): CanonicalAspectRatio {
   const s = String(raw ?? "")
     .trim()
     .toLowerCase();
@@ -185,9 +185,7 @@ export function normalizeCanonicalAspectRatio(raw: string | undefined): Canonica
   return "Unknown";
 }
 
-export function normalizeCanonicalDeliveryIdentity(
-  raw: string | undefined,
-): CanonicalDeliveryIdentity {
+function normalizeCanonicalDeliveryIdentity(raw: string | undefined): CanonicalDeliveryIdentity {
   const s = String(raw ?? "")
     .trim()
     .toLowerCase();

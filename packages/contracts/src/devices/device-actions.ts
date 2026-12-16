@@ -5,7 +5,7 @@ export const APP_USAGE_TODAY = "app_usage.today";
 /** How long a paired phone has to claim and answer an invocation. */
 export const DEVICE_INVOCATION_WINDOW_MS = 90_000;
 
-export const MAX_APP_USAGE_APPS = 20;
+const MAX_APP_USAGE_APPS = 20;
 
 const instant = z.iso.datetime({ offset: true });
 
@@ -54,7 +54,7 @@ export type DeviceActionId = z.infer<typeof DeviceActionId>;
 export type DeviceActionResult<A extends DeviceActionId> = z.infer<
   (typeof DeviceActions)[A]["result"]
 >;
-export type AppUsageTodayResult = DeviceActionResult<typeof APP_USAGE_TODAY>;
+type AppUsageTodayResult = DeviceActionResult<typeof APP_USAGE_TODAY>;
 
 /** A claimed invocation as the device receives it. The command is sent only after the claim. */
 export const DeviceWorkSchema = z.object({

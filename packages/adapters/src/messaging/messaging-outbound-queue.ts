@@ -29,6 +29,17 @@ import {
   peekEarlyDeliveryReceipt,
   pruneStaleDeliveryReceipts,
 } from "./messaging-delivery-status.js";
+import type { LaneRow, OutboundLane } from "./outbound-lane.js";
+import {
+  connectInvitePair,
+  fileArtifactId,
+  isUnsolicitedDirectKey,
+  LANE_ROW,
+  laneKey,
+  laneOf,
+  laneWhere,
+  lockLane,
+} from "./outbound-lane.js";
 
 /**
  * Margin under vendor consecutive-outbound caps (sendblue enforces one hard):
@@ -83,38 +94,7 @@ const SEND_ORDER: Prisma.MessagingOutboundOrderByWithRelationInput[] = [
   { id: "asc" },
 ];
 
-/** One conversation's queue: a person's direct messages, or one provider thread. */
-export type OutboundLane = { identityId: string } | { identityId: null; threadId: string };
-
 export type OutboundRow = Omit<Prisma.MessagingOutboundCreateManyInput, "createdAt">;
-
-type LaneRow = {
-  id: string;
-  idempotencyKey: string;
-  kind: string;
-  identityId: string | null;
-  threadId: string | null;
-  body: string;
-  status: string;
-  providerHandle: string | null;
-  sourceMessageId: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
-const LANE_ROW = {
-  id: true,
-  idempotencyKey: true,
-  kind: true,
-  identityId: true,
-  threadId: true,
-  body: true,
-  status: true,
-  providerHandle: true,
-  sourceMessageId: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
 
 export interface MessagingDeliveryDeps {
   prisma: PrismaClient;
@@ -973,35 +953,6 @@ export class MessagingOutboundQueue {
 }
 
 /**
- * Every writer and sender of one conversation serializes here: on the person's messaging
- * identity or the group's channel row, which the previous release locks too, and on an advisory
- * lock for threads with no such row (team chat). Always in that order.
- */
-export async function lockLane(tx: Prisma.TransactionClient, lane: OutboundLane): Promise<void> {
-  if (lane.identityId === null)
-    await tx.$queryRaw`SELECT id FROM messaging_channels WHERE "threadId" = ${lane.threadId} FOR UPDATE`;
-  else
-    await tx.$queryRaw`SELECT id FROM messaging_identities WHERE id = ${lane.identityId} FOR UPDATE`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`messaging_outbound:${laneKey(lane)}`}, 0))`;
-}
-
-function laneKey(lane: OutboundLane): string {
-  return lane.identityId === null ? `thread:${lane.threadId}` : `dm:${lane.identityId}`;
-}
-
-function laneWhere(lane: OutboundLane): Prisma.MessagingOutboundWhereInput {
-  return lane.identityId === null
-    ? { identityId: null, threadId: lane.threadId }
-    : { identityId: lane.identityId };
-}
-
-function laneOf(row: { identityId: string | null; threadId: string | null }): OutboundLane | null {
-  if (row.identityId) return { identityId: row.identityId };
-  if (row.threadId) return { identityId: null, threadId: row.threadId };
-  return null;
-}
-
-/**
  * The send's outcome, or `unsettled` when it is still running at the deadline; the outcome of a
  * call that settles after that goes to `late`.
  */
@@ -1030,27 +981,4 @@ async function settleBy(
   }
 }
 
-/** `connect:{requesterBotId}:{targetBotId}`: agent-connection approval DMs. */
-function connectInvitePair(
-  idempotencyKey: string,
-): { requesterBotId: string; targetBotId: string } | null {
-  const match = /^connect:([^:]+):([^:]+)$/.exec(idempotencyKey);
-  if (!match) return null;
-  return { requesterBotId: match[1]!, targetBotId: match[2]! };
-}
-
-/** Outbox keys for unsolicited DMs that reply-only platforms keep inside Rakazo. */
-function isUnsolicitedDirectKey(idempotencyKey: string): boolean {
-  return (
-    idempotencyKey.startsWith("connect:") ||
-    idempotencyKey.startsWith("command:connected:") ||
-    idempotencyKey.startsWith("invite:")
-  );
-}
-
-export { applyMessagingOutboundStatus };
-
-/** The artifact a reply's file row sends, from its `msg:<message>:file:<artifact>` key. */
-function fileArtifactId(idempotencyKey: string): string | null {
-  return /^msg:[^:]+:file:([^:]+)$/.exec(idempotencyKey)?.[1] ?? null;
-}
+export { applyMessagingOutboundStatus, lockLane, type OutboundLane };

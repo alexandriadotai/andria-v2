@@ -296,7 +296,9 @@ export async function listCollections(
           select: { collectionId: true },
         }),
   ]);
-  const pinnedIds = new Set(pins.map((p) => p.collectionId).filter((id): id is string => Boolean(id)));
+  const pinnedIds = new Set(
+    pins.map((p) => p.collectionId).filter((id): id is string => Boolean(id)),
+  );
   return rows.map((row) => toCollectionDto(row, pinnedIds.has(row.id)));
 }
 
@@ -340,7 +342,8 @@ export async function createCollection(
   input: CreateCollectionInput,
   events?: ThreadEvents,
 ): Promise<Collection> {
-  const views = input.views && input.views.length > 0 ? input.views : defaultViewsForFields(input.fields);
+  const views =
+    input.views && input.views.length > 0 ? input.views : defaultViewsForFields(input.fields);
   const memberUserId =
     (input.memberOnly || actor.privateWritesOnly) && !actor.spaceOnly ? actor.userId : null;
   try {

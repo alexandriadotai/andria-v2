@@ -5,7 +5,7 @@
  * before any semantic enrichment or analytical query trusts the warehouse.
  */
 
-export interface DataPlaneIntegrityInput {
+interface DataPlaneIntegrityInput {
   accountSpend: number;
   adLevelSpend: number;
   adRowCount: number;

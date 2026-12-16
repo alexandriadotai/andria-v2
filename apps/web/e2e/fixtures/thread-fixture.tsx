@@ -12,7 +12,7 @@ const NO_IDS = new Set<string>();
 const noop = () => {};
 const resolved = async () => {};
 
-export function threadEvent(seq: number, overrides: Partial<ProductEvent>): ProductEvent {
+function threadEvent(seq: number, overrides: Partial<ProductEvent>): ProductEvent {
   return {
     id: `event-${seq}`,
     spaceId: "workspace-1",

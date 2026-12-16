@@ -3,7 +3,7 @@ import path from "node:path";
 import { sanitizeBrandSlug } from "./brand-repo-provisioner.js";
 import { sanitizeWorkspaceId } from "./creator-action-gate.js";
 
-export type EvidenceSource =
+type EvidenceSource =
   | "meta_zernio"
   | "posthog"
   | "notion"
@@ -14,7 +14,7 @@ export type EvidenceSource =
   | "tiktok"
   | "slack";
 
-export interface TypedEvidenceRecord {
+interface TypedEvidenceRecord {
   id: string;
   brandSlug: string;
   source: EvidenceSource;
@@ -38,7 +38,7 @@ export type BusinessEventType =
   | "budget_shift"
   | "policy";
 
-export interface BusinessEventRecord {
+interface BusinessEventRecord {
   id: string;
   brandSlug: string;
   eventType: BusinessEventType;
@@ -49,7 +49,7 @@ export interface BusinessEventRecord {
   sourceRef: string;
 }
 
-export interface DecisionReconciliationDiff {
+interface DecisionReconciliationDiff {
   entityKey: string;
   oldCall: string;
   newCall: string;
@@ -64,7 +64,7 @@ export interface DecisionReconciliationDiff {
   openConfounds: string[];
 }
 
-export type UsageEventKind =
+type UsageEventKind =
   | "analytics_query"
   | "onboarding_swarm"
   | "batch_ad_review"
@@ -72,7 +72,7 @@ export type UsageEventKind =
   | "evidence_refresh"
   | "action_gate";
 
-export interface BrandUsageEvent {
+interface BrandUsageEvent {
   id: string;
   timestamp: string;
   workspaceId: string;
@@ -91,7 +91,7 @@ export interface BrandUsageEvent {
   errorClass?: string;
 }
 
-export interface BrandUsageSummary {
+interface BrandUsageSummary {
   brandSlug: string;
   totalRuns: number;
   decisionsCompleted: number;
@@ -111,7 +111,7 @@ export interface BrandUsageSummary {
   budgetRemainingUsd: number;
 }
 
-export interface BrandOntologyRecord {
+interface BrandOntologyRecord {
   brandSlug: string;
   productType: string;
   primaryMetric?: string;
@@ -569,7 +569,7 @@ export function buildPostHogCapturePayload(
   };
 }
 
-export async function emitAndriaPostHogEvent(
+async function emitAndriaPostHogEvent(
   event: BrandUsageEvent,
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
@@ -605,7 +605,7 @@ export function getBrandBrainStore(workspaceId = "default"): BrandBrainStore {
   return store;
 }
 
-export function getIndexedBusinessEventsForBrand(
+function getIndexedBusinessEventsForBrand(
   brandSlug: string,
   workspaceId?: string,
 ): BusinessEventRecord[] {

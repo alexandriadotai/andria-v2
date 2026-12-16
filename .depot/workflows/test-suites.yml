@@ -1,5 +1,5 @@
 name: Test suites
-# The test jobs for both runner fleets: ci.yml calls this on pushes to main with GitHub's runners,
+# The test jobs for both runner fleets: ci.yml calls this on PRs and pushes to main with GitHub's runners,
 # and .depot/workflows/ci.yml calls an identical copy on pull requests with Depot's (Depot loads
 # workflows only from its own folder). Edit this file and copy it there; a repo check fails until
 # the two match.
@@ -31,7 +31,6 @@ jobs:
     outputs:
       compose: ${{ steps.areas.outputs.compose }}
       web: ${{ steps.areas.outputs.web }}
-      www: ${{ steps.areas.outputs.www }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -43,58 +42,37 @@ jobs:
       - id: areas
         run: bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
 
-  # A marketing-site or docs change builds only the site.
   build:
     name: Production builds
     needs: changes
     if: >-
       !cancelled() && github.event_name == 'pull_request' &&
-      (needs.changes.outputs.web != 'false' || needs.changes.outputs.www != 'false')
+      needs.changes.outputs.web != 'false'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 10
-    env:
-      WEB: ${{ needs.changes.outputs.web != 'false' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
         with:
-          electron: ${{ env.WEB }}
           turbo: build
       - run: pnpm db:generate
         env:
           DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
-      - name: Build the marketing site
-        if: env.WEB != 'true'
-        run: pnpm exec turbo build --filter=@rakazo/www
       # The size budgets read the bundles this step just built, in a fraction of a second.
       - run: pnpm build && node scripts/checks/bundle-size.mjs
-        if: env.WEB == 'true'
         env:
           DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
           BETTER_AUTH_SECRET: ci-build-auth-secret-at-least-32-characters
           ENCRYPTION_KEY: ci-build-encryption-key-at-least-32-characters
-          electron_config_cache: ${{ runner.temp }}/electron-cache
       - name: Save turbo build cache
-        if: success() && env.WEB == 'true'
+        if: success()
         continue-on-error: true
         uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
           path: .turbo/cache
           key: turbo-build-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-      - name: Electron smoke
-        if: env.WEB == 'true'
-        env:
-          electron_config_cache: ${{ runner.temp }}/electron-cache
-        run: xvfb-run --auto-servernum pnpm --filter @rakazo/desktop exec playwright test --config e2e/playwright.config.ts
-      - name: Upload desktop setup screenshots
-        if: always() && env.WEB == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: desktop-e2e-screenshots
-          path: apps/desktop/e2e/screenshots
-          if-no-files-found: ignore
 
   # A deploy needs these jobs, so like Postgres journeys they check their own changed areas to reach
   # their main locks in push order. Pull requests typecheck and test only the packages their files
@@ -161,12 +139,6 @@ jobs:
       - name: Changed-area classification tests
         if: steps.areas.outputs.all_packages != 'false'
         run: python3 .github/scripts/changed-areas.test.py
-      - name: Mobile OTA base selection tests
-        if: steps.areas.outputs.all_packages != 'false'
-        run: python3 .github/scripts/ota-base.test.py
-      - name: App Store review submission tests
-        if: steps.areas.outputs.all_packages != 'false'
-        run: node --test .github/scripts/app-store-review.test.mjs
       - name: Script tests
         run: node --test scripts/lazy-vendors.test.mjs scripts/checks/*.test.mjs scripts/release/*.test.mjs scripts/exploratory-qa/*.test.mjs
 
@@ -229,9 +201,7 @@ jobs:
             infra/updater/src/compose-env.test.ts \
             packages/adapters/src/tools/builtin-skills.test.ts \
             packages/adapters/src/providers/messaging/lark/lark-lazy-loading.test.ts \
-            packages/page-kit/src/kit/labels.test.tsx \
-            packages/testkit/src/infra/eas-pnpm-version.test.ts \
-            packages/testkit/src/screenshots/ios-screenshot-catalog.test.ts)
+            packages/page-kit/src/kit/labels.test.tsx)
           # Vitest rejects more shards than test files, so a small set runs whole on the first shard.
           files="$(pnpm exec vitest list --filesOnly "${projects[@]}" "${targets[@]}" | grep -c '\.test\.' || true)"
           if [[ "$WHOLE" == true ]] || (( files < 4 )); then

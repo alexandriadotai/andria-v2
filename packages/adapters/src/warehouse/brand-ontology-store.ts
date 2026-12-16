@@ -14,6 +14,7 @@ import {
   reconcileBrandOntology,
   setGovernedMetricDefinition,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging";
 import {
   invalidateBrandWarehouseTablesBySource,
   resolveBrandWarehouseDir,
@@ -23,7 +24,7 @@ function ontologyPath(spaceId: string, baseDir?: string): string {
   return path.join(resolveBrandWarehouseDir(spaceId, baseDir), "brand_ontology.json");
 }
 
-export function warehouseSourceForConnector(connector: string): string {
+function warehouseSourceForConnector(connector: string): string {
   const norm = connector.trim().toLowerCase();
   if (norm === "meta_ads" || norm === "meta") return "meta";
   if (norm === "google_ads" || norm === "google") return "google";
@@ -65,7 +66,7 @@ export async function readBrandOntology(
   return createEmptyBrandOntology(spaceId);
 }
 
-export async function writeBrandOntology(
+async function writeBrandOntology(
   spaceId: string,
   ontology: MultiConnectorBrandOntology,
   baseDir?: string,
@@ -83,11 +84,12 @@ function withOntologyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = ontologyLocks.get(key) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   ontologyLocks.set(key, next);
-  void next
-    .finally(() => {
+  void bestEffort(
+    "finally",
+    next.finally(() => {
       if (ontologyLocks.get(key) === next) ontologyLocks.delete(key);
-    })
-    .catch(() => undefined);
+    }),
+  );
   return next;
 }
 

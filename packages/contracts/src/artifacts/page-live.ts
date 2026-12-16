@@ -54,7 +54,7 @@ export const PageSourceTickSchema = z.strictObject({
   type: z.enum(["tick", "heartbeat"]),
   everySeconds: z.number().int().optional(),
 });
-export type PageSourceTick = z.infer<typeof PageSourceTickSchema>;
+type PageSourceTick = z.infer<typeof PageSourceTickSchema>;
 
 export const PageSourceReadSchema = z.strictObject({
   value: z.json(),

@@ -121,7 +121,7 @@ export const ModelSettingsSaveSchema = z.object({
 export type ModelSettingsSave = z.infer<typeof ModelSettingsSaveSchema>;
 
 /** Wire protocols for compatible model connections, in the order shown in settings. */
-export const MODEL_API_PROTOCOLS = [
+const MODEL_API_PROTOCOLS = [
   { key: "chat-completions", title: "Chat Completions" },
   { key: "responses", title: "Responses" },
   { key: "anthropic-messages", title: "Anthropic Messages" },

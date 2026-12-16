@@ -100,7 +100,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["phone calls", (name) => name === "place_call" || name === "read_phone_call"],
 ];
 
-export function isDeferredTool(name: string): boolean {
+function isDeferredTool(name: string): boolean {
   return BUILTIN_AGENT_TOOL_NAMES.has(name) && !CORE_BUILTIN_TOOL_NAMES.has(name);
 }
 

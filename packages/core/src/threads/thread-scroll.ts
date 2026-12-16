@@ -1,4 +1,4 @@
-export type ThreadScrollState = {
+type ThreadScrollState = {
   detached: boolean;
   unread: boolean;
 };

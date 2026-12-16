@@ -65,7 +65,8 @@ function isComposioPresignedDownloadUrl(raw: string): boolean {
 function extractDirectComposioS3Urls(value: unknown, out: Set<string>): void {
   if (!value || typeof value !== "object") return;
   const root = value as Record<string, unknown>;
-  const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
+  const data =
+    root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
   const candidates: unknown[] = [
     root.s3url,
     data.s3url,
@@ -89,12 +90,22 @@ function extractComposioS3Urls(value: unknown, toolName: string): Set<string> {
   }
   if (toolName === "COMPOSIO_MULTI_EXECUTE_TOOL") {
     const root = value as Record<string, unknown>;
-    const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
-    const results = Array.isArray(data.results) ? data.results : Array.isArray(root.results) ? root.results : [];
+    const data =
+      root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root;
+    const results = Array.isArray(data.results)
+      ? data.results
+      : Array.isArray(root.results)
+        ? root.results
+        : [];
     for (const item of results) {
       if (!item || typeof item !== "object") continue;
       const entry = item as Record<string, unknown>;
-      const slug = typeof entry.tool_slug === "string" ? entry.tool_slug : typeof entry.tool === "string" ? entry.tool : "";
+      const slug =
+        typeof entry.tool_slug === "string"
+          ? entry.tool_slug
+          : typeof entry.tool === "string"
+            ? entry.tool
+            : "";
       if (COMPOSIO_FILE_DOWNLOAD_TOOL_RE.test(slug)) {
         extractDirectComposioS3Urls(entry.response ?? entry.data ?? entry, out);
       }
@@ -126,7 +137,10 @@ export async function connectorTool(ctx: RunContext, call: ToolCall) {
       if (event.type === "result") {
         result = event.data;
         if (connectorCall.route?.connectorId === "composio") {
-          for (const url of extractComposioS3Urls(event.data, connectorCall.route?.toolName ?? name)) {
+          for (const url of extractComposioS3Urls(
+            event.data,
+            connectorCall.route?.toolName ?? name,
+          )) {
             ctx.trust.searchResultUrls.add(url);
           }
         }

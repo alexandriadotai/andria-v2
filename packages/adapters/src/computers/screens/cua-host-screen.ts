@@ -63,7 +63,7 @@ interface Target {
 const LAUNCH_WAIT_MS = 4_000;
 
 /** Starts the driver as this app's child, so the OS credits its permissions to this app. */
-export function cuaDriverConnector(options: {
+function cuaDriverConnector(options: {
   command: string;
   /** The driver's own state and config, kept apart from any standalone install. */
   home: string;

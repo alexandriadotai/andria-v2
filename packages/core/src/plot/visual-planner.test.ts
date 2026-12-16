@@ -12,7 +12,7 @@ import {
 
 describe("planVisual — systems-level chart intent & data-shape compiler", () => {
   it("upgrades lazy horizontalBar on chronological time series to line", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "December pacing vs plan",
@@ -28,7 +28,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("infers trend intent for multi-day 'over last N days' performance questions and renders time-series line", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Superpower Angle Daily CAC (Dec 8-14)",
@@ -97,7 +97,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar with signed deltas to waterfall", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Sep to Oct conversion bridge",
@@ -111,7 +111,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar with monotonic funnel stages to funnel", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Checkout drop-off",
@@ -125,7 +125,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar on time-indexed mix to stackedBar", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Spend mix over time",
@@ -143,7 +143,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("keeps horizontalBar for genuine single-metric ranked comparisons", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Top creative angles by conversions",
@@ -157,7 +157,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("always respects explicit user chart-type steering", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "line",
         title: "Daily spend",
@@ -172,7 +172,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("handles numeric labels without throwing, preserves signed time-series as line, avoids empty scatter, and infers ROAS axis meta", () => {
-    const numLabels = planVisual(
+    const numLabels = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Annual totals",
@@ -183,7 +183,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     );
     expect(numLabels.chosenType).toBe("horizontalBar");
 
-    const signedTrend = planVisual(
+    const signedTrend = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Daily net margin",
@@ -195,7 +195,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     );
     expect(signedTrend.chosenType).toBe("line");
 
-    const emptyScatter = planVisual(
+    const emptyScatter = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Top angles",

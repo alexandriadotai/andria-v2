@@ -28,7 +28,7 @@ const fields: Record<string, RoutineEventMessage> = {
   result: /* i18n */ { id: "ORYfvg", message: "CI result" },
 };
 
-export function englishRoutineEventMessage({ message, values }: RoutineEventMessage): string {
+function englishRoutineEventMessage({ message, values }: RoutineEventMessage): string {
   return message.replace(/\{(\w+)\}/g, (match, key: string) => values?.[key] ?? match);
 }
 

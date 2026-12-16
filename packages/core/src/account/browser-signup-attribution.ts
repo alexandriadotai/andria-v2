@@ -88,7 +88,7 @@ export function rememberPartnerClick(
 }
 
 /** Keeps a click the program reported for this visit, as `rememberPartnerClick` does. */
-export function rememberPartnerClickId(
+function rememberPartnerClickId(
   browser: { location: { href: string }; document: { cookie: string } },
   clickId: string | null,
 ): void {

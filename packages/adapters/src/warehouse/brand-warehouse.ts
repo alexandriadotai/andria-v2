@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CreativeGoldExample, MultiConnectorBrandOntology } from "@rakazo/core";
 import { computeOntologyMetricSignature } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging";
 import { posthogDefinition } from "./posthog-aggregates.js";
 
 export interface BrandTableManifestEntry {
@@ -19,13 +20,13 @@ export interface BrandTableManifestEntry {
   ontologyMetricSignature?: string;
 }
 
-export interface BrandWarehouseManifest {
+interface BrandWarehouseManifest {
   spaceId: string;
   updatedAt: string;
   tables: Record<string, BrandTableManifestEntry>;
 }
 
-export interface BrandSqlQueryResult {
+interface BrandSqlQueryResult {
   rows: Record<string, unknown>[];
   columns: string[];
   rowCount: number;
@@ -60,7 +61,7 @@ function sanitizeSegment(raw: string, fallback: string): string {
   return (cleaned || fallback).slice(0, 64);
 }
 
-export function resolveBrandWarehouseRoot(baseDir?: string): string {
+function resolveBrandWarehouseRoot(baseDir?: string): string {
   const root =
     baseDir?.trim() ||
     process.env.BRAND_WAREHOUSE_DIR?.trim() ||
@@ -75,7 +76,7 @@ export function resolveBrandWarehouseDir(spaceId: string, baseDir?: string): str
   return path.join(resolveBrandWarehouseRoot(baseDir), safeSpace);
 }
 
-export function viewNameFor(source: string, table: string): string {
+function viewNameFor(source: string, table: string): string {
   return `${sanitizeSegment(source, "src")}__${sanitizeSegment(table, "tbl")}`;
 }
 
@@ -223,7 +224,7 @@ export async function invalidateBrandWarehouseTablesBySource(
       if (!file.endsWith(".meta.json") && !file.endsWith(".parquet")) continue;
       const tableName = file.replace(/\.(?:meta\.json|parquet)$/, "");
       if (PRESERVED_CREATIVE_TABLES.has(tableName)) continue;
-      await rm(path.join(sourceDir, file), { force: true }).catch(() => {});
+      await bestEffort("rm", rm(path.join(sourceDir, file), { force: true }));
       if (file.endsWith(".meta.json")) {
         removed.push(viewNameFor(safeSource, tableName));
       }
@@ -289,7 +290,7 @@ export async function writeBrandParquetTable(input: {
   } finally {
     conn.closeSync();
     instance.closeSync();
-    await rm(ndjsonPath, { force: true }).catch(() => {});
+    await bestEffort("rm", rm(ndjsonPath, { force: true }));
   }
 
   await rename(tmpParquetPath, parquetPath);

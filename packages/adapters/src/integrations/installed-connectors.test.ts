@@ -2627,6 +2627,7 @@ describe("installed MCP sessions last for a whole run", () => {
     expect(tools.find((tool) => tool.name === "resume")).toMatchObject({
       explicitApproval: true,
       readOnly: false,
+      route: { readOnly: false },
     });
   });
 

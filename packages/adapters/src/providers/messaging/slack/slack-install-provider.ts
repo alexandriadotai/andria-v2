@@ -122,7 +122,7 @@ export class SlackInstallProvider implements MessagingInstallProvider {
     )
       throw new Error("Invalid webhook");
     const rawJson = body.startsWith("payload=")
-      ? new URLSearchParams(body).get("payload") ?? "{}"
+      ? (new URLSearchParams(body).get("payload") ?? "{}")
       : body;
     const payload = JSON.parse(rawJson) as {
       type?: string;

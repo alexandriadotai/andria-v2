@@ -15,7 +15,7 @@ export const APP_ICONS = [
 
 export type AppIcon = (typeof APP_ICONS)[number];
 
-export const DEFAULT_APP_ICON: AppIcon = "default";
+const DEFAULT_APP_ICON: AppIcon = "default";
 
 export function isAppIcon(value: unknown): value is AppIcon {
   return (APP_ICONS as readonly unknown[]).includes(value);

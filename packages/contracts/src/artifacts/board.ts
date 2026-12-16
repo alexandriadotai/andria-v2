@@ -6,7 +6,7 @@ export const TicketStatusSchema = z.enum(TICKET_STATUSES);
 export type TicketStatus = z.infer<typeof TicketStatusSchema>;
 
 export const TICKET_COMPLETED_STATUSES = ["done", "closed"] as const;
-export const TICKET_LIST_SCOPES = ["board", "open", "archived"] as const;
+const TICKET_LIST_SCOPES = ["board", "open", "archived"] as const;
 const TicketListScopeSchema = z.enum(TICKET_LIST_SCOPES);
 export type TicketListScope = z.infer<typeof TicketListScopeSchema>;
 

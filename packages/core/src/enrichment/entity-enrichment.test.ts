@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { BrandDimensionRule, RawConnectorEntity } from "./entity-enrichment.js";
 import {
   computeDimensionalRollup,
   EntityEnrichmentCache,
   evaluateActionGovernance,
   evaluateEnrichedRollup,
-  type BrandDimensionRule,
-  type RawConnectorEntity,
 } from "./entity-enrichment.js";
 
 const SAMPLE_RULES: BrandDimensionRule[] = [
@@ -91,7 +90,11 @@ describe("General 3rd-Party Entity Enrichment System & Eval-E / Eval-A", () => {
     expect(repeat.provenance).toBe("inferred");
 
     // Tenant isolation: brand-b does not inherit brand-a's cached classification
-    const otherTenant = cache.enrich("brand-b", { ...entities[2]!, content: undefined }, SAMPLE_RULES);
+    const otherTenant = cache.enrich(
+      "brand-b",
+      { ...entities[2]!, content: undefined },
+      SAMPLE_RULES,
+    );
     expect(otherTenant.primaryValue).toBe("Untagged");
 
     const rollup = computeDimensionalRollup(enriched, { targetCac: 300, totalAccountSpend: 20400 });
@@ -187,7 +190,9 @@ describe("General 3rd-Party Entity Enrichment System & Eval-E / Eval-A", () => {
   it("Eval-A enforces entity+impact specificity, Action Gate, and opt-in routines", () => {
     expect(
       evaluateActionGovernance({
-        actions: [{ entity: "ad_4 (SP_Static_PriceValue_Burner)", impact: "saves $1.4K/wk", gated: true }],
+        actions: [
+          { entity: "ad_4 (SP_Static_PriceValue_Burner)", impact: "saves $1.4K/wk", gated: true },
+        ],
         routineOptIn: true,
       }).passed,
     ).toBe(true);

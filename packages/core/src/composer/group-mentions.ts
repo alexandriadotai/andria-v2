@@ -136,7 +136,7 @@ function insideRanges(ranges: readonly [number, number][], position: number): bo
  * "所有人" turn up in ordinary text far more than "everyone", so they don't count in code or as part
  * of a link, an address or a package: "x.com/@all", "a@all.com", "@all/pkg".
  */
-export function groupMentionNames(text: string, memberNames: readonly string[]): string[] {
+function groupMentionNames(text: string, memberNames: readonly string[]): string[] {
   const words = everyoneWords(memberNames);
   let quoted: [number, number][] | undefined;
   return mentionSpans(text, [...words, ...memberNames], words)

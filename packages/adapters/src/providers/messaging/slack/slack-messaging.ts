@@ -7,9 +7,9 @@ import type {
   MessagingOutbound,
 } from "@rakazo/adapter-kit";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
+import { bestEffort } from "@rakazo/logging";
 import type { Adapter } from "chat";
 import { convertEmojiPlaceholders } from "chat";
-import { boundInboundMarkdown } from "../../../messaging/chat-sdk-surface.js";
 import { lazyChatAdapter } from "../../../messaging/lazy-chat-adapter.js";
 import { splitMarkdown } from "../../../messaging/markdown-split.js";
 import {
@@ -18,6 +18,7 @@ import {
   MESSAGING_SEND_TIMEOUT_MS,
   stringField,
 } from "../../../messaging/messaging-platform-descriptor.js";
+import { boundInboundMarkdown } from "../../../messaging/webhook-drain.js";
 import type { PersistedCarouselState, PersistedCreatorCard } from "./creator-action-gate.js";
 import { andriaActionGate, evaluateCreatorDueDiligence } from "./creator-action-gate.js";
 import { slackCardBlocks } from "./slack-card.js";
@@ -111,22 +112,25 @@ export const slackMessaging = defineMessagingPlatform({
         status: string,
         loadingMessages?: string[],
       ) => {
-        await fetch("https://slack.com/api/assistant.threads.setStatus", {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${env.slackBotToken}`,
-            "content-type": "application/json; charset=utf-8",
-          },
-          body: JSON.stringify({
-            channel_id: channelId,
-            thread_ts: threadTs,
-            status,
-            ...(loadingMessages && loadingMessages.length > 0
-              ? { loading_messages: loadingMessages }
-              : {}),
+        await bestEffort(
+          "Slack delivery",
+          fetch("https://slack.com/api/assistant.threads.setStatus", {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${env.slackBotToken}`,
+              "content-type": "application/json; charset=utf-8",
+            },
+            body: JSON.stringify({
+              channel_id: channelId,
+              thread_ts: threadTs,
+              status,
+              ...(loadingMessages && loadingMessages.length > 0
+                ? { loading_messages: loadingMessages }
+                : {}),
+            }),
+            signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
           }),
-          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
-        }).catch(() => undefined);
+        );
       };
       const clearStatusForThread = async (threadId: string) => {
         const parts = threadId.split(":");
@@ -162,19 +166,22 @@ export const slackMessaging = defineMessagingPlatform({
             const ackText = buildSlackQuestionAck(question);
             if (ackText) {
               ops.push(
-                fetch("https://slack.com/api/chat.postMessage", {
-                  method: "POST",
-                  headers: {
-                    authorization: `Bearer ${env.slackBotToken}`,
-                    "content-type": "application/json; charset=utf-8",
-                  },
-                  body: JSON.stringify({
-                    channel: channelId,
-                    ...(parts[2] ? { thread_ts: parts[2] } : {}),
-                    text: ackText,
+                bestEffort(
+                  "Slack delivery",
+                  fetch("https://slack.com/api/chat.postMessage", {
+                    method: "POST",
+                    headers: {
+                      authorization: `Bearer ${env.slackBotToken}`,
+                      "content-type": "application/json; charset=utf-8",
+                    },
+                    body: JSON.stringify({
+                      channel: channelId,
+                      ...(parts[2] ? { thread_ts: parts[2] } : {}),
+                      text: ackText,
+                    }),
+                    signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
                   }),
-                  signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
-                }).catch(() => undefined),
+                ),
               );
             }
           }
@@ -307,20 +314,23 @@ export const slackMessaging = defineMessagingPlatform({
         return { handle: data.ts };
       },
       postBlocks: async (channelId, text, blocks, threadTs) => {
-        const res = await fetch("https://slack.com/api/chat.postMessage", {
-          method: "POST",
-          headers: {
-            authorization: "Bearer " + env.slackBotToken,
-            "content-type": "application/json; charset=utf-8",
-          },
-          body: JSON.stringify({
-            channel: channelId,
-            ...(threadTs ? { thread_ts: threadTs } : {}),
-            text,
-            blocks,
+        const res = await bestEffort(
+          "Slack delivery",
+          fetch("https://slack.com/api/chat.postMessage", {
+            method: "POST",
+            headers: {
+              authorization: "Bearer " + env.slackBotToken,
+              "content-type": "application/json; charset=utf-8",
+            },
+            body: JSON.stringify({
+              channel: channelId,
+              ...(threadTs ? { thread_ts: threadTs } : {}),
+              text,
+              blocks,
+            }),
+            signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
           }),
-          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
-        }).catch(() => undefined);
+        );
         if (!res || !res.ok) return false;
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
         return data.ok === true;
@@ -486,8 +496,8 @@ function slackPlatformError(error: unknown): string | undefined {
 
 const CREATOR_ACTION_RE = /^\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^|\]]*)\|?([^\]]*)\]$/;
 
-export type CreatorCarouselCard = PersistedCreatorCard;
-export type CreatorCarouselState = PersistedCarouselState;
+type CreatorCarouselCard = PersistedCreatorCard;
+type CreatorCarouselState = PersistedCarouselState;
 
 export const creatorCarouselStore = {
   get: (id: string) => andriaActionGate.getCarousel(id),

@@ -163,19 +163,70 @@ describe("growth system evals", () => {
 
   it("gates unprompted visual-intent fidelity, render integrity, and in-place revision via Eval-V", () => {
     const pass = evaluateVisualSystem([
-      { id: "v1", question: "Are we on pace for Dec?", expectedType: "line", chosenType: "line", renderOk: true },
-      { id: "v2", question: "Daily spend and CAC?", expectedType: "combo", chosenType: "combo", renderOk: true },
-      { id: "v3", question: "Scale vs cut by spend and CAC?", expectedType: "scatter", chosenType: "scatter", renderOk: true },
-      { id: "v4", question: "What changed Sep to Oct?", expectedType: "waterfall", chosenType: "waterfall", renderOk: true },
-      { id: "v5", question: "Where are users dropping off?", expectedType: "funnel", chosenType: "funnel", renderOk: true },
-      { id: "v6", question: "Prospecting vs retargeting mix over time?", expectedType: "stackedBar", chosenType: "stackedBar", renderOk: true },
-      { id: "v7", question: "Switch to bar chart", expectedType: "horizontalBar", chosenType: "horizontalBar", explicitSteering: true, renderOk: true, inPlaceRevisionReuse: true },
+      {
+        id: "v1",
+        question: "Are we on pace for Dec?",
+        expectedType: "line",
+        chosenType: "line",
+        renderOk: true,
+      },
+      {
+        id: "v2",
+        question: "Daily spend and CAC?",
+        expectedType: "combo",
+        chosenType: "combo",
+        renderOk: true,
+      },
+      {
+        id: "v3",
+        question: "Scale vs cut by spend and CAC?",
+        expectedType: "scatter",
+        chosenType: "scatter",
+        renderOk: true,
+      },
+      {
+        id: "v4",
+        question: "What changed Sep to Oct?",
+        expectedType: "waterfall",
+        chosenType: "waterfall",
+        renderOk: true,
+      },
+      {
+        id: "v5",
+        question: "Where are users dropping off?",
+        expectedType: "funnel",
+        chosenType: "funnel",
+        renderOk: true,
+      },
+      {
+        id: "v6",
+        question: "Prospecting vs retargeting mix over time?",
+        expectedType: "stackedBar",
+        chosenType: "stackedBar",
+        renderOk: true,
+      },
+      {
+        id: "v7",
+        question: "Switch to bar chart",
+        expectedType: "horizontalBar",
+        chosenType: "horizontalBar",
+        explicitSteering: true,
+        renderOk: true,
+        inPlaceRevisionReuse: true,
+      },
     ]);
     expect(pass.passed).toBe(true);
     expect(pass.unpromptedIntentAccuracy).toBe(1);
 
     const barFallbackFail = evaluateVisualSystem([
-      { id: "v1", question: "Are we on pace?", expectedType: "line", chosenType: "horizontalBar", renderOk: true, criticalVisualFail: true },
+      {
+        id: "v1",
+        question: "Are we on pace?",
+        expectedType: "line",
+        chosenType: "horizontalBar",
+        renderOk: true,
+        criticalVisualFail: true,
+      },
     ]);
     expect(barFallbackFail.passed).toBe(false);
     expect(barFallbackFail.criticalVisualFails).toBe(1);

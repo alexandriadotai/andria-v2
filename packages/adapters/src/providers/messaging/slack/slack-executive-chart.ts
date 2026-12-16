@@ -1,6 +1,5 @@
 import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@rakazo/core";
 import { compileExecutiveChartSvg } from "@rakazo/core";
-import sharp from "sharp";
 
 function parseNumericCell(raw: string): { value: number; prefix: string; suffix: string } | null {
   const cleaned = raw.replace(/\*\*/g, "").trim();
@@ -183,6 +182,7 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
 
 export async function renderExecutiveChartPng(spec: ExecutiveVisualSpec): Promise<Buffer> {
   const svg = compileExecutiveChartSvg(spec);
+  const { default: sharp } = await import("sharp");
   return sharp(Buffer.from(svg, "utf8")).png({ compressionLevel: 9 }).toBuffer();
 }
 

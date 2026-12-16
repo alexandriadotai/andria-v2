@@ -1,9 +1,9 @@
 import type { BrandAngleOntologyEntry } from "../enrichment/creative-enrichment.js";
 import { DEFAULT_CANONICAL_DELIVERY_IDENTITIES } from "../enrichment/creative-enrichment.js";
 
-export type ConnectorRole = "ad_channel" | "anchor_truth" | "crm" | "ecommerce";
+type ConnectorRole = "ad_channel" | "anchor_truth" | "crm" | "ecommerce";
 
-export type AttributionWindow =
+type AttributionWindow =
   | "7d_click"
   | "1d_click"
   | "28d_click"
@@ -13,13 +13,13 @@ export type AttributionWindow =
   | "default"
   | (string & {});
 
-export interface MetricScope {
+interface MetricScope {
   spaceId: string;
   connector: string;
   accountId?: string | null;
 }
 
-export interface OntologyConversionCandidate {
+interface OntologyConversionCandidate {
   rawAction: string;
   totalCount: number;
   /** Observed per-window counts for this raw action (e.g. { "7d_click": 42, "1d_view": 53 }). */
@@ -87,7 +87,7 @@ export interface ConnectorMetricMapping {
   reason?: string;
 }
 
-export interface AnchorTruthConfig {
+interface AnchorTruthConfig {
   connector: string;
   rawEvent: string;
   lastObservedCount: number;
@@ -366,7 +366,7 @@ export type GovernedCacStatus =
   | "unsupported_uncalibrated"
   | "unsupported_missing_attribution_window";
 
-export interface GovernedActionResolution {
+interface GovernedActionResolution {
   supported: boolean;
   cacAllowed: boolean;
   conversions: number | null;
@@ -509,7 +509,7 @@ export function resolveGovernedActionValue(
   };
 }
 
-export interface EvalOInput {
+interface EvalOInput {
   ontology: MultiConnectorBrandOntology;
   /** Observed conversions published into ad-channel warehouse tables per connector. */
   publishedChannelConversions: Record<string, number>;
@@ -523,7 +523,7 @@ export interface EvalOInput {
   assignedAngles: readonly string[];
 }
 
-export interface EvalOReport {
+interface EvalOReport {
   passed: boolean;
   governedConnectors: number;
   uncalibratedConnectors: number;

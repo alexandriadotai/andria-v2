@@ -15,7 +15,7 @@ export interface PeerMessage {
   createdAt: string;
 }
 
-export interface PeerConversation {
+interface PeerConversation {
   peerBotId: string;
   peerBotName: string;
   messages: PeerMessage[];

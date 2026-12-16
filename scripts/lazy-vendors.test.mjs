@@ -25,6 +25,8 @@ const OPTIONAL_VENDORS =
 // mail, and the database client, which is also imported statically.
 const LAZY_NON_VENDORS = [
   "sharp",
+  "exceljs",
+  "@duckdb/node-api",
   "jsdom",
   "@better-auth/scim",
   "postal-mime",
@@ -42,7 +44,7 @@ const PENDING = [
 ];
 
 // Large packages a server uses rarely, held to the same rule so every process does not load them.
-const ON_DEMAND = ["jsdom", "esbuild"];
+const ON_DEMAND = ["jsdom", "esbuild", "@duckdb/node-api"];
 
 // Vendor SDKs statically imported by each emitted bundle: Map<entry, Set<vendor>>.
 const staticVendors = new Map();

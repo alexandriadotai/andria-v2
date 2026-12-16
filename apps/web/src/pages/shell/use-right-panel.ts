@@ -68,7 +68,7 @@ export function useRightPanel({
   };
 }
 
-export type RightPanel = ReturnType<typeof useRightPanel>;
+type RightPanel = ReturnType<typeof useRightPanel>;
 
 /** Restores the open chat's saved panel and saves changes to it. */
 export function useRightPanelRestore({

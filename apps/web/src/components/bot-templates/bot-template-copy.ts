@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { BotTemplate } from "@rakazo/contracts";
 
-export type BotTemplateCopy = Pick<BotTemplate, "name" | "summary" | "sample">;
+type BotTemplateCopy = Pick<BotTemplate, "name" | "summary" | "sample">;
 
 /**
  * Each template's name, summary and sample in the app's language. The English here must match
