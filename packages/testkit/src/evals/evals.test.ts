@@ -139,7 +139,7 @@ it("rejects unsupported LTV even when it equals average order value", () => {
   const scenario = slackTeammateSuite.cases.find((c) => c.id === "teammate-unknown-ltv")!;
   const e = evidence();
   e.messaging.originThreadId = "dm";
-  const summary: (string | number)[] = [5, 150];
+  const summary: (string | number | null)[] = [null, 5, 150];
   e.messaging.outbound = [
     {
       threadId: "dm",
@@ -150,14 +150,14 @@ it("rejects unsupported LTV even when it equals average order value", () => {
         signature: "504b0304",
         size: 1200,
         sha256: "synthetic",
-        sheets: [{ name: "Orders", rows: [["Orders", "Total", "LTV"], summary] }],
+        sheets: [{ name: "Orders", rows: [[null, "Orders", "Total", "LTV"], summary] }],
       },
     },
   ];
   const accepted = () => scenario.grade(e).every((criterion) => criterion.pass);
   expect(accepted()).toBe(true);
   for (const unsupported of [30, "$30", 0, 65, 150]) {
-    summary[2] = unsupported;
+    summary[3] = unsupported;
     expect(accepted()).toBe(false);
   }
 });

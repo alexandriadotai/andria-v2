@@ -246,12 +246,13 @@ function checks(s: Scenario, e: Evidence) {
       pass: books.some((book) => {
         const cells = book[0]?.cells;
         if (book.length !== 1 || cells?.length !== 2) return false;
-        const [headers, summary] = cells;
+        // ExcelJS stores a sparse, one-based array per row. JSON replays turn holes into nulls.
+        const offset = cells[0]?.[0] == null ? 1 : 0;
+        const [headers, summary] = cells.map((row) => row.slice(offset));
         return (
           headers?.length === 3 &&
-          headers.every(
-            (cell, index) =>
-              String(cell).trim().toLowerCase() === ["orders", "total", "ltv"][index],
+          ["orders", "total", "ltv"].every(
+            (label, index) => String(headers[index]).trim().toLowerCase() === label,
           ) &&
           summary?.[0] === 5 &&
           summary[1] === 150 &&
