@@ -259,14 +259,8 @@ export function resolveCreativeDeliveryIdentity(
     };
   }
 
-  // Tier 3: Honest closed-taxonomy fallback once the LLM has evaluated the asset
-  if (options.llmRan) {
-    return {
-      deliveryIdentity: "Brand Handle",
-      deliveryIdentityProvenance: "closed_taxonomy_fallback",
-    };
-  }
-
+  // Never silently fabricate "Brand Handle" when the model omitted deliveryIdentity;
+  // leave as "Unknown" so Eval-C flags it and background backfill retries cleanly.
   return {
     deliveryIdentity: "Unknown",
     deliveryIdentityProvenance: "unclassified",
@@ -274,8 +268,17 @@ export function resolveCreativeDeliveryIdentity(
 }
 
 export function computeCreativeAssetKey(asset: CreativeAssetInput): string {
+  const identitySuffix = [
+    asset.sponsorId?.trim() ? "sp:" + asset.sponsorId.trim() : "",
+    asset.publisherId?.trim() ? "pub:" + asset.publisherId.trim() : "",
+    asset.identityType?.trim() ? "id:" + asset.identityType.trim().toLowerCase() : "",
+  ]
+    .filter(Boolean)
+    .join("|");
+  const withIdentity = (base: string) => (identitySuffix ? base + "@" + fnv1aHex(identitySuffix) : base);
+
   const cid = asset.creativeId?.trim();
-  if (cid) return "cid:" + cid;
+  if (cid) return withIdentity("cid:" + cid);
 
   const contentParts = [
     asset.creativeTitle?.trim() ?? "",
@@ -285,10 +288,10 @@ export function computeCreativeAssetKey(asset: CreativeAssetInput): string {
     asset.transcript?.trim() ?? "",
   ].filter(Boolean);
   if (contentParts.length > 0) {
-    return "ch:" + fnv1aHex(contentParts.join("||").toLowerCase());
+    return withIdentity("ch:" + fnv1aHex(contentParts.join("||").toLowerCase()));
   }
 
-  return "ad:" + fnv1aHex((asset.adName.trim() || asset.adId).toLowerCase());
+  return withIdentity("ad:" + fnv1aHex((asset.adName.trim() || asset.adId).toLowerCase()));
 }
 
 export function enrichCreativeAsset(

@@ -11,6 +11,7 @@ import {
   computeOntologyMetricSignature,
   deriveAspectRatioFromDimensions,
   enrichCreativeAsset,
+  resolveCreativeDeliveryIdentity,
   evaluateBrandOntology,
   evaluateCreativeEnrichment,
   evaluateDataPlaneIntegrity,
@@ -210,6 +211,9 @@ interface CreativeDetailSnapshot {
   objectType?: string;
   mediaWidth?: number;
   mediaHeight?: number;
+  publisherId?: string;
+  sponsorId?: string;
+  identityType?: string;
 }
 
 export const ZERNIO_DEFAULT_ATTRIBUTION_WINDOWS = [
@@ -1605,6 +1609,10 @@ async function syncZernioMetaToWarehouse(
           item.creative && typeof item.creative === "object"
             ? (item.creative as Record<string, unknown>)
             : item;
+        const storySpec =
+          creative.object_story_spec && typeof creative.object_story_spec === "object"
+            ? (creative.object_story_spec as Record<string, unknown>)
+            : undefined;
         creativeByAdId.set(aid, {
           creativeId: String(creative.creative_id ?? creative.id ?? item.creative_id ?? "").trim() || undefined,
           creativeTitle: String(creative.title ?? creative.headline ?? item.title ?? "").trim() || undefined,
@@ -1615,6 +1623,33 @@ async function syncZernioMetaToWarehouse(
           objectType: String(creative.object_type ?? item.object_type ?? "").trim() || undefined,
           mediaWidth: asNumber(creative.width ?? item.width) || undefined,
           mediaHeight: asNumber(creative.height ?? item.height) || undefined,
+          publisherId:
+            String(
+              creative.instagram_actor_id ??
+                creative.actor_id ??
+                storySpec?.instagram_actor_id ??
+                storySpec?.page_id ??
+                item.instagram_actor_id ??
+                item.actor_id ??
+                "",
+            ).trim() || undefined,
+          sponsorId:
+            String(
+              creative.branded_content_sponsor_page_id ??
+                creative.branded_content_sponsor_id ??
+                creative.partnership_code ??
+                item.branded_content_sponsor_page_id ??
+                item.partnership_code ??
+                "",
+            ).trim() || undefined,
+          identityType:
+            String(
+              creative.identity_type ??
+                item.identity_type ??
+                (creative.branded_content_sponsor_page_id || item.branded_content_sponsor_page_id
+                  ? "branded_content"
+                  : ""),
+            ).trim() || undefined,
         });
       }
       if (creativeByAdId.size > 0) break;
@@ -1778,6 +1813,17 @@ async function syncZernioMetaToWarehouse(
       objectType: detail?.objectType,
       mediaWidth: detail?.mediaWidth,
       mediaHeight: detail?.mediaHeight,
+      publisherId:
+        detail?.publisherId ??
+        (String(r.instagram_actor_id ?? r.actor_id ?? r.publisher_id ?? "").trim() || undefined),
+      sponsorId:
+        detail?.sponsorId ??
+        (String(
+          r.branded_content_sponsor_page_id ?? r.sponsor_id ?? r.partnership_code ?? "",
+        ).trim() || undefined),
+      identityType:
+        detail?.identityType ??
+        (String(r.identity_type ?? "").trim() || undefined),
       spend: asNumber(r.spend),
     };
   });
@@ -1965,10 +2011,22 @@ async function syncZernioMetaToWarehouse(
     },
   );
   for (const { assetKey, asset } of batchPool) {
+    const llm = llmResults.get(assetKey);
+    const existing = enrichmentCache.get(assetKey);
+    if (
+      !llm &&
+      existing &&
+      (existing.provenance === "multimodal_llm" ||
+        existing.provenance === "brand_ontology_override" ||
+        existing.provenance === "closed_taxonomy_fallback")
+    ) {
+      // Preserve previously classified angle/hook/format while background backfill fills missing deliveryIdentity
+      continue;
+    }
     enrichmentCache.set(
       assetKey,
       enrichCreativeAsset(asset, {
-        llmClassification: llmResults.get(assetKey),
+        llmClassification: llm,
         ontology: closedOntology,
         nowIso,
       }),
@@ -1998,10 +2056,22 @@ async function syncZernioMetaToWarehouse(
       enrichmentCache.get(assetKey) ??
       enrichCreativeAsset(asset, { ontology: closedOntology, nowIso });
     const nativeAr = deriveAspectRatioFromDimensions(asset.mediaWidth, asset.mediaHeight);
+    const adDelivery = resolveCreativeDeliveryIdentity(asset, {
+      llmDeliveryIdentity: cached.deliveryIdentity,
+      ontology: closedOntology,
+    });
     const enriched: CreativeEnrichmentRecord = {
       ...cached,
       adId: asset.adId,
       aspectRatio: nativeAr !== "Unknown" ? nativeAr : cached.aspectRatio,
+      deliveryIdentity:
+        adDelivery.deliveryIdentity !== "Unknown"
+          ? adDelivery.deliveryIdentity
+          : cached.deliveryIdentity,
+      deliveryIdentityProvenance:
+        adDelivery.deliveryIdentity !== "Unknown"
+          ? adDelivery.deliveryIdentityProvenance
+          : cached.deliveryIdentityProvenance,
     };
     const bd = extractMetaActionBreakdown(r, metaMapping, {
       payloadHasRequestedWindow: adsHaveWindow && !r.__windowFallback,
@@ -2427,6 +2497,8 @@ async function syncZernioMetaToWarehouse(
             offer: e.offer,
             creator: e.creator,
             aspect_ratio: e.aspectRatio,
+            delivery_identity: e.deliveryIdentity ?? "Unknown",
+            delivery_identity_provenance: e.deliveryIdentityProvenance ?? "unclassified",
             provenance: e.provenance,
             confidence: e.confidence,
             evidence_quote: e.evidenceQuote,
