@@ -1,7 +1,9 @@
 import { bestEffort, getLogger } from "@rakazo/logging";
-import { submitOntologyProposal } from "./brand-ontology-store.js";
+import { readBrandOntology, submitOntologyProposal } from "./brand-ontology-store.js";
 import type { BrandTableManifestEntry } from "./brand-warehouse.js";
 import { writeBrandParquetTable } from "./brand-warehouse.js";
+import type { AnalyticsQuery } from "./observed-revenue.js";
+import { posthogAggregates, posthogDefinition, posthogSchemas } from "./posthog-aggregates.js";
 import type { DiscoveredConnectorHelper } from "./warehouse-connector.js";
 import { asNumber, findRowsArray, unwrapMcpPayload } from "./warehouse-connector.js";
 
@@ -59,21 +61,33 @@ function parsePipeDelimitedTable(text: string): Record<string, unknown>[] {
 function parseHogqlMcpResult(raw: unknown): Record<string, unknown>[] {
   const unwrapped = unwrapMcpPayload(raw);
   if (typeof unwrapped === "string") {
-    return parsePipeDelimitedTable(unwrapped);
+    const rows = parsePipeDelimitedTable(unwrapped);
+    if (!rows.length && !unwrapped.includes("|"))
+      throw new Error("Unrecognized analytics query result");
+    return rows;
   }
-  if (!unwrapped || typeof unwrapped !== "object") return [];
+  if (!unwrapped || typeof unwrapped !== "object")
+    throw new Error("Missing analytics query result");
   const obj = unwrapped as Record<string, unknown>;
+  if (obj.error) throw new Error("Analytics query failed");
+  if (obj.data && !obj.results) return parseHogqlMcpResult(obj.data);
   const cols = Array.isArray(obj.columns) ? obj.columns.map(String) : [];
   const results = Array.isArray(obj.results) ? obj.results : [];
   if (cols.length > 0 && results.length > 0 && Array.isArray(results[0])) {
     return results.map((arr) => {
       const row: Record<string, unknown> = {};
+      if (!Array.isArray(arr) || arr.length !== cols.length)
+        throw new Error("Incomplete analytics query row");
       const cells = arr as unknown[];
       for (let i = 0; i < cols.length; i++) row[cols[i]!] = cells[i];
       return row;
     });
   }
-  return findRowsArray(unwrapped);
+  if (Array.isArray(obj.results) && !results.length) return [];
+  const rows = findRowsArray(unwrapped);
+  if (!rows.length && !Array.isArray(unwrapped))
+    throw new Error("Unrecognized analytics query shape");
+  return rows;
 }
 
 export async function syncPostHogToWarehouse(
@@ -83,44 +97,9 @@ export async function syncPostHogToWarehouse(
   windowStart: string,
   windowEnd: string,
 ): Promise<BrandTableManifestEntry[]> {
-  const dailyHogql = `
-    SELECT
-      toDate(timestamp) AS day,
-      count() AS conversions,
-      count(DISTINCT distinct_id) AS unique_buyers,
-      countIf(
-        coalesce(properties._fbp, '') != ''
-        OR coalesce(properties._fbc, '') != ''
-        OR coalesce(properties.fbclid, '') != ''
-        OR lower(coalesce(properties.utm_source, '')) IN ('fb', 'facebook', 'ig', 'instagram', 'meta')
-      ) AS meta_tracked_conversions,
-      countIf(
-        coalesce(properties._fbp, '') = ''
-        AND coalesce(properties._fbc, '') = ''
-        AND coalesce(properties.fbclid, '') = ''
-        AND lower(coalesce(properties.utm_source, '')) NOT IN ('fb', 'facebook', 'ig', 'instagram', 'meta')
-      ) AS dark_unattributed_conversions
-    FROM events
-    WHERE event = 'ORDER_PAID'
-      AND timestamp >= now() - INTERVAL ${days} DAY
-    GROUP BY day
-    ORDER BY day ASC
-  `;
-  const utmHogql = `
-    SELECT
-      coalesce(nullIf(properties.utm_source, ''), '(none)') AS utm_source,
-      coalesce(nullIf(properties.utm_campaign, ''), '(none)') AS utm_campaign,
-      coalesce(nullIf(properties.utm_content, ''), '(none)') AS utm_content,
-      count() AS conversions,
-      count(DISTINCT distinct_id) AS unique_buyers
-    FROM events
-    WHERE event = 'ORDER_PAID'
-      AND timestamp >= now() - INTERVAL ${days} DAY
-    GROUP BY utm_source, utm_campaign, utm_content
-    ORDER BY conversions DESC
-    LIMIT 250
-  `;
-
+  const ontology = await readBrandOntology(spaceId);
+  const definition = posthogDefinition(ontology);
+  let query: AnalyticsQuery | undefined;
   // 1. Primary path: Space's own installed PostHog MCP connector (tenant-isolated, zero env key needed!)
   const phTools = await helper.searchInstalled("query-run", "posthog");
   const queryRunEntry = phTools.find((t) =>
@@ -128,24 +107,15 @@ export async function syncPostHogToWarehouse(
   );
   const queryRunToolId = String(queryRunEntry?.id ?? queryRunEntry?.name ?? "");
 
-  let dailyRows: Record<string, unknown>[] = [];
-  let utmRows: Record<string, unknown>[] = [];
-
   if (queryRunToolId) {
-    const [dailyRaw, utmRaw] = await Promise.all([
-      helper.executeInstalled(
-        queryRunToolId,
-        { query: { kind: "HogQLQuery", query: dailyHogql } },
-        "posthog-daily",
-      ),
-      helper.executeInstalled(
-        queryRunToolId,
-        { query: { kind: "HogQLQuery", query: utmHogql } },
-        "posthog-utm",
-      ),
-    ]);
-    dailyRows = parseHogqlMcpResult(dailyRaw);
-    utmRows = parseHogqlMcpResult(utmRaw);
+    query = async (sql, label) =>
+      parseHogqlMcpResult(
+        await helper.executeInstalled(
+          queryRunToolId,
+          { query: { kind: "HogQLQuery", query: sql } },
+          "posthog-" + label,
+        ),
+      );
   } else {
     // 2. Composio PostHog connection (Space-authorized via COMPOSIO_SEARCH_TOOLS + COMPOSIO_MULTI_EXECUTE_TOOL)
     const composioSearch = helper.tools.find(
@@ -160,7 +130,7 @@ export async function syncPostHogToWarehouse(
         t.route?.toolName === "COMPOSIO_MULTI_EXECUTE_TOOL" ||
         t.name.endsWith("COMPOSIO_MULTI_EXECUTE_TOOL"),
     );
-    let composioSynced = false;
+
     if (composioSearch && composioExec) {
       try {
         const found = await helper.callTool(
@@ -190,15 +160,11 @@ export async function syncPostHogToWarehouse(
 
         const unwrapComposioBatch = (res: unknown): unknown[] => {
           const obj = res && typeof res === "object" ? (res as Record<string, unknown>) : null;
-          const nested = obj?.data;
-          const results =
-            nested && typeof nested === "object" && "results" in nested
-              ? nested.results
-              : undefined;
-          const arr: unknown[] = Array.isArray(obj?.results)
+          const nested = (obj?.data as Record<string, unknown> | undefined)?.results;
+          const arr = Array.isArray(obj?.results)
             ? obj.results
-            : Array.isArray(results)
-              ? results
+            : Array.isArray(nested)
+              ? nested
               : [];
           return arr.map((entry) => {
             if (!entry || typeof entry !== "object") return entry;
@@ -227,10 +193,7 @@ export async function syncPostHogToWarehouse(
           const projEntries = unwrapComposioBatch(projRes);
           const projRows = findRowsArray(projEntries[0] ?? projRes);
           projCount = projRows.length;
-          const chosenProj =
-            (projRows.length === 1 ? projRows[0] : undefined) ??
-            projRows.find((r) => /superpower/i.test(String(r.name ?? ""))) ??
-            projRows[0];
+          const chosenProj = projRows.length === 1 ? projRows[0] : undefined;
           projectId = chosenProj?.id ?? chosenProj?.project_id;
         }
         getLogger().info("brand_warehouse.posthog_composio_diag", {
@@ -241,89 +204,26 @@ export async function syncPostHogToWarehouse(
           projCount,
           chosenProjectId: projectId ? String(projectId) : null,
         });
-        if (mcpExecSlug) {
-          // PostHog's MCP exec tool parses 'call execute-sql <raw-json>' directly for HogQL.
-          const dailyCmd = `call execute-sql ${JSON.stringify({ query: dailyHogql })}`;
-          const utmCmd = `call execute-sql ${JSON.stringify({ query: utmHogql })}`;
-          const batchRes = await helper.callTool(
-            composioExec,
-            {
-              tools: [
-                { tool_slug: mcpExecSlug, arguments: { command: dailyCmd } },
-                { tool_slug: mcpExecSlug, arguments: { command: utmCmd } },
-              ],
-            },
-            "posthog-composio-mcp-hogql",
-          );
-          const unwrapExecEntry = (entry: unknown): unknown => {
-            const first = unwrapMcpPayload(entry);
-            if (first && typeof first === "object") {
-              const o = first as Record<string, unknown>;
-              for (const k of ["output", "stdout", "result", "response", "text", "data"]) {
-                if (o[k] !== undefined) return unwrapMcpPayload(o[k]);
+        if (mcpExecSlug || projectId) {
+          query = async (sql, label) => {
+            const args = mcpExecSlug
+              ? { command: "call execute-sql " + JSON.stringify({ query: sql }) }
+              : { project_id: String(projectId), query: { kind: "HogQLQuery", query: sql } };
+            const batch = await helper.callTool(
+              composioExec,
+              { tools: [{ tool_slug: querySlug, arguments: args }] },
+              "posthog-composio-" + label,
+            );
+            const first = unwrapMcpPayload(unwrapComposioBatch(batch)[0]);
+            if (!first) throw new Error("Missing PostHog response");
+            if (typeof first === "object") {
+              const obj = first as Record<string, unknown>;
+              for (const key of ["output", "stdout", "result", "response", "text", "data"]) {
+                if (obj[key] !== undefined) return parseHogqlMcpResult(obj[key]);
               }
             }
-            return first;
+            return parseHogqlMcpResult(first);
           };
-          const batchEntries = unwrapComposioBatch(batchRes);
-          if (batchEntries.length >= 2) {
-            dailyRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[0]));
-            utmRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[1]));
-            composioSynced = dailyRows.length > 0 || utmRows.length > 0;
-            if (!composioSynced) {
-              getLogger().info("brand_warehouse.posthog_exec_shape", {
-                "space.id": spaceId,
-                entryCount: batchEntries.length,
-                preview: JSON.stringify(batchEntries[0] ?? null).slice(-500),
-              });
-            }
-          }
-        } else if (projectId !== undefined && projectId !== null) {
-          const batchRes = await helper.callTool(
-            composioExec,
-            {
-              tools: [
-                {
-                  tool_slug: querySlug,
-                  arguments: {
-                    project_id: String(projectId),
-                    query: { kind: "HogQLQuery", query: dailyHogql },
-                  },
-                },
-                {
-                  tool_slug: querySlug,
-                  arguments: {
-                    project_id: String(projectId),
-                    query: { kind: "HogQLQuery", query: utmHogql },
-                  },
-                },
-              ],
-            },
-            "posthog-composio-hogql",
-          );
-          const unwrapExecEntry = (entry: unknown): unknown => {
-            const first = unwrapMcpPayload(entry);
-            if (first && typeof first === "object") {
-              const o = first as Record<string, unknown>;
-              for (const k of ["output", "stdout", "result", "response", "text", "data"]) {
-                if (o[k] !== undefined) return unwrapMcpPayload(o[k]);
-              }
-            }
-            return first;
-          };
-          const batchEntries = unwrapComposioBatch(batchRes);
-          if (batchEntries.length >= 2) {
-            dailyRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[0]));
-            utmRows = parseHogqlMcpResult(unwrapExecEntry(batchEntries[1]));
-            composioSynced = dailyRows.length > 0 || utmRows.length > 0;
-            if (!composioSynced) {
-              getLogger().info("brand_warehouse.posthog_exec_shape", {
-                "space.id": spaceId,
-                entryCount: batchEntries.length,
-                preview: JSON.stringify(batchEntries[0] ?? null).slice(-500),
-              });
-            }
-          }
         }
       } catch (err) {
         getLogger().warn("brand_warehouse.posthog_composio_failed", {
@@ -333,31 +233,19 @@ export async function syncPostHogToWarehouse(
       }
     }
 
-    if (!composioSynced) {
+    if (!query) {
       // 3. Fallback: explicit Space-pinned env key (only if ANDRIA_POSTHOG_SPACE_ID matches this Space)
       const pinnedSpaceId = process.env.ANDRIA_POSTHOG_SPACE_ID?.trim();
       const apiKey = process.env.ANDRIA_POSTHOG_API_KEY?.trim();
       if (!apiKey || !pinnedSpaceId || pinnedSpaceId !== spaceId) return [];
-      const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.posthog.com").replace(
-        /\/$/,
-        "",
-      );
+      const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.posthog.com")
+        .replace(".i.posthog.com", ".posthog.com")
+        .replace(/\/$/, "");
       const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
-      let projectId = process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim();
-      if (!projectId) {
-        const projResp = await fetch(`${host}/api/projects/`, { headers });
-        if (!projResp.ok) throw new Error(`PostHog /api/projects HTTP ${projResp.status}`);
-        const projects = (await projResp.json()) as {
-          results?: Array<{ id: number }>;
-          next?: string;
-        };
-        if (projects.next || projects.results?.length !== 1 || !projects.results[0]?.id)
-          throw new Error("Configure a single PostHog project for this space.");
-        projectId = String(projects.results[0].id);
-      }
-      const queryUrl = `${host}/api/projects/${encodeURIComponent(projectId)}/query/`;
-      const runHttp = async (q: string) => {
-        const r = await fetch(queryUrl, {
+      const projectId = process.env.ANDRIA_POSTHOG_PROJECT_ID?.trim();
+      if (!projectId) throw new Error("Select the analytics project for this space.");
+      query = async (q) => {
+        const r = await fetch(`${host}/api/projects/${projectId}/query/`, {
           method: "POST",
           headers,
           body: JSON.stringify({ query: { kind: "HogQLQuery", query: q } }),
@@ -365,23 +253,28 @@ export async function syncPostHogToWarehouse(
         if (!r.ok) throw new Error(`PostHog HogQL HTTP ${r.status}`);
         return parseHogqlMcpResult(await r.json());
       };
-      [dailyRows, utmRows] = await Promise.all([runHttp(dailyHogql), runHttp(utmHogql)]);
     }
   }
-
+  if (!definition)
+    throw new Error(
+      "Select the conversion event for this space using the brand metric definition.",
+    );
+  const { event, properties, signature } = definition;
+  const tables = await posthogAggregates(query, days, event, properties);
+  const dailyRows = tables.conversions_daily;
   const anchorTotal = dailyRows.reduce(
     (s, r) => s + asNumber(r.conversions ?? r.orders ?? r.count ?? r.total ?? 0),
     0,
   );
   if (anchorTotal > 0) {
     await bestEffort(
-      "submitOntologyProposal",
+      "submit analytics proposal",
       submitOntologyProposal(spaceId, {
         connector: "posthog",
         role: "anchor_truth",
         proposedAt: new Date().toISOString(),
         anchorEvent: {
-          rawEvent: "ORDER_PAID",
+          rawEvent: event,
           totalCount: anchorTotal,
           windowStart,
           windowEnd,
@@ -389,23 +282,18 @@ export async function syncPostHogToWarehouse(
       }),
     );
   }
-  const [t1, t2] = await Promise.all([
-    writeBrandParquetTable({
-      spaceId,
-      source: "posthog",
-      table: "conversions_daily",
-      rows: dailyRows,
-      windowStart,
-      windowEnd,
-    }),
-    writeBrandParquetTable({
-      spaceId,
-      source: "posthog",
-      table: "conversions_by_utm",
-      rows: utmRows,
-      windowStart,
-      windowEnd,
-    }),
-  ]);
-  return [t1, t2];
+  return Promise.all(
+    (Object.keys(posthogSchemas) as Array<keyof typeof posthogSchemas>).map((table) =>
+      writeBrandParquetTable({
+        spaceId,
+        source: "posthog",
+        table,
+        rows: tables[table],
+        emptySchema: posthogSchemas[table],
+        ontologyMetricSignature: signature,
+        windowStart,
+        windowEnd,
+      }),
+    ),
+  );
 }

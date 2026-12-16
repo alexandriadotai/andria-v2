@@ -24,6 +24,100 @@ vi.mock("./messaging-inbound.js", async (importOriginal) => ({
 }));
 
 describe("startMessagingRuntime", () => {
+  it("resumes only a pending choice on the originating installed workspace DM", async () => {
+    const onInbound = vi.fn();
+    const answerRunInput = vi.fn();
+    const ask = {
+      kind: "ask",
+      text: "Create the note?",
+      status: "pending",
+      approvalEffectId: "effect",
+      actions: [
+        { id: "allow", label: "Approve once" },
+        { id: "deny", label: "Reject" },
+      ],
+    };
+    const prisma = {
+      messagingIdentity: {
+        findUnique: async () => ({
+          id: "identity",
+          installationId: "install",
+          installation: { workspaceId: "T1" },
+          dmThreadId: "slack~install:D1:",
+          spaceId: "space",
+          userId: "owner",
+          botId: "bot",
+        }),
+      },
+      user: { findUnique: async () => ({ deactivatedAt: null }) },
+      messagingOutbound: {
+        findFirst: async ({ where }: { where: { providerHandle: string } }) =>
+          where.providerHandle === "1.2" ? { id: "post" } : null,
+      },
+      message: {
+        findFirst: async () => ({ id: "message", blocks: [ask], runId: "run", threadId: "thread" }),
+      },
+      run: { findFirst: async () => ({ id: "run" }) },
+    };
+    const runtime = await startMessagingRuntime({
+      app: new Hono(),
+      prisma: prisma as never,
+      events: { answerRunInput } as never,
+      jobs: {} as never,
+      sandbox: {} as never,
+      secrets: {} as never,
+      artifacts: {} as never,
+      env: { maxUploadSizeBytes: 10, messagingOpenSignup: false } as never,
+      messaging: {
+        onInbound,
+        platforms: () => [{ provider: "slack", capabilities: { interactiveCards: true } }],
+        stopReceiving: vi.fn(),
+        shutdown: vi.fn(),
+        acknowledge: vi.fn(),
+        handleWebhook: vi.fn(),
+      } as never,
+      messagingInstallations: { isActive: async () => true } as never,
+      delivery: {} as never,
+      teamChat: {} as never,
+    });
+    const inbound = onInbound.mock.calls[0]![0];
+    const choice = { messageId: "message", postId: "1.2", answer: "allow" };
+    const event = {
+      type: "message",
+      isDirect: true,
+      provider: "slack",
+      from: "T1:U1",
+      workspaceId: "T1",
+      installationId: "install",
+      installationSpaceId: "space",
+      threadId: "slack~install:D1",
+      approvalChoice: choice,
+    };
+    for (const override of [
+      { isDirect: false },
+      { workspaceId: "T2" },
+      { installationSpaceId: "other" },
+      { threadId: "slack~install:D2" },
+      { approvalChoice: { ...choice, postId: "2.3" } },
+      { approvalChoice: { ...choice, answer: "always" } },
+    ])
+      await inbound({ ...event, ...override });
+    expect(answerRunInput).not.toHaveBeenCalled();
+    await inbound(event);
+    ask.status = "answered";
+    await inbound(event);
+    expect(answerRunInput).toHaveBeenCalledOnce();
+    expect(answerRunInput).toHaveBeenCalledWith({
+      threadId: "thread",
+      runId: "run",
+      messageId: "message",
+      spaceId: "space",
+      answeredByUserId: "owner",
+      answer: "allow",
+    });
+    await runtime.stop();
+  });
+
   it("makes pending settle jobs due soon once receiving stops, before the rest of the stop", async () => {
     const messaging = {
       onInbound: vi.fn(),

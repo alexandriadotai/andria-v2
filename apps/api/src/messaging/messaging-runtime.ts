@@ -14,7 +14,12 @@ import {
   messagingAddresses,
 } from "@rakazo/adapters";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
+import {
+  accountDeactivated,
+  provisionMessagingIdentity,
+  runAsSystem,
+  storedMessageBlocks,
+} from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import type { Hono } from "hono";
 import { transcribeInboundVoice } from "../calls/voice.js";
@@ -183,6 +188,83 @@ export async function startMessagingRuntime({
   const handleInbound = async (event: MessagingInboundEvent) => {
     if (event.type !== "message") {
       await applyMessagingOutboundStatus(prisma, event);
+      return;
+    }
+    if (event.approvalChoice) {
+      if (
+        !event.isDirect ||
+        !event.workspaceId ||
+        !messaging
+          .platforms()
+          .some(
+            (platform) =>
+              platform.provider === event.provider && platform.capabilities.interactiveCards,
+          )
+      )
+        return;
+      const { answer, postId, messageId } = event.approvalChoice;
+      if (!["allow", "always", "deny"].includes(answer)) return;
+      const identity = await prisma.messagingIdentity.findUnique({
+        where: { provider_address: { provider: event.provider, address: event.from } },
+        include: { installation: { select: { workspaceId: true } } },
+      });
+      if (
+        !identity ||
+        (event.installationId && identity.installation?.workspaceId !== event.workspaceId) ||
+        (event.installationSpaceId && event.installationSpaceId !== identity.spaceId) ||
+        (event.installationId && !(await messagingInstallations?.isActive(event.installationId))) ||
+        (identity.installationId ?? undefined) !== event.installationId ||
+        identity.dmThreadId?.replace(/:$/, "") !== event.threadId.replace(/:$/, "") ||
+        (await accountDeactivated(prisma, identity.userId))
+      )
+        return;
+      const sent = await prisma.messagingOutbound.findFirst({
+        where: {
+          kind: "dm",
+          identityId: identity.id,
+          sourceMessageId: messageId,
+          status: "sent",
+          providerHandle: postId,
+          idempotencyKey: "msg:" + messageId,
+        },
+        select: { id: true },
+      });
+      if (!sent) return;
+      const message = await prisma.message.findFirst({
+        where: { id: messageId, role: "bot", thread: { spaceId: identity.spaceId } },
+        select: { id: true, blocks: true, runId: true, threadId: true },
+      });
+      if (!message?.runId) return;
+      const ask = storedMessageBlocks(message).find((block) => block.kind === "ask");
+      if (
+        !ask?.approvalEffectId ||
+        ask.status !== "pending" ||
+        ask.input === "secret" ||
+        (ask.detail?.length ?? 0) > 2800 ||
+        ask.outgoingDraft ||
+        ask.instructionUpdate ||
+        !ask.actions?.some((choice) => choice.id === answer)
+      )
+        return;
+      const run = await prisma.run.findFirst({
+        where: {
+          id: message.runId,
+          threadId: message.threadId,
+          spaceId: identity.spaceId,
+          botId: identity.botId,
+          userId: identity.userId,
+        },
+        select: { id: true },
+      });
+      if (run)
+        await events.answerRunInput({
+          threadId: message.threadId,
+          runId: run.id,
+          messageId,
+          spaceId: identity.spaceId,
+          answeredByUserId: identity.userId,
+          answer,
+        });
       return;
     }
     if (event.installationBotId && !event.isDirect) {

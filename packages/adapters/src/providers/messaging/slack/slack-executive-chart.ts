@@ -23,6 +23,11 @@ function parseNumericCell(raw: string): { value: number; prefix: string; suffix:
  * Extracts a publication-grade ExecutiveVisualSpec from either an explicit [CHART:{...}] tag
  * or a Markdown analytical table in a Slack reply so every analytical response ships with a crisp visual.
  */
+export function executiveChartSources(body: string): string[] {
+  const tags = body.match(/\[CHART:(\{[\s\S]*?\})\]/g);
+  return tags && tags.length > 1 ? tags : [body];
+}
+
 export function extractExecutiveVisualSpecFromBody(
   body: string,
   chart?: ReplyPresentation["chart"],
@@ -48,9 +53,7 @@ export function extractExecutiveVisualSpecFromBody(
       } = chart ?? JSON.parse(tagMatch![1]!);
       // Preserve scatter, combo, and multi-series (e.g. pacing actual vs plan) charts intact
       if (
-        (chart && !["bar", "line", "horizontalBar"].includes(chart.type)) ||
-        spec.type === "scatter" ||
-        spec.type === "combo" ||
+        (spec.type && !["line", "bar", "horizontalBar"].includes(spec.type)) ||
         (Array.isArray(spec.datasets) && spec.datasets.length > 1)
       ) {
         return null;
@@ -186,8 +189,8 @@ export function extractExecutiveVisualSpecFromBody(
 }
 
 export async function renderExecutiveChartPng(spec: ExecutiveVisualSpec): Promise<Buffer> {
-  const { default: sharp } = await import("sharp");
   const svg = compileExecutiveChartSvg(spec);
+  const { default: sharp } = await import("sharp");
   return sharp(Buffer.from(svg, "utf8")).png({ compressionLevel: 9 }).toBuffer();
 }
 

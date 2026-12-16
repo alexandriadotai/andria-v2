@@ -662,20 +662,6 @@ export function formatBrandBrainContextForWorkspace(workspaceId?: string): strin
   };
 
   if (workspaceId) collect(loadBrainState(workspaceId));
-  if (ontologiesByBrand.size === 0 && eventsByKey.size === 0) {
-    const dir = resolveBrainDataDir();
-    try {
-      if (fs.existsSync(dir)) {
-        for (const entry of fs.readdirSync(dir)) {
-          if (!entry.endsWith(".json")) continue;
-          collect(loadBrainState(entry.slice(0, -5)));
-        }
-      }
-    } catch {
-      // Ignore unreadable directory
-    }
-  }
-
   const sections: string[] = [];
   if (ontologiesByBrand.size > 0) {
     const lines = [

@@ -426,6 +426,8 @@ describe("messagingPlatformsFromEnv", () => {
     );
     expect(capabilities.sendblue).toEqual({ direct: true, groups: true, receipt: "typing" });
     expect(capabilities.slack).toEqual({
+      files: true,
+      interactiveCards: true,
       direct: true,
       groups: true,
       receipt: "typing",

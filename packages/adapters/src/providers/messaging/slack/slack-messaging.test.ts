@@ -100,6 +100,10 @@ function mentionWebhook(retryNum?: number, text = "<@UBOT> ship it?"): Request {
       ts: "1700000000.000001",
     },
   });
+  return signedWebhook(body, "application/json", retryNum);
+}
+
+function signedWebhook(body: string, contentType: string, retryNum?: number) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const signature = createHmac("sha256", signingSecret)
     .update(`v0:${timestamp}:${body}`)
@@ -107,7 +111,7 @@ function mentionWebhook(retryNum?: number, text = "<@UBOT> ship it?"): Request {
   return new Request("https://rakazo.test/api/v1/messaging/webhook/slack", {
     method: "POST",
     headers: {
-      "content-type": "application/json",
+      "content-type": contentType,
       "x-slack-request-timestamp": timestamp,
       "x-slack-signature": `v0=${signature}`,
       ...(retryNum
@@ -135,6 +139,37 @@ function reactionRequests() {
 }
 
 describe("Slack receipt", () => {
+  it("keeps the parent thread and the distinct approval post timestamp in a DM", async () => {
+    vi.stubEnv("SLACK_SIGNING_SECRET", signingSecret);
+    const surface = createSlackSurface();
+    try {
+      const receive = vi.fn(async () => {});
+      surface.onInbound(receive);
+      const payload = JSON.stringify({
+        type: "block_actions",
+        team: { id: "T1" },
+        user: { id: "U1" },
+        channel: { id: "D1" },
+        message: { ts: "1.2", thread_ts: "1.1" },
+        actions: [{ action_id: "run_choice_deny", value: "request" }],
+      });
+      const body = new URLSearchParams({ payload }).toString();
+      await surface.handleWebhook(
+        "slack",
+        signedWebhook(body, "application/x-www-form-urlencoded"),
+      );
+      expect(receive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          threadId: "slack:D1:1.1",
+          approvalChoice: { messageId: "request", answer: "deny", postId: "1.2" },
+        }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      await surface.shutdown();
+    }
+  });
+
   beforeEach(() => {
     slack.requests.length = 0;
     slack.reactionResult = { ok: true };

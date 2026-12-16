@@ -251,6 +251,8 @@ export async function fetchMetaReport(
     }
   };
 
+  const adFields =
+    "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr";
   let adSyncMode: "async_report" | "sync_get" = "sync_get";
   const fetchAdsViaAsyncReport = async (): Promise<Record<string, unknown>[] | null> => {
     if (!socialAccountId) return null;
@@ -259,8 +261,7 @@ export async function fetchMetaReport(
         socialAccountId,
         objectId: accountId,
         level: "ad",
-        fields:
-          "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+        fields: adFields,
         datePreset:
           typeof rangeArgs.datePreset === "string"
             ? rangeArgs.datePreset
@@ -422,8 +423,7 @@ export async function fetchMetaReport(
             objectId: accountId,
             level: "ad",
             ...rangeArgs,
-            fields:
-              "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+            fields: adFields,
             limit,
             ...(after ? { after } : {}),
           },
@@ -497,79 +497,87 @@ export async function fetchMetaReport(
       ? ["ads_list_ads"]
       : ["ads_list_ads", "ad_campaigns_list_ads"];
     for (const opName of creativeOps) {
-      const adsListRaw = await bestEffort(
-        "callZernioOp",
-        callZernioOp(
-          opName,
-          adsListToolId,
-          {
-            ...(socialAccountId ? { account_id: socialAccountId } : {}),
-            objectId: accountId,
-            adAccountId: accountId,
-            limit: 200,
-          },
-          "zernio-ads-meta",
-        ),
-      );
-      const items = findRowsArray(adsListRaw);
-      for (const item of items) {
-        const aid = String(item.ad_id ?? item.id ?? "").trim();
-        if (!aid) continue;
-        const creative =
-          item.creative && typeof item.creative === "object"
-            ? (item.creative as Record<string, unknown>)
-            : item;
-        const storySpec =
-          creative.object_story_spec && typeof creative.object_story_spec === "object"
-            ? (creative.object_story_spec as Record<string, unknown>)
-            : undefined;
-        creativeByAdId.set(aid, {
-          creativeId:
-            String(creative.creative_id ?? creative.id ?? item.creative_id ?? "").trim() ||
-            undefined,
-          creativeTitle:
-            String(creative.title ?? creative.headline ?? item.title ?? "").trim() || undefined,
-          creativeBody:
-            String(creative.body ?? creative.primary_text ?? item.body ?? "").trim() || undefined,
-          creativeCta:
-            String(creative.call_to_action_type ?? creative.cta ?? "").trim() || undefined,
-          linkUrl: String(creative.link_url ?? creative.url ?? "").trim() || undefined,
-          mediaUrl:
-            String(
-              creative.thumbnail_url ?? creative.image_url ?? creative.video_id ?? "",
-            ).trim() || undefined,
-          objectType: String(creative.object_type ?? item.object_type ?? "").trim() || undefined,
-          mediaWidth: asNumber(creative.width ?? item.width) || undefined,
-          mediaHeight: asNumber(creative.height ?? item.height) || undefined,
-          publisherId:
-            String(
-              creative.instagram_actor_id ??
-                creative.actor_id ??
-                storySpec?.instagram_actor_id ??
-                storySpec?.page_id ??
-                item.instagram_actor_id ??
-                item.actor_id ??
-                "",
-            ).trim() || undefined,
-          sponsorId:
-            String(
-              creative.branded_content_sponsor_page_id ??
-                creative.branded_content_sponsor_id ??
-                creative.partnership_code ??
-                item.branded_content_sponsor_page_id ??
-                item.partnership_code ??
-                "",
-            ).trim() || undefined,
-          identityType:
-            String(
-              creative.identity_type ??
-                item.identity_type ??
-                (creative.branded_content_sponsor_page_id || item.branded_content_sponsor_page_id
-                  ? "branded_content"
-                  : ""),
-            ).trim() || undefined,
-        });
-      }
+      const seen = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const adsListRaw = await bestEffort(
+          "callZernioOp",
+          callZernioOp(
+            opName,
+            adsListToolId,
+            {
+              ...(socialAccountId ? { account_id: socialAccountId } : {}),
+              objectId: accountId,
+              adAccountId: accountId,
+              limit: 200,
+              ...(cursor ? { after: cursor } : {}),
+            },
+            "zernio-ads-meta-" + seen.size,
+          ),
+        );
+        const items = findRowsArray(adsListRaw);
+        for (const item of items) {
+          const aid = String(item.ad_id ?? item.id ?? "").trim();
+          if (!aid) continue;
+          const creative =
+            item.creative && typeof item.creative === "object"
+              ? (item.creative as Record<string, unknown>)
+              : item;
+          const storySpec =
+            creative.object_story_spec && typeof creative.object_story_spec === "object"
+              ? (creative.object_story_spec as Record<string, unknown>)
+              : undefined;
+          creativeByAdId.set(aid, {
+            creativeId:
+              String(creative.creative_id ?? creative.id ?? item.creative_id ?? "").trim() ||
+              undefined,
+            creativeTitle:
+              String(creative.title ?? creative.headline ?? item.title ?? "").trim() || undefined,
+            creativeBody:
+              String(creative.body ?? creative.primary_text ?? item.body ?? "").trim() || undefined,
+            creativeCta:
+              String(creative.call_to_action_type ?? creative.cta ?? "").trim() || undefined,
+            linkUrl: String(creative.link_url ?? creative.url ?? "").trim() || undefined,
+            mediaUrl:
+              String(
+                creative.thumbnail_url ?? creative.image_url ?? creative.video_id ?? "",
+              ).trim() || undefined,
+            objectType: String(creative.object_type ?? item.object_type ?? "").trim() || undefined,
+            mediaWidth: asNumber(creative.width ?? item.width) || undefined,
+            mediaHeight: asNumber(creative.height ?? item.height) || undefined,
+            publisherId:
+              String(
+                creative.instagram_actor_id ??
+                  creative.actor_id ??
+                  storySpec?.instagram_actor_id ??
+                  storySpec?.page_id ??
+                  item.instagram_actor_id ??
+                  item.actor_id ??
+                  "",
+              ).trim() || undefined,
+            sponsorId:
+              String(
+                creative.branded_content_sponsor_page_id ??
+                  creative.branded_content_sponsor_id ??
+                  creative.partnership_code ??
+                  item.branded_content_sponsor_page_id ??
+                  item.partnership_code ??
+                  "",
+              ).trim() || undefined,
+            identityType:
+              String(
+                creative.identity_type ??
+                  item.identity_type ??
+                  (creative.branded_content_sponsor_page_id || item.branded_content_sponsor_page_id
+                    ? "branded_content"
+                    : ""),
+              ).trim() || undefined,
+          });
+        }
+        cursor = extractNextCursor(adsListRaw);
+        if (cursor && seen.has(cursor)) break;
+        if (cursor) seen.add(cursor);
+      } while (cursor);
       if (creativeByAdId.size > 0) break;
     }
   } catch {
@@ -678,8 +686,7 @@ export async function fetchMetaReport(
                 objectId: campId,
                 level: "ad",
                 ...rangeArgs,
-                fields:
-                  "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+                fields: adFields,
                 limit: 100,
                 ...(cursor ? { after: cursor } : {}),
               },
@@ -714,7 +721,12 @@ export async function fetchMetaReport(
         adPagesFetched += pages;
         for (const r of rows) {
           const key = String(r.ad_id ?? r.adId ?? r.id ?? `camp_${merged.size}`);
-          merged.set(key, r);
+          const prior = merged.get(key);
+          merged.set(key, {
+            ...r,
+            campaign_id: r.campaign_id ?? r.campaignId ?? prior?.campaign_id ?? prior?.campaignId,
+            adset_id: r.adset_id ?? r.adsetId ?? prior?.adset_id ?? prior?.adsetId,
+          });
         }
       }
       allAdRawRows = [...merged.values()];

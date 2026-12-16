@@ -608,26 +608,40 @@ export class MessagingDelivery extends MessagingOutboundQueue {
         where: { id: message.id, status: "running" },
         data: { status: "delivered" },
       });
-      if (claimed.count !== 1 || !body) return false;
+      if (claimed.count !== 1) return false;
+      const files: OutboundRow[] = [];
+      if (
+        run.status === "completed" &&
+        reply &&
+        !ambient &&
+        this.platformFor(provider)?.capabilities.files
+      ) {
+        for (const [artifactId, sourceMessageId] of reply.files) {
+          files.push({
+            idempotencyKey: `msg:${sourceMessageId}:file:${artifactId}`,
+            kind: "team",
+            threadId: lane.threadId,
+            body: "",
+            sourceMessageId,
+          });
+        }
+      }
+      if (!body && !files.length) return false;
       const baseKey =
         run.status === "completed"
           ? `external-message:${message.id}`
           : `external-message:${message.id}:failure`;
-      const parts = splitOutboundBody(
-        this.platformFor(message.externalConversation.provider)?.outbound,
-        body,
-      );
-      await this.recordIn(
-        tx,
-        lane,
-        parts.map((part, index) => ({
+      const parts = body ? splitOutboundBody(this.platformFor(provider)?.outbound, body) : [];
+      await this.recordIn(tx, lane, [
+        ...parts.map((part, index) => ({
           idempotencyKey: index === 0 ? baseKey : `${baseKey}:${index + 1}`,
-          kind: "team",
+          kind: "team" as const,
           threadId: lane.threadId,
           body: part,
           sourceMessageId: reply?.id ?? run.sourceMessageId,
         })),
-      );
+        ...files,
+      ]);
       return true;
     });
     return recorded ? lane : undefined;
@@ -851,7 +865,7 @@ function textBlocks(blocks: unknown): string[] {
 /** The blocks that wait on the owner: a question, or a screen to take over. */
 function askBlocks(message: { id: string; blocks: unknown }): MessageBlock[] {
   return storedMessageBlocks(message).filter(
-    (block) => block.kind === "ask" || block.kind === "computer",
+    (block) => block.kind === "ask" || block.kind === "computer" || block.kind === "app_connect",
   );
 }
 
@@ -888,7 +902,16 @@ function extractText(
   if (!Array.isArray(blocks)) return "";
   return blocks
     .flatMap(
-      (block: { kind?: unknown; text?: unknown; pageId?: unknown; title?: unknown } | null) => {
+      (
+        block: {
+          kind?: unknown;
+          text?: unknown;
+          pageId?: unknown;
+          title?: unknown;
+          status?: unknown;
+          name?: unknown;
+        } | null,
+      ) => {
         if (block?.kind === "text" && typeof block.text === "string")
           return [pageLinksAsTitles(block.text, options.pageLink)];
         if (block?.kind === "products") return productTextLines(block);
@@ -896,6 +919,15 @@ function extractText(
           const ask = chatAppAskText(block as MessageBlock, options.appUrl);
           return ask ? [ask] : [];
         }
+        if (options.appCards && block?.kind === "app_connect" && block.status === "pending")
+          return [
+            options.appUrl
+              ? "Connect " +
+                (typeof block.name === "string" ? block.name : "the app") +
+                ": " +
+                options.appUrl
+              : "Open the conversation to connect the app.",
+          ];
         if (options.appCards && block?.kind === "app") return [chatAppCardText(options.appUrl)];
         if (options.asks && block?.kind === "computer") {
           const takeover = chatAppTakeoverText(block as Parameters<typeof chatAppTakeoverText>[0]);

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, it } from "vitest";
 import { gradeHistory, historyFixture } from "./history-fixtures.js";
 import {
@@ -6,6 +9,7 @@ import {
   summarizeCacheDecisions,
   validatePricing,
 } from "./measurement.js";
+import { openSpendLedger } from "./spend-ledger.js";
 
 const pricing = {
   source: "fixture",
@@ -38,6 +42,27 @@ it("does not turn missing usage or placeholder catalog costs into free inference
     measureCalls([{ id: "one", inputTokens: 0, outputTokens: 0 }], pricing).cacheHitRate,
   ).toBeNull();
   expect(() => validatePricing({ input: 0 })).toThrow();
+});
+it("shares the cap across concurrent runs and preserves unsettled calls on restart", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "eval-budget-"));
+  try {
+    {
+      using first = openSpendLedger(dir);
+      using second = openSpendLedger(dir);
+      const baseline = new SpendBudget(1, pricing, first);
+      const candidate = new SpendBudget(1, pricing, second);
+      const id = baseline.reserve(200000, 0);
+      expect(() => candidate.reserveCostBound(0.5)).toThrow("Cumulative eval spend cap");
+      baseline.settle(id, 0.25);
+      candidate.reserveCostBound(0.5);
+    }
+    using reopened = openSpendLedger(dir);
+    const retry = new SpendBudget(1, pricing, reopened);
+    expect(() => retry.reserveCostBound(0.26)).toThrow("Cumulative eval spend cap");
+    retry.reserveCostBound(0.25);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 it("reserves concurrent spend and retains estimated spend after failed calls", () => {
   const budget = new SpendBudget(0.005, pricing);
