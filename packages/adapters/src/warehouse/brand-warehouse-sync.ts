@@ -467,7 +467,10 @@ export async function appendCreativeEnrichmentCheckpoint(
   baseDir?: string,
 ): Promise<void> {
   const nonPending = records.filter(
-    (r) => r.provenance === "multimodal_llm" || r.provenance === "brand_ontology_override",
+    (r) =>
+      r.provenance === "multimodal_llm" ||
+      r.provenance === "brand_ontology_override" ||
+      r.provenance === "closed_taxonomy_fallback",
   );
   if (nonPending.length === 0) return;
   const dir = resolveBrandWarehouseDir(spaceId, baseDir);
@@ -1775,7 +1778,8 @@ async function syncZernioMetaToWarehouse(
   for (const [k, v] of enrichmentCache.entries()) {
     if (
       v.provenance === "multimodal_llm" ||
-      v.provenance === "brand_ontology_override"
+      v.provenance === "brand_ontology_override" ||
+      v.provenance === "closed_taxonomy_fallback"
     ) {
       classifiedKeys.add(k);
     }
@@ -1890,7 +1894,7 @@ async function syncZernioMetaToWarehouse(
     const staleKeys = new Set<string>();
     for (const [k, v] of enrichmentCache.entries()) {
       if (
-        v.provenance === "multimodal_llm" &&
+        (v.provenance === "multimodal_llm" || v.provenance === "closed_taxonomy_fallback") &&
         !allowedSet.has(v.angle.trim().toLowerCase())
       ) {
         staleKeys.add(k);
@@ -1948,7 +1952,9 @@ async function syncZernioMetaToWarehouse(
     const rec = enrichmentCache.get(assetKey);
     return (
       !rec ||
-      (rec.provenance !== "multimodal_llm" && rec.provenance !== "brand_ontology_override")
+      (rec.provenance !== "multimodal_llm" &&
+        rec.provenance !== "brand_ontology_override" &&
+        rec.provenance !== "closed_taxonomy_fallback")
     );
   });
 

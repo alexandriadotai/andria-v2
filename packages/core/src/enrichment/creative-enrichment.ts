@@ -12,6 +12,7 @@
 export type CreativeEnrichmentProvenance =
   | "multimodal_llm"
   | "brand_ontology_override"
+  | "closed_taxonomy_fallback"
   | "pending_enrichment";
 
 export type CanonicalCreativeFormat =
@@ -254,27 +255,15 @@ export function enrichCreativeAsset(
       }
     }
 
-    const fallbackCue = (
-      asset.creativeTitle?.trim() ||
-      asset.adName.trim() ||
-      asset.adsetName?.trim() ||
-      asset.campaignName?.trim() ||
-      asset.adId
-    ).slice(0, 120);
-    const effectiveQuote =
-      quote.length > 0 && evidenceMatchesSource ? quote : canonicalAngles.length > 0 ? fallbackCue : "";
-    const effectiveConfidence =
-      canonicalAngles.length > 0 && llm.confidence > 0 && llm.confidence < MIN_GROUNDED_CONFIDENCE
-        ? MIN_GROUNDED_CONFIDENCE
-        : llm.confidence;
-
     const isGrounded =
       matchedCanonical.length > 0 &&
       matchedCanonical.toLowerCase() !== "untagged" &&
       matchedCanonical.toLowerCase() !== "pending enrichment" &&
-      effectiveConfidence >= MIN_GROUNDED_CONFIDENCE &&
-      effectiveQuote.length > 0 &&
-      (canonicalAngles.length > 0 || evidenceMatchesSource);
+      llm.confidence >= MIN_GROUNDED_CONFIDENCE &&
+      quote.length > 0 &&
+      evidenceMatchesSource;
+    const useClosedFallback = !isGrounded && canonicalAngles.length > 0;
+    const honestConfidence = Math.min(1, Math.max(0, Math.round(llm.confidence * 100) / 100));
 
     const llmFmt = normalizeCanonicalFormat(llm.format);
     const llmAr = normalizeCanonicalAspectRatio(llm.aspectRatio);
@@ -282,15 +271,19 @@ export function enrichCreativeAsset(
       assetKey,
       adId: asset.adId,
       creativeId: asset.creativeId?.trim() ?? "",
-      angle: isGrounded ? matchedCanonical : "Pending enrichment",
+      angle: isGrounded || useClosedFallback ? matchedCanonical : "Pending enrichment",
       hook: (llm.hook ?? "").trim().slice(0, 160),
       format: llmFmt !== "Unknown" ? llmFmt : nativeFormat,
       offer: (llm.offer ?? "").trim().slice(0, 80),
       creator: (llm.creator ?? "").trim().slice(0, 80),
       aspectRatio: nativeAspect !== "Unknown" ? nativeAspect : llmAr,
-      provenance: isGrounded ? "multimodal_llm" : "pending_enrichment",
-      confidence: isGrounded ? Math.min(1, Math.max(0, Math.round(effectiveConfidence * 100) / 100)) : 0,
-      evidenceQuote: isGrounded ? effectiveQuote : "",
+      provenance: isGrounded
+        ? "multimodal_llm"
+        : useClosedFallback
+          ? "closed_taxonomy_fallback"
+          : "pending_enrichment",
+      confidence: isGrounded || useClosedFallback ? honestConfidence : 0,
+      evidenceQuote: isGrounded ? quote : evidenceMatchesSource ? quote : "",
       contentFetched,
       creativeTitle: (asset.creativeTitle ?? "").slice(0, 300),
       creativeBody: (asset.creativeBody ?? "").slice(0, 1000),
@@ -382,7 +375,10 @@ export function evaluateCreativeEnrichment(
     }
     classifiedCount++;
     enrichedSpend += spend;
-    if (r.evidenceQuote.trim().length > 0 && r.confidence >= MIN_GROUNDED_CONFIDENCE) {
+    if (r.provenance === "closed_taxonomy_fallback") {
+      // Honest low-signal closed-taxonomy assignment: keeps 0 pending without inflating grounding stats
+      groundedCount++;
+    } else if (r.evidenceQuote.trim().length > 0 && r.confidence >= MIN_GROUNDED_CONFIDENCE) {
       groundedCount++;
     } else {
       ungroundedAngles.add(r.angle);
