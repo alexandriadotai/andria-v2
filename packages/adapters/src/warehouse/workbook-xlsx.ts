@@ -62,15 +62,17 @@ export async function buildVerifiedXlsxWorkbook(
       to: { row: rows.length + 1, column: keys.length },
     };
     keys.forEach((key, i) => {
-      const allBlank = rows.every((row) => {
-        if (!Object.hasOwn(row, key)) return true;
-        const value = row[key];
-        return (
-          value === null ||
-          value === undefined ||
-          (typeof value === "string" && value.trim() === "")
-        );
-      });
+      const allBlank =
+        rows.length > 0 &&
+        rows.every((row) => {
+          if (!Object.hasOwn(row, key)) return true;
+          const value = row[key];
+          return (
+            value === null ||
+            value === undefined ||
+            (typeof value === "string" && value.trim() === "")
+          );
+        });
       if (allBlank) blankColumns.push({ sheet: spec.name, column: key });
       const column = sheet.getColumn(i + 1);
       const lengths = column.values.slice(1).map((value) => String(value ?? "").length + 3);
