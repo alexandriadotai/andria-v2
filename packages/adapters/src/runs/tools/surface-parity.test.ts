@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
+
+const PRIVATE_OWNER_TOOLS = [
+  "remember",
+  "save_memory",
+  "recall_memory",
+  "forget_memory",
+  "reflect_memory",
+  "read_memory_archive",
+  "delete_shared_memory",
+  "remove_mcp_server",
+  "task_catalog",
+  "scratchpad_list",
+  "scratchpad_add",
+  "workspace_calendar",
+];
+
+const SPACE_SHARED_TOOLS = [
+  "query_brand_warehouse",
+  "export_workbook",
+  "correct_brand_classification",
+  "set_brand_metric_definition",
+  "board_tickets",
+  "schedule_list",
+  "skill_list",
+  "collection_list",
+  "web_fetch",
+];
+
+describe("Slack <-> Rakazo surface parity & private context isolation", () => {
+  it("exposes shared Space tools across native chat, Slack DM, and space-scoped Slack channel while blocking all private owner tools in shared channels", () => {
+    const base = {
+      graphicalToolsAllowed: false,
+      groupId: null,
+      semanticMemoryEnabled: true,
+      semanticMemoryForgets: true,
+      semanticMemoryReflects: true,
+      ticketBoardEnabled: true,
+      collectionsEnabled: true,
+      calendarEnabled: true,
+      memoryArchiveAvailable: true,
+    } as const;
+
+    const nativeTools = selectBuiltinToolsForRun({
+      ...base,
+      trigger: "message",
+      messagingChannelRun: false,
+    }).map((t) => t.name);
+
+    const slackDmTools = selectBuiltinToolsForRun({
+      ...base,
+      trigger: "messaging",
+      replyProvider: "slack",
+      messagingChannelRun: false,
+    }).map((t) => t.name);
+
+    const sharedChannelDefault = selectBuiltinToolsForRun({
+      ...base,
+      trigger: "messaging",
+      replyProvider: "slack",
+      messagingChannelRun: true,
+    }).map((t) => t.name);
+
+    const sharedChannelSpaceScoped = selectBuiltinToolsForRun({
+      ...base,
+      trigger: "messaging",
+      replyProvider: "slack",
+      messagingChannelRun: true,
+      spaceScopedToolsAllowed: true,
+    }).map((t) => t.name);
+
+    for (const tool of SPACE_SHARED_TOOLS) {
+      expect(nativeTools).toContain(tool);
+      expect(slackDmTools).toContain(tool);
+      expect(sharedChannelSpaceScoped).toContain(tool);
+    }
+
+    // Default shared channel stays locked down unless spaceScopedToolsAllowed is enabled
+    expect(sharedChannelDefault).not.toContain("correct_brand_classification");
+    expect(sharedChannelDefault).not.toContain("board_tickets");
+    expect(sharedChannelDefault).not.toContain("schedule_list");
+
+    // Private owner memory & scratchpad tools MUST NEVER leak into shared channels even when spaceScopedToolsAllowed is true
+    for (const privateTool of PRIVATE_OWNER_TOOLS) {
+      expect(sharedChannelDefault).not.toContain(privateTool);
+      expect(sharedChannelSpaceScoped).not.toContain(privateTool);
+    }
+  });
+});
