@@ -1,4 +1,7 @@
-import type { BrandAngleOntologyEntry } from "../enrichment/creative-enrichment.js";
+import {
+  DEFAULT_CANONICAL_DELIVERY_IDENTITIES,
+  type BrandAngleOntologyEntry,
+} from "../enrichment/creative-enrichment.js";
 
 export type ConnectorRole = "ad_channel" | "anchor_truth" | "crm" | "ecommerce";
 
@@ -81,6 +84,10 @@ export interface MultiConnectorBrandOntology {
   acquisitionMappings: Record<string, ConnectorMetricMapping>;
   /** Brand-wide closed taxonomy of 5–8 strategic creative angles shared across all channels. */
   canonicalAngles: BrandAngleOntologyEntry[];
+  /** Brand-owned account/page/handle IDs across ad connectors for deterministic Partnership vs Brand Handle resolution. */
+  brandHandles?: string[];
+  /** Brand-wide closed delivery identity taxonomy (Brand Handle vs Partnership / Creator). */
+  canonicalDeliveryIdentities?: readonly ("Brand Handle" | "Partnership / Creator")[];
   /** Latest discovery proposal received from each connected System of Record (discovery metadata only). */
   proposals: Record<string, OntologyProposal>;
 }
@@ -107,6 +114,8 @@ export function createEmptyBrandOntology(
     anchorTruth: null,
     acquisitionMappings: {},
     canonicalAngles: [],
+    brandHandles: [],
+    canonicalDeliveryIdentities: [...DEFAULT_CANONICAL_DELIVERY_IDENTITIES],
     proposals: {},
   };
 }

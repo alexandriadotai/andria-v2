@@ -27,6 +27,20 @@ export type CanonicalCreativeFormat =
 
 export type CanonicalAspectRatio = "9x16" | "4x5" | "1x1" | "16x9" | "Unknown";
 
+export type CanonicalDeliveryIdentity = "Brand Handle" | "Partnership / Creator" | "Unknown";
+
+export type DeliveryIdentityProvenance =
+  | "platform_identity"
+  | "brand_ontology_override"
+  | "multimodal_llm"
+  | "closed_taxonomy_fallback"
+  | "unclassified";
+
+export const DEFAULT_CANONICAL_DELIVERY_IDENTITIES = [
+  "Brand Handle",
+  "Partnership / Creator",
+] as const;
+
 export interface BrandAngleOntologyEntry {
   canonicalAngle: string;
   description?: string;
@@ -36,6 +50,10 @@ export interface BrandOntology {
   primaryConversionAction?: string;
   canonicalAngles: BrandAngleOntologyEntry[];
   canonicalFormats?: CanonicalCreativeFormat[];
+  /** Brand-owned account/page/handle IDs across ad platforms for deterministic Partnership detection. */
+  brandHandles?: string[];
+  /** Closed delivery identity taxonomy governed by BrandOntology. */
+  canonicalDeliveryIdentities?: readonly ("Brand Handle" | "Partnership / Creator")[];
 }
 
 export interface CreativeAssetInput {
@@ -54,6 +72,12 @@ export interface CreativeAssetInput {
   mediaHeight?: number;
   transcript?: string;
   spend?: number;
+  /** Raw platform publisher handle/actor ID (e.g. Meta instagram_actor_id, TikTok identity_id, YouTube channel_id). */
+  publisherId?: string;
+  /** Raw platform sponsor/brand-partner ID when present (e.g. Meta branded_content_sponsor_page_id). */
+  sponsorId?: string;
+  /** Raw platform identity mode (e.g. TikTok AUTH_CODE, Meta partnership, YouTube brand_connect). */
+  identityType?: string;
 }
 
 export interface CreativeEnrichmentRecord {
@@ -66,6 +90,8 @@ export interface CreativeEnrichmentRecord {
   offer: string;
   creator: string;
   aspectRatio: CanonicalAspectRatio;
+  deliveryIdentity?: CanonicalDeliveryIdentity;
+  deliveryIdentityProvenance?: DeliveryIdentityProvenance;
   provenance: CreativeEnrichmentProvenance;
   confidence: number;
   evidenceQuote: string;
@@ -83,6 +109,7 @@ export interface LlmCreativeClassification {
   offer?: string;
   creator?: string;
   aspectRatio?: string;
+  deliveryIdentity?: string;
   confidence: number;
   evidenceQuote: string;
 }
@@ -100,6 +127,7 @@ export interface EvalCCreativeReport {
   pendingAdsCount: number;
   pendingSpendPct: number;
   newCandidateAdsCount: number;
+  unclassifiedDeliveryIdentityCount: number;
   ungroundedAngles: string[];
   hardFails: string[];
 }
@@ -150,6 +178,99 @@ export function normalizeCanonicalAspectRatio(raw: string | undefined): Canonica
   if (s === "1x1" || s === "1:1") return "1x1";
   if (s === "16x9" || s === "16:9") return "16x9";
   return "Unknown";
+}
+
+export function normalizeCanonicalDeliveryIdentity(
+  raw: string | undefined,
+): CanonicalDeliveryIdentity {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (!s || s === "unknown") return "Unknown";
+  if (
+    s === "partnership / creator" ||
+    s.includes("partner") ||
+    s.includes("whitelist") ||
+    s.includes("spark") ||
+    s.includes("creator") ||
+    s.includes("influencer") ||
+    s.includes("branded_content") ||
+    s.includes("collab")
+  ) {
+    return "Partnership / Creator";
+  }
+  if (
+    s === "brand handle" ||
+    s.includes("brand") ||
+    s.includes("house") ||
+    s.includes("owned") ||
+    s.includes("non-partner") ||
+    s.includes("direct")
+  ) {
+    return "Brand Handle";
+  }
+  return "Unknown";
+}
+
+export function resolveCreativeDeliveryIdentity(
+  asset: CreativeAssetInput,
+  options: {
+    llmDeliveryIdentity?: string;
+    llmRan?: boolean;
+    ontology?: BrandOntology;
+  } = {},
+): {
+  deliveryIdentity: CanonicalDeliveryIdentity;
+  deliveryIdentityProvenance: DeliveryIdentityProvenance;
+} {
+  // Tier 1: Deterministic platform-verified publisher/sponsor identity (connector-agnostic)
+  const sponsorId = asset.sponsorId?.trim();
+  const idType = (asset.identityType ?? "").trim().toLowerCase();
+  if (
+    sponsorId ||
+    idType === "auth_code" ||
+    idType === "partnership" ||
+    idType === "branded_content" ||
+    idType === "brand_connect" ||
+    idType === "creator_handle"
+  ) {
+    return {
+      deliveryIdentity: "Partnership / Creator",
+      deliveryIdentityProvenance: "platform_identity",
+    };
+  }
+  const publisherId = asset.publisherId?.trim().toLowerCase();
+  const brandHandles = (options.ontology?.brandHandles ?? [])
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  if (publisherId && brandHandles.length > 0) {
+    return {
+      deliveryIdentity: brandHandles.includes(publisherId)
+        ? "Brand Handle"
+        : "Partnership / Creator",
+      deliveryIdentityProvenance: "platform_identity",
+    };
+  }
+
+  // Tier 2: Structured LLM semantic classification (zero regexes)
+  const normalizedLlm = normalizeCanonicalDeliveryIdentity(options.llmDeliveryIdentity);
+  if (normalizedLlm !== "Unknown") {
+    return {
+      deliveryIdentity: normalizedLlm,
+      deliveryIdentityProvenance: "multimodal_llm",
+    };
+  }
+
+  // Tier 3: Honest closed-taxonomy fallback once the LLM has evaluated the asset
+  if (options.llmRan) {
+    return {
+      deliveryIdentity: "Brand Handle",
+      deliveryIdentityProvenance: "closed_taxonomy_fallback",
+    };
+  }
+
+  return {
+    deliveryIdentity: "Unknown",
+    deliveryIdentityProvenance: "unclassified",
+  };
 }
 
 export function computeCreativeAssetKey(asset: CreativeAssetInput): string {
@@ -267,6 +388,11 @@ export function enrichCreativeAsset(
 
     const llmFmt = normalizeCanonicalFormat(llm.format);
     const llmAr = normalizeCanonicalAspectRatio(llm.aspectRatio);
+    const resolvedDelivery = resolveCreativeDeliveryIdentity(asset, {
+      llmDeliveryIdentity: llm.deliveryIdentity,
+      llmRan: true,
+      ontology: options.ontology,
+    });
     return {
       assetKey,
       adId: asset.adId,
@@ -277,6 +403,8 @@ export function enrichCreativeAsset(
       offer: (llm.offer ?? "").trim().slice(0, 80),
       creator: (llm.creator ?? "").trim().slice(0, 80),
       aspectRatio: nativeAspect !== "Unknown" ? nativeAspect : llmAr,
+      deliveryIdentity: resolvedDelivery.deliveryIdentity,
+      deliveryIdentityProvenance: resolvedDelivery.deliveryIdentityProvenance,
       provenance: isGrounded
         ? "multimodal_llm"
         : useClosedFallback
@@ -291,6 +419,10 @@ export function enrichCreativeAsset(
     };
   }
 
+  const resolvedDelivery = resolveCreativeDeliveryIdentity(asset, {
+    llmRan: false,
+    ontology: options.ontology,
+  });
   return {
     assetKey,
     adId: asset.adId,
@@ -301,6 +433,8 @@ export function enrichCreativeAsset(
     offer: "",
     creator: "",
     aspectRatio: nativeAspect,
+    deliveryIdentity: resolvedDelivery.deliveryIdentity,
+    deliveryIdentityProvenance: resolvedDelivery.deliveryIdentityProvenance,
     provenance: "pending_enrichment",
     confidence: 0,
     evidenceQuote: "",
@@ -344,6 +478,7 @@ export function evaluateCreativeEnrichment(
     minEnrichedSpendPct?: number;
     requireZeroPending?: boolean;
     requireZeroNewCandidate?: boolean;
+    requireZeroUnclassifiedDeliveryIdentity?: boolean;
   } = {},
 ): EvalCCreativeReport {
   const totalAds = records.length;
@@ -355,6 +490,7 @@ export function evaluateCreativeEnrichment(
   let groundedCount = 0;
   let pendingAdsCount = 0;
   let newCandidateAdsCount = 0;
+  let unclassifiedDeliveryIdentityCount = 0;
   let totalSpend = 0;
   let contentSpend = 0;
   let enrichedSpend = 0;
@@ -363,6 +499,9 @@ export function evaluateCreativeEnrichment(
     const spend = typeof r.spend === "number" && Number.isFinite(r.spend) ? r.spend : 0;
     totalSpend += spend;
     if (r.contentFetched) contentSpend += spend;
+    if (!r.deliveryIdentity || r.deliveryIdentity === "Unknown") {
+      unclassifiedDeliveryIdentityCount++;
+    }
 
     const isPending = r.provenance === "pending_enrichment" || r.angle === "Pending enrichment" || r.angle === "Untagged";
     if (isPending) {
@@ -425,6 +564,12 @@ export function evaluateCreativeEnrichment(
   if (options.requireZeroNewCandidate && newCandidateAdsCount > 0) {
     hardFails.push(newCandidateAdsCount + " ads in New Candidate (0 required under locked taxonomy).");
   }
+  if (options.requireZeroUnclassifiedDeliveryIdentity && unclassifiedDeliveryIdentityCount > 0) {
+    hardFails.push(
+      unclassifiedDeliveryIdentityCount +
+        " ads missing deliveryIdentity (Brand Handle vs Partnership / Creator).",
+    );
+  }
 
   return {
     passed: hardFails.length === 0,
@@ -437,6 +582,7 @@ export function evaluateCreativeEnrichment(
     pendingAdsCount,
     pendingSpendPct,
     newCandidateAdsCount,
+    unclassifiedDeliveryIdentityCount,
     ungroundedAngles: [...ungroundedAngles],
     hardFails,
   };

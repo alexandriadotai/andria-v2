@@ -31,6 +31,8 @@ const llmBatchItemSchema = z
     c: z.string().optional(),
     aspectRatio: z.string().optional(),
     ar: z.string().optional(),
+    deliveryIdentity: z.string().optional(),
+    d: z.string().optional(),
     confidence: z.number().min(0).max(1).optional(),
     p: z.number().min(0).max(1).optional(),
     evidenceQuote: z.string().optional(),
@@ -44,6 +46,7 @@ const llmBatchItemSchema = z
     offer: (raw.offer ?? raw.o ?? "").trim(),
     creator: (raw.creator ?? raw.c ?? "").trim(),
     aspectRatio: (raw.aspectRatio ?? raw.ar ?? "Unknown").trim() || "Unknown",
+    deliveryIdentity: (raw.deliveryIdentity ?? raw.d ?? "").trim() || undefined,
     confidence: raw.confidence ?? raw.p ?? 0,
     evidenceQuote: (raw.evidenceQuote ?? raw.q ?? "").trim(),
   }))

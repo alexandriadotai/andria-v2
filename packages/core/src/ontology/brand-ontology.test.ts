@@ -244,4 +244,76 @@ describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
     expect(["Price & Value", "Preventive Testing", "Comprehensive Coverage"]).toContain(rec.angle);
     expect(rec.angle).not.toBe("New Candidate");
   });
+
+  it("resolves connector-agnostic deliveryIdentity (Brand Handle vs Partnership / Creator) via platform identity and LLM semantics", () => {
+    const ontology = {
+      canonicalAngles: [{ canonicalAngle: "Price & Value" }],
+      brandHandles: ["ig_brand_123"],
+    };
+    // Tier 1: Deterministic platform sponsorId overrides LLM
+    const metaSponsor = enrichCreativeAsset(
+      {
+        adId: "ad_p1",
+        adName: "Dr Jane Clip",
+        sponsorId: "page_brand_1",
+      },
+      {
+        ontology,
+        llmClassification: {
+          assetKey: "ad:p1",
+          angle: "Price & Value",
+          deliveryIdentity: "Brand Handle",
+          confidence: 0.9,
+          evidenceQuote: "Dr Jane Clip",
+        },
+      },
+    );
+    expect(metaSponsor.deliveryIdentity).toBe("Partnership / Creator");
+    expect(metaSponsor.deliveryIdentityProvenance).toBe("platform_identity");
+
+    // Tier 1: Deterministic TikTok Spark AUTH_CODE
+    const tiktokSpark = enrichCreativeAsset(
+      {
+        adId: "ad_tt1",
+        adName: "Spark Clip",
+        identityType: "AUTH_CODE",
+      },
+      { ontology },
+    );
+    expect(tiktokSpark.deliveryIdentity).toBe("Partnership / Creator");
+    expect(tiktokSpark.deliveryIdentityProvenance).toBe("platform_identity");
+
+    // Tier 1: Deterministic publisherId in brandHandles -> Brand Handle
+    const brandOwned = enrichCreativeAsset(
+      {
+        adId: "ad_b1",
+        adName: "Brand Video",
+        publisherId: "ig_brand_123",
+      },
+      { ontology },
+    );
+    expect(brandOwned.deliveryIdentity).toBe("Brand Handle");
+    expect(brandOwned.deliveryIdentityProvenance).toBe("platform_identity");
+
+    // Tier 2: LLM semantic classification when raw actor IDs are absent
+    const llmPartnership = enrichCreativeAsset(
+      {
+        adId: "ad_llm1",
+        adName: "PA_DrSmith_199_9x16",
+        campaignName: "Partnership Ads - Q4",
+      },
+      {
+        ontology,
+        llmClassification: {
+          assetKey: "ad:llm1",
+          angle: "Price & Value",
+          deliveryIdentity: "Partnership / Creator",
+          confidence: 0.85,
+          evidenceQuote: "Partnership Ads",
+        },
+      },
+    );
+    expect(llmPartnership.deliveryIdentity).toBe("Partnership / Creator");
+    expect(llmPartnership.deliveryIdentityProvenance).toBe("multimodal_llm");
+  });
 });

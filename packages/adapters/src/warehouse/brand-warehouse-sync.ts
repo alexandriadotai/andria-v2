@@ -535,6 +535,12 @@ async function loadExistingCreativeEnrichmentCache(
         offer: String(r.offer ?? ""),
         creator: String(r.creator ?? ""),
         aspectRatio: String(r.aspect_ratio ?? "Unknown") as CreativeEnrichmentRecord["aspectRatio"],
+        deliveryIdentity: (String(r.delivery_identity ?? "").trim() || undefined) as
+          | CreativeEnrichmentRecord["deliveryIdentity"]
+          | undefined,
+        deliveryIdentityProvenance: (String(r.delivery_identity_provenance ?? "").trim() || undefined) as
+          | CreativeEnrichmentRecord["deliveryIdentityProvenance"]
+          | undefined,
         provenance: String(r.provenance ?? "untagged") as CreativeEnrichmentRecord["provenance"],
         confidence: asNumber(r.confidence),
         evidenceQuote: String(r.evidence_quote ?? ""),
@@ -555,7 +561,10 @@ async function loadExistingCreativeEnrichmentCache(
       !existing ||
       existing.provenance === "pending_enrichment" ||
       existing.provenance === "untagged" ||
-      rec.provenance === "brand_ontology_override"
+      rec.provenance === "brand_ontology_override" ||
+      ((!existing.deliveryIdentity || existing.deliveryIdentity === "Unknown") &&
+        rec.deliveryIdentity &&
+        rec.deliveryIdentity !== "Unknown")
     ) {
       cache.set(k, rec);
     }
@@ -1788,11 +1797,13 @@ async function syncZernioMetaToWarehouse(
   }
   const classifiedKeys = new Set<string>();
   for (const [k, v] of enrichmentCache.entries()) {
+    const hasDeliveryIdentity = Boolean(v.deliveryIdentity && v.deliveryIdentity !== "Unknown");
     if (
-      v.provenance === "multimodal_llm" ||
-      v.provenance === "brand_ontology_override" ||
-      (v.provenance === "closed_taxonomy_fallback" &&
-        (v.contentFetched || !keysWithFreshContent.has(k)))
+      hasDeliveryIdentity &&
+      (v.provenance === "multimodal_llm" ||
+        v.provenance === "brand_ontology_override" ||
+        (v.provenance === "closed_taxonomy_fallback" &&
+          (v.contentFetched || !keysWithFreshContent.has(k))))
     ) {
       classifiedKeys.add(k);
     }
@@ -1921,6 +1932,8 @@ async function syncZernioMetaToWarehouse(
   const closedOntology = {
     primaryConversionAction: governedMetaAction,
     canonicalAngles: brandOntology.canonicalAngles,
+    brandHandles: brandOntology.brandHandles,
+    canonicalDeliveryIdentities: brandOntology.canonicalDeliveryIdentities,
   };
   const assetByKey = new Map<string, CreativeAssetInput>();
   for (const item of batchPool) assetByKey.set(item.assetKey, item.asset);
@@ -1963,8 +1976,10 @@ async function syncZernioMetaToWarehouse(
   }
   const remainingForBackground = batchPool.filter(({ assetKey }) => {
     const rec = enrichmentCache.get(assetKey);
+    const hasDeliveryIdentity = Boolean(rec?.deliveryIdentity && rec.deliveryIdentity !== "Unknown");
     return (
       !rec ||
+      !hasDeliveryIdentity ||
       (rec.provenance !== "multimodal_llm" &&
         rec.provenance !== "brand_ontology_override" &&
         rec.provenance !== "closed_taxonomy_fallback")
@@ -2043,6 +2058,8 @@ async function syncZernioMetaToWarehouse(
       offer: enriched.offer,
       creator: enriched.creator,
       aspect_ratio: enriched.aspectRatio,
+      delivery_identity: enriched.deliveryIdentity ?? "Unknown",
+      delivery_identity_provenance: enriched.deliveryIdentityProvenance ?? "unclassified",
       angle_source: enriched.provenance,
       angle_confidence: enriched.confidence,
       evidence_quote: enriched.evidenceQuote,
@@ -2102,6 +2119,7 @@ async function syncZernioMetaToWarehouse(
     minEnrichedSpendPct: 1,
     requireZeroPending: true,
     requireZeroNewCandidate: brandOntology.canonicalAngles.length > 0,
+    requireZeroUnclassifiedDeliveryIdentity: true,
   });
   getLogger().info("brand_warehouse.eval_c", {
     spaceId,
@@ -2111,6 +2129,7 @@ async function syncZernioMetaToWarehouse(
     pendingAdsCount: evalC.pendingAdsCount,
     pendingSpendPct: evalC.pendingSpendPct,
     newCandidateAdsCount: evalC.newCandidateAdsCount,
+    unclassifiedDeliveryIdentityCount: evalC.unclassifiedDeliveryIdentityCount,
     passed: evalC.passed,
     evidenceGroundingRate: evalC.evidenceGroundingRate,
     contentCoverageRate: evalC.contentCoverageRate,
@@ -2128,6 +2147,8 @@ async function syncZernioMetaToWarehouse(
     offer: e.offer,
     creator: e.creator,
     aspect_ratio: e.aspectRatio,
+    delivery_identity: e.deliveryIdentity ?? "Unknown",
+    delivery_identity_provenance: e.deliveryIdentityProvenance ?? "unclassified",
     provenance: e.provenance,
     confidence: e.confidence,
     evidence_quote: e.evidenceQuote,
@@ -2390,6 +2411,8 @@ async function syncZernioMetaToWarehouse(
             if (row.aspect_ratio === "Unknown" && rec.aspectRatio !== "Unknown") {
               row.aspect_ratio = rec.aspectRatio;
             }
+            row.delivery_identity = rec.deliveryIdentity ?? "Unknown";
+            row.delivery_identity_provenance = rec.deliveryIdentityProvenance ?? "unclassified";
             row.angle_source = rec.provenance;
             row.angle_confidence = rec.confidence;
             row.evidence_quote = rec.evidenceQuote;
@@ -2450,8 +2473,10 @@ async function syncZernioMetaToWarehouse(
           await Promise.all(bgWrites);
           pendingQueue = pendingQueue.filter(({ assetKey }) => {
             const rec = bgCache.get(assetKey);
+            const hasDeliveryIdentity = Boolean(rec?.deliveryIdentity && rec.deliveryIdentity !== "Unknown");
             return (
               !rec ||
+              !hasDeliveryIdentity ||
               (rec.provenance !== "multimodal_llm" &&
                 rec.provenance !== "brand_ontology_override" &&
                 rec.provenance !== "closed_taxonomy_fallback")
