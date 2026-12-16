@@ -1,6 +1,6 @@
 ---
 name: translate
-description: Fill untranslated strings in the shared web and mobile translation catalogs (`packages/i18n/locales/*/messages.po`) and open or update the translation pull request. Use when asked to translate the app, fill translation gaps, or update the "Update translation catalogs" pull request, and on the scheduled translation run.
+description: Fill untranslated strings in the web translation catalogs (`packages/i18n/locales/*/messages.po`) and open or update the translation pull request. Use when asked to translate the app, fill translation gaps, or update the "Update translation catalogs" pull request, and on the scheduled translation run.
 ---
 
 # Translate the catalogs
@@ -32,7 +32,7 @@ Write translations as JSON objects `{ "<key>": "<translation>" }`, about 120 per
 
 - `node .agents/skills/translate/catalog-gaps.ts check` exits 0.
 - `pnpm exec lingui compile --strict` passes.
-- `pnpm exec vitest run apps/web/src/lib/locale/i18n apps/web/src/lib/locale/agent-import-locales apps/web/src/lib/locale/bot-templates-locales apps/mobile/lib/i18n` passes.
+- `pnpm exec vitest run apps/web/src/lib/locale/i18n apps/web/src/lib/locale/agent-import-locales apps/web/src/lib/locale/bot-templates-locales` passes.
 - Only translations changed: `git diff -U0 -- packages/i18n/locales | grep -E '^[-+][^-+]' | grep -vE '^[-+]msgstr '` prints nothing.
 
 ## 4. Ship

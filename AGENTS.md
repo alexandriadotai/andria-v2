@@ -4,8 +4,8 @@ Rules a check cannot hold. `pnpm checks`, `pnpm lint`, typecheck and the PR meta
 
 ## Product
 
-- Public repository: never commit secrets, `.env` files, private URLs, personal or customer data, or real production data; use fake placeholders. If private data appears, stop and alert the maintainer.
-- One product across web, Electron (hosts the web UI) and Expo mobile. Shared behavior, contracts, API logic and reusable UI go in packages; only native navigation, storage, permissions and interactions stay per platform. A core workflow covers every applicable surface or degrades safely for a stated reason. Exact (the Rust app) is alpha: change it only when required.
+- Never commit secrets, `.env` files, private URLs, personal or customer data, or real production data; use fake placeholders. If private data appears, stop and alert the maintainer.
+- Share behavior, contracts and API logic across web and messaging. Keep reusable web UI in `packages/ui-web` and page composition in `apps/web`.
 - No hosted vendor is required to run the core product. A vendor service is welcome when it meets a general need, sits behind a provider-neutral interface in `packages/adapters/src/providers/<family>/<id>/`, and stays off until configured; build the feature behind the interface rather than dropping it. No one-off integrations with a niche company's own API. Outside adapters, declare capabilities in the provider's descriptor and render labels and defaults the server sends. User-picked names (messaging apps, model providers, the integrations catalog) are product data in `packages/core/src` catalogs. Rarely used packages load with dynamic `import()` once configured.
 - Configure providers and models through the shared connection settings and standard protocol capabilities, never provider- or model-specific environment variables.
 - A/B tests: register in `packages/contracts/src/experiments.ts` (first variant is the control), read with `experiments.variant(key, subjectId)`, tag judged events with `experiments.tags(...)`. They run only when `EXPERIMENTS` lists the key.
@@ -15,7 +15,6 @@ Rules a check cannot hold. `pnpm checks`, `pnpm lint`, typecheck and the PR meta
 
 - Use the `ui-design` skill for any UI work. Admin-only UI lives only on `/admin` pages.
 - Start by asking what can be removed. Show advanced capability only when relevant; no explainer text that repeats the interface. Minimal never means unexplained: a newcomer can tell what each control acts on, a picker carries a label, one job uses one kind of control, and no raw id reaches the screen. Order lists by what matters most to users.
-- On mobile use native controls (Expo UI SwiftUI, native header items, menus, alerts, pickers, switches) wherever they exist.
 
 ## Architecture
 
@@ -33,9 +32,8 @@ Rules a check cannot hold. `pnpm checks`, `pnpm lint`, typecheck and the PR meta
 - Keep code simple: reuse existing primitives and one source of truth, no speculative abstractions or unused flexibility. Comment only when the code cannot explain why. Group files into topic folders.
 - Reach for the shared primitives (`retry`, `pollUntil`, `bestEffort`, `withLease`, `readJsonColumn`, `useSave`, `useTimeout`, `deferred`, `flush`...); the checks name the right one when you miss.
 - Add a test only for a behavior no existing test would catch breaking; call functions directly instead of mocking modules. Tests are deterministic and offline. Process-starting tests go in `vitest.processes.json`.
-- Do not write tests that: exercise plain Zod, framework, or runtime primitives with no custom logic; mirror static copy or RN styles; echo arguments through mocks on thin wrappers; or duplicate coverage already in shared package or `.postgres.test.ts` suites.
-- Leave the desktop and web E2E suites to CI; run the tests that cover your change locally.
-- Marketing pages (`apps/www`) may name vendors and need no new tests; check them visually and with a build.
+- Do not write tests that: exercise plain Zod, framework, or runtime primitives with no custom logic; mirror static copy; echo arguments through mocks on thin wrappers; or duplicate coverage already in shared package or `.postgres.test.ts` suites.
+- Leave the web E2E suite to CI; run the tests that cover your change locally.
 
 ## Pull requests
 

@@ -1,6 +1,6 @@
 # Visual system
 
-Tokens, type, spacing, radius, elevation, motion and icons for web and Electron. Values live in code; this file names roles.
+Tokens, type, spacing, radius, elevation, motion and icons for web. Values live in code; this file names roles.
 
 ## Colour and surfaces
 
@@ -8,12 +8,12 @@ Tokens, type, spacing, radius, elevation, motion and icons for web and Electron.
 
 One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
 
-| Palette                                 | Used by                                                                      |
-| --------------------------------------- | ---------------------------------------------------------------------------- |
-| `darkTokens`, `lightTokens`             | Mobile (iOS system values)                                                   |
-| `webDarkOverrides`, `webLightOverrides` | Merged over the mobile palettes to make `webDarkTokens` and `webLightTokens` |
-| `botColors`, `botEyeColor`              | Bot identity, every surface                                                  |
-| `pageKitPalette`                        | Bot-built pages only, never app chrome                                       |
+| Palette                                 | Used by                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| `darkTokens`, `lightTokens`             | Base palettes                                                              |
+| `webDarkOverrides`, `webLightOverrides` | Merged over the base palettes to make `webDarkTokens` and `webLightTokens` |
+| `botColors`, `botEyeColor`              | Bot identity, every surface                                                |
+| `pageKitPalette`                        | Bot-built pages only, never app chrome                                     |
 
 `pnpm --filter @rakazo/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
 exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).
@@ -89,8 +89,7 @@ Tailwind's default text sizes are removed. Use the scale:
 | `text-display`  | 32 / 40     | Onboarding and empty-state heroes           |
 
 Use `SectionHeading` (`heading`, `title`, `label` variants) for section names instead of
-styling an `h3` by hand (`no-hand-styled-headings` check). Mobile uses `typeScale` in iOS points (body 17/22) and caps dynamic
-type at `MAX_FONT_SCALE`.
+styling an `h3` by hand (`no-hand-styled-headings` check).
 
 ## Spacing and layout
 
