@@ -206,7 +206,30 @@ interface CreativeDetailSnapshot {
   mediaHeight?: number;
 }
 
-function extractNextCursor(raw: unknown): string {
+export const ZERNIO_DEFAULT_ATTRIBUTION_WINDOWS = [
+  "7d_click",
+  "1d_view",
+  "1d_click",
+  "28d_click",
+] as const;
+
+/**
+ * Zernio GET /v1/ads/insights expects `actionAttributionWindows` as a camelCase
+ * comma-separated string (never snake_case or an array).
+ */
+export function buildZernioInsightsQueryArgs(
+  args: Record<string, unknown>,
+  windows: readonly string[] = ZERNIO_DEFAULT_ATTRIBUTION_WINDOWS,
+): Record<string, unknown> {
+  const cleaned = windows.map((w) => w.trim()).filter(Boolean);
+  if (cleaned.length === 0) return { ...args };
+  return {
+    ...args,
+    actionAttributionWindows: cleaned.join(","),
+  };
+}
+
+export function extractNextCursor(raw: unknown): string {
   const queue: unknown[] = [raw];
   const seen = new Set<unknown>();
   while (queue.length > 0) {
@@ -215,6 +238,7 @@ function extractNextCursor(raw: unknown): string {
     seen.add(cur);
     const obj = cur as Record<string, unknown>;
     const paging = obj.paging && typeof obj.paging === "object" ? (obj.paging as Record<string, unknown>) : null;
+    if (typeof paging?.after === "string" && paging.after.trim()) return paging.after.trim();
     const cursors =
       paging?.cursors && typeof paging.cursors === "object"
         ? (paging.cursors as Record<string, unknown>)
@@ -1017,7 +1041,6 @@ async function syncZernioMetaToWarehouse(
   });
 
   let adPagesFetched = 0;
-  const REQUESTED_ATTRIBUTION_WINDOWS = ["7d_click", "1d_view", "1d_click", "28d_click"];
   const queryZernioInsights = async (
     args: Record<string, unknown>,
     label: string,
@@ -1026,10 +1049,7 @@ async function syncZernioMetaToWarehouse(
       const withWin = await callZernioOp(
         "ad_insights_query_ad_insights",
         directInsightsId,
-        {
-          ...args,
-          action_attribution_windows: REQUESTED_ATTRIBUTION_WINDOWS,
-        },
+        buildZernioInsightsQueryArgs(args, ZERNIO_DEFAULT_ATTRIBUTION_WINDOWS),
         label,
       );
       if (findRowsArray(withWin).length > 0) return withWin;

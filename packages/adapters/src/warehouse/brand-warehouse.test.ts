@@ -13,7 +13,11 @@ import {
   validateReadOnlyBrandSql,
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
-import { extractMetaActionBreakdown } from "./brand-warehouse-sync.js";
+import {
+  buildZernioInsightsQueryArgs,
+  extractMetaActionBreakdown,
+  extractNextCursor,
+} from "./brand-warehouse-sync.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
   let baseDir: string;
@@ -265,5 +269,26 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     // Brand #2 remains intact
     const otherManifest = await getBrandWarehouseManifest(otherSpaceId, baseDir);
     expect(otherManifest.tables["google__ad_insights"]).toBeDefined();
+  });
+
+  it("formats Zernio GET ad-insights actionAttributionWindows as a camelCase comma-separated string and reads paging.after", () => {
+    const out = buildZernioInsightsQueryArgs({
+      objectId: "act_123",
+      level: "ad",
+      fields: "ad_id,spend,actions",
+    });
+    expect(out.actionAttributionWindows).toBe("7d_click,1d_view,1d_click,28d_click");
+    expect("action_attribution_windows" in out).toBe(false);
+    expect(typeof out.actionAttributionWindows).toBe("string");
+
+    const single = buildZernioInsightsQueryArgs({ objectId: "act_123" }, ["7d_click"]);
+    expect(single.actionAttributionWindows).toBe("7d_click");
+
+    expect(extractNextCursor({ data: [], paging: { after: "cursor_page_2" } })).toBe(
+      "cursor_page_2",
+    );
+    expect(extractNextCursor({ data: [], paging: { cursors: { after: "cursor_nested" } } })).toBe(
+      "cursor_nested",
+    );
   });
 });
