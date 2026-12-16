@@ -3,7 +3,7 @@
  * for verified read-only remote MCP tool calls.
  */
 
-export interface ReadOnlyMcpCacheOptions {
+interface ReadOnlyMcpCacheOptions {
   ttlMs?: number;
   maxEntries?: number;
   now?: () => number;
@@ -24,7 +24,9 @@ export function stableSerializeArgs(value: unknown): string {
   return (
     "{" +
     keys
-      .map((k) => JSON.stringify(k) + ":" + stableSerializeArgs((value as Record<string, unknown>)[k]))
+      .map(
+        (k) => JSON.stringify(k) + ":" + stableSerializeArgs((value as Record<string, unknown>)[k]),
+      )
       .join(",") +
     "}"
   );
@@ -32,9 +34,7 @@ export function stableSerializeArgs(value: unknown): string {
 
 function isErrorResult(value: unknown): boolean {
   return (
-    value !== null &&
-    typeof value === "object" &&
-    (value as { isError?: unknown }).isError === true
+    value !== null && typeof value === "object" && (value as { isError?: unknown }).isError === true
   );
 }
 

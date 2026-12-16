@@ -1,12 +1,12 @@
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";
 import { saveGovernedMetricDefinition } from "./brand-ontology-store.js";
 import { queryBrandWarehouseSql } from "./brand-warehouse.js";
-import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
 import {
   QUERY_BRAND_WAREHOUSE_TOOL,
   SET_BRAND_METRIC_DEFINITION_TOOL,
   SYNC_BRAND_WAREHOUSE_TOOL,
 } from "./brand-warehouse.tool-definition.js";
+import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
 
 export const brandWarehouseToolHandlers: ToolHandlers = {
   async [SYNC_BRAND_WAREHOUSE_TOOL](ctx, call) {
@@ -57,7 +57,12 @@ export const brandWarehouseToolHandlers: ToolHandlers = {
       });
       return call.finish({
         saved: true,
-        mapping: saved.ontology.acquisitionMappings[String(args.connector ?? "").trim().toLowerCase()],
+        mapping:
+          saved.ontology.acquisitionMappings[
+            String(args.connector ?? "")
+              .trim()
+              .toLowerCase()
+          ],
         invalidatedTables: saved.invalidatedTables,
       });
     } catch (err) {

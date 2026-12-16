@@ -8,12 +8,12 @@ import type {
   SecretStore,
 } from "@rakazo/adapter-kit";
 import { ConnectionSetupError } from "@rakazo/contracts";
-import { cancelResponseBody, MCP_SOURCE_PRESETS } from "@rakazo/core";
+import { cancelResponseBody, MCP_SOURCE_PRESETS, retry } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { allowedCapabilityInstallWhere, availableInSpace, itemSecretIn } from "@rakazo/db";
+import { getLogger } from "@rakazo/logging";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { inferReadOnlyFromToolName } from "./read-only-tool-name.js";
 
 const TRANSIENT_READ_ONLY_MCP_ERROR_RE =
   /intermittent error|please retry|econnreset|etimedout|socket hang up|\[(?:429|502|503|504)\]/i;
@@ -33,6 +33,14 @@ export function formatMcpSelfCorrectionError(toolName: string, message: string):
   return `${message} [Action required: inspect the schema for ${toolName}, supply the required/corrected parameter (e.g. objectId using the account or campaign ID you already fetched), and retry this call before concluding data is unavailable.]`;
 }
 
+class McpResultError extends Error {
+  constructor(
+    message: string,
+    readonly result: unknown,
+  ) {
+    super(message);
+  }
+}
 function extractMcpErrorResultText(result: unknown): string | undefined {
   if (!result || typeof result !== "object") return undefined;
   const rec = result as { isError?: unknown; content?: unknown };
@@ -48,7 +56,7 @@ function extractMcpErrorResultText(result: unknown): string | undefined {
     .join(" ");
   return text || "MCP tool returned an error";
 }
-import { sharedReadOnlyMcpCache } from "./read-only-mcp-cache.js";
+
 import { readMcpApp } from "../mcp/mcp-app.js";
 import { mcpContinuationApproval } from "../mcp/mcp-tool-permissions.js";
 import type { RemoteTransportDependencies, RemoteUrlPolicy } from "../mcp/remote-mcp.js";
@@ -100,6 +108,7 @@ import {
   isUnavailableInstallCall,
   unavailableInstallError,
 } from "./installed-connector-unavailable.js";
+import { sharedReadOnlyMcpCache } from "./read-only-mcp-cache.js";
 
 const ModelHeaderName = HeaderName.refine(
   (name) => !isSensitiveHeader(name),
@@ -315,6 +324,7 @@ export class InstalledConnectorProvider implements ConnectorProvider {
             connectorId: "installed",
             resourceId: install.id,
             toolName: tool.name,
+            readOnly: tool.readOnly,
             catalogGroup,
             appResourceUri: tool.appResourceUri,
           },
@@ -421,59 +431,47 @@ export class InstalledConnectorProvider implements ConnectorProvider {
           ...this.mcpSessionOptions(context, install),
         };
         const resolvedToolName = call.route?.toolName ?? call.tool;
-        const isReadOnlyCall =
-          call.route?.readOnly === true ||
-          inferReadOnlyFromToolName(resolvedToolName, install.source) === true;
+        const isReadOnlyCall = call.route?.readOnly === true;
         const runMcpWithRetry = async () => {
-          const argKeys =
-            call.args && typeof call.args === "object" && !Array.isArray(call.args)
-              ? Object.keys(call.args as Record<string, unknown>).slice(0, 20)
-              : [];
-          const attempt = async () => {
-            const res = await callRemoteMcpTool(session, resolvedToolName, call.args);
-            const errText = extractMcpErrorResultText(res);
-            return { res, errText };
-          };
+          let result: unknown;
           try {
-            let { res, errText } = await attempt();
-            if (errText && isReadOnlyCall && isTransientReadOnlyMcpError(errText)) {
-              await new Promise((resolve) => setTimeout(resolve, 750));
-              ({ res, errText } = await attempt());
+            result = await retry(
+              async () => {
+                const response = await callRemoteMcpTool(session, resolvedToolName, call.args);
+                const message = extractMcpErrorResultText(response);
+                if (message && isReadOnlyCall && isTransientReadOnlyMcpError(message))
+                  throw new McpResultError(message, response);
+                return response;
+              },
+              {
+                attempts: isReadOnlyCall ? 2 : 1,
+                delayMs: 750,
+                signal: context.signal,
+                retryable: (err) =>
+                  isTransientReadOnlyMcpError(err instanceof Error ? err.message : String(err)),
+              },
+            );
+          } catch (error) {
+            if (error instanceof McpResultError) result = error.result;
+            else {
+              const message = error instanceof Error ? error.message : String(error);
+              const enhanced = formatMcpSelfCorrectionError(resolvedToolName, message);
+              if (enhanced !== message) throw new Error(enhanced, { cause: error });
+              throw error;
             }
-            if (errText) {
-              console.warn(
-                JSON.stringify({
-                  event: "installed_mcp.tool_error",
-                  install: install.name,
-                  tool: resolvedToolName,
-                  argKeys,
-                  error: errText.slice(0, 300),
-                }),
-              );
-              const enhanced = formatMcpSelfCorrectionError(resolvedToolName, errText);
-              if (enhanced !== errText && res && typeof res === "object") {
-                return {
-                  ...(res as Record<string, unknown>),
-                  content: [{ type: "text", text: enhanced }],
-                };
-              }
-            }
-            return res;
-          } catch (firstError) {
-            const msg = firstError instanceof Error ? firstError.message : String(firstError);
-            if (isReadOnlyCall && isTransientReadOnlyMcpError(msg)) {
-              await new Promise((resolve) => setTimeout(resolve, 750));
-              try {
-                return await callRemoteMcpTool(session, resolvedToolName, call.args);
-              } catch (retryError) {
-                const retryMsg = retryError instanceof Error ? retryError.message : String(retryError);
-                throw new Error(formatMcpSelfCorrectionError(resolvedToolName, retryMsg));
-              }
-            }
-            const enhanced = formatMcpSelfCorrectionError(resolvedToolName, msg);
-            if (enhanced !== msg) throw new Error(enhanced);
-            throw firstError;
           }
+          const errText = extractMcpErrorResultText(result);
+          if (errText) {
+            getLogger().warn("installed_mcp.tool_error", {
+              install: install.name,
+              tool: resolvedToolName,
+              argKeys: Object.keys(call.args).slice(0, 20),
+            });
+            const enhanced = formatMcpSelfCorrectionError(resolvedToolName, errText);
+            if (enhanced !== errText && result && typeof result === "object")
+              return { ...result, content: [{ type: "text", text: enhanced }] };
+          }
+          return result;
         };
         const result = await sharedReadOnlyMcpCache.execute({
           spaceId: context.spaceId,

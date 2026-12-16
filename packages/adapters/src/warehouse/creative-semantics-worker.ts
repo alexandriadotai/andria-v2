@@ -73,7 +73,8 @@ async function loadBrandBrainContext(ctx: RunContext): Promise<string> {
   try {
     const res = await ctx.memory.semantic.reflect(
       {
-        query: "What are this brand's canonical creative angles, taxonomy, and primary conversion event?",
+        query:
+          "What are this brand's canonical creative angles, taxonomy, and primary conversion event?",
         botId: ctx.bot.id,
         scope: ctx.memory.scope,
       },
@@ -189,13 +190,13 @@ export async function discoverBrandCanonicalAngles(
   return [];
 }
 
-export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 20;
-export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 5;
+const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 20;
+const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 5;
 export const MAX_CREATIVE_ENRICH_SYNC_BATCH = 1050;
 export const DEFAULT_CREATIVE_ENRICH_SYNC_BUDGET_MS = 45_000;
 export const DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS = 600_000;
 
-export interface BatchedClassificationStats {
+interface BatchedClassificationStats {
   totalItems: number;
   batches: number;
   classifiedCount: number;
@@ -204,11 +205,18 @@ export interface BatchedClassificationStats {
 
 export async function runBatchedCreativeClassification<TItem extends { assetKey: string }>(
   items: readonly TItem[],
-  classifyBatch: (batch: TItem[], batchIndex: number) => Promise<Map<string, LlmCreativeClassification>>,
+  classifyBatch: (
+    batch: TItem[],
+    batchIndex: number,
+  ) => Promise<Map<string, LlmCreativeClassification>>,
   options: {
     batchSize?: number;
     concurrency?: number;
     retrySplitOnEmpty?: boolean;
+    onBatchComplete?: (
+      batchResults: Map<string, LlmCreativeClassification>,
+      batchIndex: number,
+    ) => Promise<void> | void;
   } = {},
 ): Promise<{ results: Map<string, LlmCreativeClassification>; stats: BatchedClassificationStats }> {
   const results = new Map<string, LlmCreativeClassification>();
@@ -235,7 +243,9 @@ export async function runBatchedCreativeClassification<TItem extends { assetKey:
       const idx = nextIdx++;
       if (idx >= chunks.length) return;
       const chunk = chunks[idx]!;
-      let batchMap = await classifyBatch(chunk, idx).catch(() => new Map<string, LlmCreativeClassification>());
+      let batchMap = await classifyBatch(chunk, idx).catch(
+        () => new Map<string, LlmCreativeClassification>(),
+      );
       if (batchMap.size === 0 && retrySplitOnEmpty && chunk.length > 1) {
         const mid = Math.ceil(chunk.length / 2);
         const left = await classifyBatch(chunk.slice(0, mid), idx * 100 + 1).catch(
