@@ -1395,7 +1395,12 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           type: "message",
           provider: "slack",
           handle: payload.message.ts,
-          threadId: toProviderThreadId(mounted, "slack:" + channelId),
+          threadId: toProviderThreadId(
+            mounted,
+            payload.message.thread_ts
+              ? `slack:${channelId}:${payload.message.thread_ts}`
+              : `slack:${channelId}`,
+          ),
           isDirect: true,
           workspaceId: payload.team.id,
           from: userId,
