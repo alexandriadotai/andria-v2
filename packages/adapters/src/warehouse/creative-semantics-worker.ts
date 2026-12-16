@@ -1,10 +1,9 @@
 import type { CreativeAssetInput, LlmCreativeClassification } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
-import { resolveDeploymentModel } from "../models/deployment-model.js";
 import { parseModelJson } from "../models/model-json.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
-import { resolveConnectedModelKey, resolvedModelRunFields } from "../runs/turn/run-model.js";
+import { resolveRunModel } from "../runs/turn/run-model.js";
 import {
   buildCreativeEnrichmentBatchPrompt,
   creativeEnrichmentInstructions,
@@ -27,7 +26,6 @@ const llmBatchSchema = z.object({
 });
 
 async function loadBrandBrainContext(ctx: RunContext): Promise<string> {
-  // Respect channel memory isolation: never reflect bot memory on shared channel runs
   if (ctx.source.channelId || !ctx.memory.semantic?.reflect || !ctx.memory.scope) return "";
   try {
     const res = await ctx.memory.semantic.reflect(
@@ -52,26 +50,15 @@ export async function classifyUniqueCreativesWithLlm(
   if (items.length === 0) return out;
 
   try {
-    const fallback = ctx.deps.deploymentModelConfigured ? resolveDeploymentModel() : null;
-    const provider = ctx.bot.modelProvider || fallback?.provider || "";
-    const modelId = ctx.bot.modelId || fallback?.model || "";
-    if (!provider || !modelId) {
-      getLogger().warn("brand_warehouse.creative_llm_no_model", { "space.id": ctx.run.spaceId });
-      return out;
-    }
-    const { resolved } = await resolveConnectedModelKey(
-      ctx.deps,
-      { userId: ctx.run.userId, spaceId: ctx.run.spaceId },
-      provider,
-      modelId,
-      undefined,
-      false,
-      undefined,
-    );
+    const model = await resolveRunModel(ctx.deps, {
+      userId: ctx.run.userId,
+      spaceId: ctx.run.spaceId,
+      botId: ctx.bot.id,
+    });
     const brandContext = await loadBrandBrainContext(ctx);
     const prompt = buildCreativeEnrichmentBatchPrompt(items, [], brandContext);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 22_000);
+    const timer = setTimeout(() => controller.abort(), 25_000);
     let finalText = "";
     try {
       for await (const event of ctx.deps.runtime.run(
@@ -84,11 +71,7 @@ export async function classifyUniqueCreativesWithLlm(
           instructions: creativeEnrichmentInstructions(),
           history: [],
           tools: [],
-          model: {
-            provider,
-            id: modelId,
-            ...resolvedModelRunFields(resolved, null),
-          },
+          model,
         },
         {
           operationId: "creative-enrich:" + ctx.runId,
@@ -114,7 +97,7 @@ export async function classifyUniqueCreativesWithLlm(
       getLogger().warn("brand_warehouse.creative_llm_parse_failed", {
         "space.id": ctx.run.spaceId,
         itemCount: items.length,
-        preview: finalText.slice(0, 200),
+        responseLength: finalText.length,
       });
     }
   } catch (err) {

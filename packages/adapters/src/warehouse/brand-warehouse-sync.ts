@@ -1146,62 +1146,85 @@ async function syncZernioMetaToWarehouse(
   });
 
   // Coverage recovery: if single-account level="ad" returned <95% of account spend,
-  // fetch level="campaign" and fan out level="ad" per top-spending campaign in parallel!
+  // paginate level="campaign" and paginate level="ad" per spending campaign in parallel!
   const acctSpendCheck = accountTotalRows.reduce((s, r) => s + r.spend, 0);
   const initialAdSpend = adRawRows.reduce((s, r) => s + asNumber(r.spend), 0);
   let allAdRawRows = adRawRows;
   if (acctSpendCheck > 0 && initialAdSpend / acctSpendCheck < 0.95) {
-    const campRaw = await callZernioOp(
-      "ad_insights_query_ad_insights",
-      directInsightsId,
-      {
-        ...(socialAccountId ? { account_id: socialAccountId } : {}),
-        objectId: accountId,
-        level: "campaign",
-        ...rangeArgs,
-        fields: "campaign_id,campaign_name,spend",
-        limit: 100,
-      },
-      "zernio-campaigns",
-    ).catch(() => null);
-    const topCampaigns = findRowsArray(campRaw)
-      .map((c) => ({
-        id: String(c.campaign_id ?? c.id ?? "").trim(),
-        spend: asNumber(c.spend),
-      }))
-      .filter((c) => c.id && c.spend > 0)
+    const campMap = new Map<string, { id: string; spend: number }>();
+    let campCursor: string | undefined;
+    for (let cp = 0; cp < 10; cp++) {
+      const campRaw = await callZernioOp(
+        "ad_insights_query_ad_insights",
+        directInsightsId,
+        {
+          ...(socialAccountId ? { account_id: socialAccountId } : {}),
+          objectId: accountId,
+          level: "campaign",
+          ...rangeArgs,
+          fields: "campaign_id,campaign_name,spend",
+          limit: 100,
+          ...(campCursor ? { after: campCursor } : {}),
+        },
+        `zernio-campaigns-p${cp}`,
+      ).catch(() => null);
+      const cRows = findRowsArray(campRaw);
+      if (cRows.length === 0) break;
+      for (const c of cRows) {
+        const id = String(c.campaign_id ?? c.id ?? "").trim();
+        const spend = asNumber(c.spend);
+        if (id && spend > 0) campMap.set(id, { id, spend });
+      }
+      const nextC = extractNextCursor(campRaw);
+      if (!nextC || nextC === campCursor) break;
+      campCursor = nextC;
+    }
+    const topCampaigns = [...campMap.values()]
       .sort((a, b) => b.spend - a.spend)
-      .slice(0, 15);
+      .slice(0, 40);
     if (topCampaigns.length > 0) {
       const merged = new Map<string, Record<string, unknown>>();
       for (const r of adRawRows) {
         merged.set(String(r.ad_id ?? r.adId ?? r.id ?? `init_${merged.size}`), r);
       }
-      const campResults = await Promise.all(
-        topCampaigns.map((camp) =>
-          callZernioOp(
+      const fetchCampaignAdPages = async (campId: string): Promise<{ rows: Record<string, unknown>[]; pages: number }> => {
+        const collected: Record<string, unknown>[] = [];
+        let cursor: string | undefined;
+        let pages = 0;
+        for (let page = 0; page < 10; page++) {
+          const res = await callZernioOp(
             "ad_insights_query_ad_insights",
             directInsightsId,
             {
               ...(socialAccountId ? { account_id: socialAccountId } : {}),
-              objectId: camp.id,
+              objectId: campId,
               level: "ad",
               ...rangeArgs,
               fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
               limit: 100,
+              ...(cursor ? { after: cursor } : {}),
             },
-            `zernio-camp-${camp.id}`,
-          ).catch(() => null),
-        ),
-      );
-      for (const res of campResults) {
-        for (const r of findRowsArray(res)) {
+            `zernio-camp-${campId}-p${page}`,
+          ).catch(() => null);
+          pages += 1;
+          const rows = findRowsArray(res);
+          if (rows.length === 0) break;
+          collected.push(...rows);
+          const next = extractNextCursor(res);
+          if (!next || next === cursor) break;
+          cursor = next;
+        }
+        return { rows: collected, pages };
+      };
+      const campResults = await Promise.all(topCampaigns.map((c) => fetchCampaignAdPages(c.id)));
+      for (const { rows, pages } of campResults) {
+        adPagesFetched += pages;
+        for (const r of rows) {
           const key = String(r.ad_id ?? r.adId ?? r.id ?? `camp_${merged.size}`);
           merged.set(key, r);
         }
       }
       allAdRawRows = [...merged.values()];
-      adPagesFetched += topCampaigns.length;
     }
   }
 
