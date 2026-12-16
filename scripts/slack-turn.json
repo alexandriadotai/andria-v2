@@ -1,0 +1,11 @@
+{
+  "brand": "demo",
+  "question": "Show daily conversions and total ad spend for the week.",
+  "daily": [
+    { "day": "2026-01-01", "conversions": 4 },
+    { "day": "2026-01-02", "conversions": 7 },
+    { "day": "2026-01-03", "conversions": 6 }
+  ],
+  "account": [{ "spend": 140, "impressions": 9800, "clicks": 200 }],
+  "expected": { "spend": 140, "conversions": 17 }
+}

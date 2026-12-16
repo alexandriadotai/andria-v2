@@ -26,6 +26,7 @@
     "sandbox:e2b-template": "tsx packages/adapters/src/providers/computer/e2b/build-e2b-template.ts",
     "test": "node --test scripts/pnpm.test.mjs scripts/setup-worktree.test.mjs && vitest run",
     "test:compose-smoke": "bash infra/compose/run-smokes.sh",
+    "verify:slack-turn": "node scripts/slack-turn.mjs",
     "test:integration": "tsx packages/testkit/src/cli/harness.ts --integration",
     "test:e2e": "tsx packages/testkit/src/cli/harness.ts --e2e",
     "test:mobile-screenshots": "pnpm --filter @rakazo/db generate && tsx packages/testkit/src/screenshots/mobile-screenshots.ts",
