@@ -6,6 +6,8 @@ import { readBrandOntology } from "./brand-ontology-store.js";
 import type { BrandTableManifestEntry } from "./brand-warehouse.js";
 import { getBrandWarehouseManifest } from "./brand-warehouse.js";
 import { posthogDefinition, posthogSchemas } from "./posthog-aggregates.js";
+import type { SourceBlockerCode } from "./source-diagnostics.js";
+import { classifySourceError } from "./source-diagnostics.js";
 import { createConnectorHelper } from "./warehouse-connector.js";
 import { syncZernioMetaToWarehouse } from "./warehouse-meta-publication.js";
 import { syncPostHogToWarehouse } from "./warehouse-posthog.js";
@@ -56,7 +58,13 @@ interface BrandWarehouseSyncResult {
     columns: string[];
     syncedAt: string;
   }>;
-  errors: Array<{ source: string; error: string }>;
+  errors: Array<{
+    source: string;
+    error: string;
+    code: SourceBlockerCode;
+    retryable: boolean;
+    requiresUserReconnect: boolean;
+  }>;
   evalD?: DataPlaneIntegrityReport;
   evalC?: EvalCCreativeReport;
 }
@@ -156,16 +164,18 @@ export async function syncBrandWarehouse(
   }
 
   const settled = await Promise.allSettled(tasks.map((t) => t.run));
-  const errors: Array<{ source: string; error: string }> = [];
+  const errors: BrandWarehouseSyncResult["errors"] = [];
   for (let i = 0; i < settled.length; i++) {
     const res = settled[i]!;
     if (res.status === "rejected") {
       const msg = res.reason instanceof Error ? res.reason.message : String(res.reason);
-      errors.push({ source: tasks[i]!.source, error: msg });
+      const diagnosis = classifySourceError(res.reason);
+      errors.push({ source: tasks[i]!.source, error: msg, ...diagnosis });
       getLogger().warn("brand_warehouse.sync_source_failed", {
         "space.id": spaceId,
         source: tasks[i]!.source,
         error: msg,
+        code: diagnosis.code,
       });
     }
   }

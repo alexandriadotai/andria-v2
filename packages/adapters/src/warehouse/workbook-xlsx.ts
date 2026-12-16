@@ -16,15 +16,23 @@ const sheetSchema = z
   );
 const sheetsSchema = z.array(sheetSchema).min(1).max(12);
 
-export async function buildXlsxWorkbook(
+export interface WorkbookVerification {
+  sheetCount: number;
+  totalRows: number;
+  blankColumns: Array<{ sheet: string; column: string }>;
+}
+
+export async function buildVerifiedXlsxWorkbook(
   spaceId: string,
   input: unknown,
   secrets: readonly string[] = [],
-) {
+): Promise<{ bytes: Buffer; verification: WorkbookVerification }> {
   const sheets = sheetsSchema.parse(input);
   const { default: ExcelJS } = await import("exceljs");
   const book = new ExcelJS.Workbook();
   let cells = 0;
+  let totalRows = 0;
+  const blankColumns: Array<{ sheet: string; column: string }> = [];
   for (const spec of sheets) {
     const result = spec.sql
       ? await queryBrandWarehouseSql({ spaceId, sql: spec.sql, limit: 1000 })
@@ -32,6 +40,7 @@ export async function buildXlsxWorkbook(
     if (result?.truncated)
       throw new Error("Sheet exceeds 1000 rows. Split it into ranges or aggregate.");
     const rows = result?.rows ?? spec.rows ?? (spec.summary ? [spec.summary] : []);
+    totalRows += rows.length;
     const keys = result?.columns ?? [...new Set(rows.flatMap((row) => Object.keys(row)))];
     cells += keys.length * (1 + rows.length);
     if (!keys.length || keys.length > 128 || cells > 120000)
@@ -53,6 +62,16 @@ export async function buildXlsxWorkbook(
       to: { row: rows.length + 1, column: keys.length },
     };
     keys.forEach((key, i) => {
+      const allBlank = rows.every((row) => {
+        if (!Object.hasOwn(row, key)) return true;
+        const value = row[key];
+        return (
+          value === null ||
+          value === undefined ||
+          (typeof value === "string" && value.trim() === "")
+        );
+      });
+      if (allBlank) blankColumns.push({ sheet: spec.name, column: key });
       const column = sheet.getColumn(i + 1);
       const lengths = column.values.slice(1).map((value) => String(value ?? "").length + 3);
       column.width = Math.min(60, Math.max(14, ...lengths));
@@ -71,5 +90,22 @@ export async function buildXlsxWorkbook(
     if (secrets.some((secret) => secret && content.includes(secret)))
       throw new Error("Cannot attach confidential values.");
   }
-  return Buffer.from(await book.xlsx.writeBuffer());
+  const bytes = Buffer.from(await book.xlsx.writeBuffer());
+  return {
+    bytes,
+    verification: {
+      sheetCount: sheets.length,
+      totalRows,
+      blankColumns,
+    },
+  };
+}
+
+export async function buildXlsxWorkbook(
+  spaceId: string,
+  input: unknown,
+  secrets: readonly string[] = [],
+) {
+  const { bytes } = await buildVerifiedXlsxWorkbook(spaceId, input, secrets);
+  return bytes;
 }

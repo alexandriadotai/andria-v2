@@ -65,7 +65,10 @@ import {
   renderPlotFromTool,
 } from "../../tools/workspace-file-tools.js";
 import { EXPORT_WORKBOOK } from "../../warehouse/brand-warehouse.tool-definition.js";
-import { buildXlsxWorkbook } from "../../warehouse/workbook-xlsx.js";
+import type { SpaceMetricSourceSummary } from "../../warehouse/source-diagnostics.js";
+import { readSpaceMetricSources } from "../../warehouse/source-diagnostics.js";
+import type { WorkbookVerification } from "../../warehouse/workbook-xlsx.js";
+import { buildVerifiedXlsxWorkbook } from "../../warehouse/workbook-xlsx.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { conversationGroupId } from "../assembly/run-context.js";
 import {
@@ -503,11 +506,19 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: redactSecrets(error, ctx.secrets), ...pathResult });
   };
   let shown: ReturnType<typeof attachedText> = {};
+  let workbookMeta:
+    | {
+        verification: WorkbookVerification;
+        metricSources?: SpaceMetricSourceSummary[];
+        coverageWarning?: string;
+      }
+    | undefined;
   const result = (artifactId: string) => ({
     ok: true,
     artifactId,
     ...pathResult,
     ...shown,
+    ...(workbookMeta ?? {}),
     ...(call.name === EXPORT_WORKBOOK && !background && !ctx.source.messagingChannelRun
       ? { attached: true, filename: filePath }
       : {}),
@@ -522,7 +533,17 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
         containsSecret(filePath, ctx.secrets)
       )
         return fail("Choose a simple .xlsx filename.");
-      bytes = await buildXlsxWorkbook(run.spaceId, call.args.sheets, ctx.secrets);
+      const built = await buildVerifiedXlsxWorkbook(run.spaceId, call.args.sheets, ctx.secrets);
+      bytes = built.bytes;
+      workbookMeta =
+        built.verification.blankColumns.length > 0
+          ? {
+              verification: built.verification,
+              metricSources: await readSpaceMetricSources(run.spaceId),
+              coverageWarning:
+                "One or more exported columns are blank. Verify every relevant connected source was checked and state the exact blocker for each blank column.",
+            }
+          : { verification: built.verification };
     } else if (screenshot) {
       filePath = "screenshot";
       const observation = await captureBotScreen(ctx, call.name);
