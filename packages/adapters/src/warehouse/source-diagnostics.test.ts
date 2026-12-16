@@ -9,7 +9,7 @@ import { buildVerifiedXlsxWorkbook } from "./workbook-xlsx.js";
 
 describe("source diagnostics", () => {
   it("classifies auth, permission, route, mapping and transient source failures", () => {
-    expect(classifySourceError(new McpReauthorizationRequiredError("expired", "srv-1"))).toEqual({
+    expect(classifySourceError(new McpReauthorizationRequiredError("expired"))).toEqual({
       code: "auth_expired",
       retryable: false,
       requiresUserReconnect: true,
