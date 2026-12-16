@@ -993,10 +993,17 @@ async function syncZernioMetaToWarehouse(
         return { id, rows, spend };
       }),
     );
+    const configuredOnt = await readBrandOntology(spaceId);
+    const scopedMetaAccountId =
+      configuredOnt.acquisitionMappings.meta_ads?.scope?.accountId?.trim().toLowerCase() ?? "";
+    const scopedProbe = scopedMetaAccountId
+      ? probes.find((p) => p.id.trim().toLowerCase() === scopedMetaAccountId)
+      : undefined;
     probes.sort((a, b) => b.spend - a.spend);
-    if (probes[0] && (probes[0].spend > 0 || probes[0].rows.length > 0)) {
-      accountId = probes[0].id;
-      preFetchedTotalRows = probes[0].rows;
+    const chosen = scopedProbe ?? probes[0];
+    if (chosen && (chosen.spend > 0 || chosen.rows.length > 0 || Boolean(scopedProbe))) {
+      accountId = chosen.id;
+      preFetchedTotalRows = chosen.rows;
     }
   }
   getLogger().info("brand_warehouse.zernio_accounts", {
