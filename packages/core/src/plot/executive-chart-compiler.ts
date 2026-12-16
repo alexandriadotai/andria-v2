@@ -110,7 +110,7 @@ export function compileExecutiveChartSvg(spec: ExecutiveVisualSpec): string {
   } else if (spec.chartFamily === "line" && items.length > 0) {
     const left = 96;
     const lineW = W - left - padR;
-    const rawMin = Math.min(0, ...items.map((d) => d.value));
+    const rawMin = Math.min(0, ...items.map((d) => d.value), spec.targetValue ?? 0);
     const rawMax = Math.max(0, ...items.map((d) => d.value), spec.targetValue ?? 0);
     const minY = rawMin < 0 ? rawMin * 1.15 : 0;
     const maxY = rawMax > 0 ? rawMax * 1.15 : 1;
