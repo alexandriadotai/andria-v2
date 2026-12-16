@@ -6,7 +6,6 @@ import type {
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import { parseModelJson } from "../models/model-json.js";
-import { modelProviderDefinition } from "../models/model-provider-registry.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { resolveRunModel } from "../runs/turn/run-model.js";
 import {
@@ -85,23 +84,23 @@ async function loadBrandBrainContext(ctx: RunContext): Promise<string> {
 
 type ResolvedRunModel = Awaited<ReturnType<typeof resolveRunModel>>;
 
-async function resolveFastBatchModel(ctx: RunContext): Promise<{
-  primary: ResolvedRunModel;
-  fallback: ResolvedRunModel;
-}> {
-  const base = await resolveRunModel(ctx.deps, {
-    userId: ctx.run.userId,
-    spaceId: ctx.run.spaceId,
-    botId: ctx.bot.id,
-  });
-  const fallback: ResolvedRunModel = base ? { ...base, thinkingLevel: null } : base;
-  const reviewModelId =
-    base?.provider ? modelProviderDefinition(base.provider)?.reviewModel : undefined;
-  const primary: ResolvedRunModel =
-    base && reviewModelId && reviewModelId !== base.id
-      ? { ...base, id: reviewModelId, thinkingLevel: null }
-      : fallback;
-  return { primary, fallback };
+async function resolveFastBatchModel(ctx: RunContext): Promise<ResolvedRunModel | null> {
+  try {
+    const base = await resolveRunModel(ctx.deps, {
+      userId: ctx.run.userId,
+      spaceId: ctx.run.spaceId,
+      botId: ctx.bot.id,
+    });
+    // Preserve the exact authorized model provider/id (respecting Space lock & org restrictions);
+    // only disable extended thinking for fast structured JSON classification.
+    return base ? { ...base, thinkingLevel: null } : base;
+  } catch (err) {
+    getLogger().warn("brand_warehouse.creative_model_resolve_failed", {
+      "space.id": ctx.run.spaceId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
 }
 
 async function runModelWithModelConfig(
@@ -151,31 +150,12 @@ async function runFastStructuredModel(
   instructions: string,
   prompt: string,
   timeoutMs: number,
-  preResolved?: { primary: ResolvedRunModel; fallback: ResolvedRunModel },
+  preResolvedModel?: ResolvedRunModel | null,
 ): Promise<string> {
-  const models = preResolved ?? (await resolveFastBatchModel(ctx));
-  try {
-    return await runModelWithModelConfig(
-      ctx,
-      models.primary,
-      opSuffix,
-      instructions,
-      prompt,
-      timeoutMs,
-    );
-  } catch (err) {
-    if (models.primary !== models.fallback && models.primary?.id !== models.fallback?.id) {
-      return runModelWithModelConfig(
-        ctx,
-        models.fallback,
-        opSuffix + "-fb",
-        instructions,
-        prompt,
-        timeoutMs,
-      );
-    }
-    throw err;
-  }
+  const model =
+    preResolvedModel !== undefined ? preResolvedModel : await resolveFastBatchModel(ctx);
+  if (!model) return "";
+  return runModelWithModelConfig(ctx, model, opSuffix, instructions, prompt, timeoutMs);
 }
 
 export async function discoverBrandCanonicalAngles(
@@ -206,10 +186,10 @@ export async function discoverBrandCanonicalAngles(
   return [];
 }
 
-export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 25;
-export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 4;
+export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 20;
+export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 5;
 export const MAX_CREATIVE_ENRICH_SYNC_BATCH = 1050;
-export const DEFAULT_CREATIVE_ENRICH_BUDGET_MS = 100_000;
+export const DEFAULT_CREATIVE_ENRICH_BUDGET_MS = 120_000;
 
 export interface BatchedClassificationStats {
   totalItems: number;
@@ -298,10 +278,11 @@ export async function classifyUniqueCreativesWithLlm(
 
   const startedAt = Date.now();
   const deadline = startedAt + DEFAULT_CREATIVE_ENRICH_BUDGET_MS;
-  const [brandContext, preResolvedModels] = await Promise.all([
+  const [brandContext, preResolvedModel] = await Promise.all([
     loadBrandBrainContext(ctx),
     resolveFastBatchModel(ctx),
   ]);
+  if (!preResolvedModel) return new Map();
   const instructions = creativeEnrichmentInstructions();
   const anglesCopy = [...canonicalAngles];
 
@@ -318,8 +299,8 @@ export async function classifyUniqueCreativesWithLlm(
           "creative-enrich-b" + batchIdx,
           instructions,
           prompt,
-          Math.min(60_000, remainingMs),
-          preResolvedModels,
+          Math.min(55_000, remainingMs),
+          preResolvedModel,
         );
         const parsed = parseModelJson(finalText, llmBatchSchema);
         if (parsed) {

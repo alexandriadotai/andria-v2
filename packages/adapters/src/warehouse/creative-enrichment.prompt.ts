@@ -3,12 +3,13 @@ import type { BrandAngleOntologyEntry, CreativeAssetInput } from "@rakazo/core";
 export function creativeEnrichmentInstructions(): string {
   return [
     "You are a paid-media creative intelligence classifier. Classify EVERY input assetKey in the batch into compact JSON.",
-    "Return ONLY one minified JSON object: {\"items\":[{\"k\":\"<assetKey>\",\"a\":\"<angle>\",\"p\":0.8,\"q\":\"<verbatim cue>\",\"f\":\"<format>\",\"o\":\"<offer>\",\"c\":\"<creator>\",\"ar\":\"<aspectRatio>\"}]}.",
-    "OMIT optional keys (f, o, c, ar, h) when unknown or empty to keep output compact. Never omit any input assetKey.",
+    "Return ONLY one minified JSON object: {\"items\":[{\"k\":\"<assetKey>\",\"a\":\"<angle>\",\"p\":0.8,\"q\":\"<verbatim cue>\",\"h\":\"<hook>\",\"f\":\"<format>\",\"o\":\"<offer>\",\"c\":\"<creator>\",\"ar\":\"<aspectRatio>\"}]}.",
+    "OMIT optional keys (h, f, o, c, ar) when unknown or empty to keep output compact. Never omit any input assetKey.",
     "Rules:",
     "- a (angle): MUST be an exact Brand Brain canonical angle string when canonical angles are provided (or \"New Candidate\" only for a clear distinct theme). Use title, body, transcript, adName, adsetName, campaignName. NEVER put format (Talking Head, UGC, Static), aspect ratio (9x16), price ($199), creator name, or opaque codes in a. ONLY use \"Pending enrichment\" (p: 0) if ALL text fields are pure numeric IDs with zero words.",
     "- q (evidenceQuote): 1-5 verbatim words copied directly from adName/adsetName/campaignName/title/body justifying a.",
     "- p (confidence): 0.0-1.0 (>=0.75 clear copy/concept; 0.55-0.74 inferred from ad/adset/campaign naming).",
+    "- h (hook, optional): concise opening claim or hook line from the creative copy/title if clearly present.",
     "- f (format, optional): Talking Head | UGC | Static | Video | Podcast / Interview | Founder | Carousel.",
     "- o (offer, optional): explicit price/discount (e.g. $199/yr).",
     "- c (creator, optional): talent/creator name if clearly named.",
