@@ -47,10 +47,9 @@ export function extractExecutiveVisualSpecFromBody(body: string): ExecutiveVisua
         target?: number;
         targetLabel?: string;
       };
-      // Preserve scatter, combo, and multi-series (e.g. pacing actual vs plan) charts intact
+      // Only replace a chart when the native renderer preserves its visual encoding.
       if (
-        spec.type === "scatter" ||
-        spec.type === "combo" ||
+        (spec.type && !["line", "bar", "horizontalBar"].includes(spec.type)) ||
         (Array.isArray(spec.datasets) && spec.datasets.length > 1)
       ) {
         return null;

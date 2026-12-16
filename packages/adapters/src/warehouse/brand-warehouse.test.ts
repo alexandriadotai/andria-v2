@@ -133,6 +133,12 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
       "Spend",
       "Clicks",
     ]);
+    for (const type of ["waterfall", "funnel", "doughnut", "stackedBar"]) {
+      const special = chart.replace('{"title"', `{"type":"${type}","title"`);
+      const pair = executiveChartSources(special + "\n" + chart);
+      expect(extractExecutiveVisualSpecFromBody(pair[0]!)).toBeNull();
+      expect(extractExecutiveVisualSpecFromBody(pair[1]!)?.actionTitle).toBe("Spend");
+    }
   });
 
   it("writes Parquet tables and executes exact multi-source SQL joins in milliseconds", async () => {
