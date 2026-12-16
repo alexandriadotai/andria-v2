@@ -110,12 +110,23 @@ export function compileExecutiveChartSvg(spec: ExecutiveVisualSpec): string {
   } else if (spec.chartFamily === "line" && items.length > 0) {
     const left = 96;
     const lineW = W - left - padR;
+    const rawMin = Math.min(0, ...items.map((d) => d.value));
+    const rawMax = Math.max(0, ...items.map((d) => d.value), spec.targetValue ?? 0);
+    const minY = rawMin < 0 ? rawMin * 1.15 : 0;
+    const maxY = rawMax > 0 ? rawMax * 1.15 : 1;
+    const spanY = Math.max(1e-6, maxY - minY);
     const pts = items.map((d, idx) => {
       const x = items.length === 1 ? left + lineW / 2 : left + (idx / (items.length - 1)) * lineW;
-      const y = padT + plotH - (Math.max(0, d.value) / maxVal) * plotH;
+      const y = padT + plotH - ((d.value - minY) / spanY) * plotH;
       return { x, y, d };
     });
     const pathD = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+    if (minY < 0) {
+      const zeroY = padT + plotH - ((0 - minY) / spanY) * plotH;
+      parts.push(
+        `<line x1="${left}" y1="${zeroY.toFixed(1)}" x2="${left + lineW}" y2="${zeroY.toFixed(1)}" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4,4"/>`,
+      );
+    }
     parts.push(
       `<line x1="${left}" y1="${padT + plotH}" x2="${left + lineW}" y2="${padT + plotH}" stroke="#E2E8F0" stroke-width="1.5"/>`,
       `<path d="${pathD}" fill="none" stroke="#0F766E" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`,
