@@ -14,7 +14,9 @@ import {
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
 import {
+  buildZernioAsyncReportArgs,
   buildZernioInsightsQueryArgs,
+  computeCoverageCompleteness,
   extractMetaActionBreakdown,
   extractNextCursor,
   paginateZernioInsights,
@@ -358,5 +360,43 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(failed.incomplete).toBe(true);
     expect(failed.errors.length).toBeGreaterThan(0);
     expect(failed.rows).toHaveLength(1);
+  });
+
+  it("formats Zernio async report args with array action_attribution_windows and requires both spend and conversion completeness", () => {
+    const asyncArgs = buildZernioAsyncReportArgs({
+      socialAccountId: "soc_1",
+      objectId: "act_123",
+      level: "ad",
+      fields: "ad_id,spend,actions",
+      datePreset: "last_7d",
+      windows: ["7d_click"],
+    });
+    expect(asyncArgs.account_id).toBe("soc_1");
+    expect(asyncArgs.object_id).toBe("act_123");
+    expect(asyncArgs.date_preset).toBe("last_7d");
+    expect(asyncArgs.action_attribution_windows).toEqual(["7d_click"]);
+
+    // 96% spend with 82% conversions must NOT be marked complete
+    const partialConv = computeCoverageCompleteness({
+      accountSpend: 100000,
+      adLevelSpend: 96000,
+      accountConversions: 300,
+      adLevelConversions: 246,
+      paginationIncomplete: false,
+    });
+    expect(partialConv.coverageComplete).toBe(false);
+    expect(partialConv.conversionCoverageRatio).toBe(0.82);
+
+    // >=98% spend AND >=98% conversions with complete pagination IS complete
+    const full = computeCoverageCompleteness({
+      accountSpend: 100000,
+      adLevelSpend: 99500,
+      accountConversions: 300,
+      adLevelConversions: 298,
+      paginationIncomplete: false,
+    });
+    expect(full.coverageComplete).toBe(true);
+    expect(full.spendCoverageRatio).toBe(0.995);
+    expect(full.conversionCoverageRatio).toBe(0.993);
   });
 });

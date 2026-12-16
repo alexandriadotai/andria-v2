@@ -245,6 +245,68 @@ export function buildZernioInsightsQueryArgs(
   };
 }
 
+/**
+ * Zernio MCP ad_insights_create_ad_insights_report expects snake_case parameters
+ * with `action_attribution_windows` as a string array.
+ */
+export function buildZernioAsyncReportArgs(options: {
+  socialAccountId: string;
+  objectId: string;
+  level: "ad" | "adset" | "campaign" | "account";
+  fields: string;
+  datePreset?: string;
+  fromDate?: string;
+  toDate?: string;
+  windows?: readonly string[];
+}): Record<string, unknown> {
+  const cleaned = (options.windows ?? []).map((w) => w.trim()).filter(Boolean);
+  return {
+    account_id: options.socialAccountId,
+    object_id: options.objectId,
+    level: options.level,
+    fields: options.fields,
+    ...(options.datePreset ? { date_preset: options.datePreset } : {}),
+    ...(options.fromDate ? { from_date: options.fromDate } : {}),
+    ...(options.toDate ? { to_date: options.toDate } : {}),
+    ...(cleaned.length > 0 ? { action_attribution_windows: cleaned } : {}),
+  };
+}
+
+export interface CoverageCompleteness {
+  spendCoverageRatio: number;
+  conversionCoverageRatio: number | null;
+  coverageComplete: boolean;
+}
+
+/**
+ * Require BOTH spend coverage >= 98% AND governed conversion coverage >= 98%
+ * (when account conversions > 0) before marking ad-level coverage complete.
+ */
+export function computeCoverageCompleteness(input: {
+  accountSpend: number;
+  adLevelSpend: number;
+  accountConversions: number | null;
+  adLevelConversions: number | null;
+  paginationIncomplete: boolean;
+}): CoverageCompleteness {
+  const spendCoverageRatio =
+    input.accountSpend > 0
+      ? Math.round((input.adLevelSpend / input.accountSpend) * 1000) / 1000
+      : 1;
+  const conversionCoverageRatio =
+    input.accountConversions != null && input.accountConversions > 0 && input.adLevelConversions != null
+      ? Math.round((input.adLevelConversions / input.accountConversions) * 1000) / 1000
+      : null;
+  const spendOk = spendCoverageRatio >= 0.98;
+  const convOk = conversionCoverageRatio === null || conversionCoverageRatio >= 0.98;
+  const coverageComplete = spendOk && convOk && !input.paginationIncomplete;
+  return {
+    spendCoverageRatio,
+    conversionCoverageRatio,
+    coverageComplete,
+  };
+}
+
 export interface PaginateZernioResult {
   rows: Record<string, unknown>[];
   pagesFetched: number;
@@ -1202,7 +1264,149 @@ async function syncZernioMetaToWarehouse(
     }
   };
 
+  let adSyncMode: "async_report" | "sync_get" = "sync_get";
+  const fetchAdsViaAsyncReport = async (): Promise<Record<string, unknown>[] | null> => {
+    if (!socialAccountId) return null;
+    try {
+      const createArgs = buildZernioAsyncReportArgs({
+        socialAccountId,
+        objectId: accountId,
+        level: "ad",
+        fields:
+          "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+        datePreset: typeof rangeArgs.datePreset === "string" ? rangeArgs.datePreset : undefined,
+        fromDate: typeof rangeArgs.fromDate === "string" ? rangeArgs.fromDate : undefined,
+        toDate: typeof rangeArgs.toDate === "string" ? rangeArgs.toDate : undefined,
+        windows: requestedWindows,
+      });
+      const created = await callZernioOp(
+        "ad_insights_create_ad_insights_report",
+        "",
+        createArgs,
+        "zernio-async-create",
+      );
+      const findReportId = (v: unknown): string => {
+        if (!v || typeof v !== "object") return "";
+        const o = v as Record<string, unknown>;
+        const direct = o.reportRunId ?? o.report_run_id;
+        if (typeof direct === "string" && direct.trim()) return direct.trim();
+        for (const child of Object.values(o)) {
+          if (child && typeof child === "object") {
+            const nested = findReportId(child);
+            if (nested) return nested;
+          }
+        }
+        return "";
+      };
+      const reportRunId = findReportId(created);
+      if (!reportRunId) {
+        getLogger().warn("brand_warehouse.zernio_async_no_run_id", {
+          "space.id": spaceId,
+          adAccountId: accountId,
+        });
+        return null;
+      }
+
+      // Poll until Job Completed (up to 75s)
+      let firstCompletedPage: unknown = null;
+      for (let poll = 0; poll < 30; poll++) {
+        if (poll > 0) await new Promise((r) => setTimeout(r, 2500));
+        const res = await callZernioOp(
+          "ad_insights_get_ad_insights_report",
+          "",
+          {
+            report_run_id: reportRunId,
+            account_id: socialAccountId,
+            limit: 100,
+          },
+          `zernio-async-poll-${poll}`,
+        );
+        const findStatus = (v: unknown): string => {
+          if (!v || typeof v !== "object") return "";
+          const o = v as Record<string, unknown>;
+          if (typeof o.status === "string" && o.status.trim()) return o.status.trim();
+          for (const child of Object.values(o)) {
+            if (child && typeof child === "object") {
+              const nested = findStatus(child);
+              if (nested) return nested;
+            }
+          }
+          return "";
+        };
+        const st = findStatus(res);
+        if (st === "Job Completed") {
+          firstCompletedPage = res;
+          break;
+        }
+        if (st === "Job Failed" || st === "Job Skipped") {
+          getLogger().warn("brand_warehouse.zernio_async_failed", {
+            "space.id": spaceId,
+            adAccountId: accountId,
+            reportRunId,
+            status: st,
+          });
+          return null;
+        }
+      }
+      if (!firstCompletedPage) {
+        getLogger().warn("brand_warehouse.zernio_async_timeout", {
+          "space.id": spaceId,
+          adAccountId: accountId,
+          reportRunId,
+        });
+        return null;
+      }
+
+      // Paginate every page of the completed async report using paginateZernioInsights!
+      const paged = await paginateZernioInsights({
+        initialLimit: 100,
+        minLimit: 25,
+        maxPages: 120,
+        maxRetriesPerPage: 3,
+        retryDelayMs: 350,
+        fetchPage: async (limit, after, page) => {
+          if (page === 1 && !after) return firstCompletedPage;
+          return callZernioOp(
+            "ad_insights_get_ad_insights_report",
+            "",
+            {
+              report_run_id: reportRunId,
+              account_id: socialAccountId,
+              limit,
+              ...(after ? { after } : {}),
+            },
+            `zernio-async-p${page}`,
+          );
+        },
+      });
+      adPagesFetched = paged.pagesFetched;
+      adSyncMode = "async_report";
+      if (paged.incomplete) {
+        paginationIncomplete = true;
+        paginationErrors.push(...paged.errors);
+      }
+      getLogger().info("brand_warehouse.zernio_async_completed", {
+        "space.id": spaceId,
+        adAccountId: accountId,
+        reportRunId,
+        rowsFetched: paged.rows.length,
+        pagesFetched: paged.pagesFetched,
+        incomplete: paged.incomplete,
+      });
+      return paged.rows;
+    } catch (err) {
+      getLogger().warn("brand_warehouse.zernio_async_err", {
+        "space.id": spaceId,
+        adAccountId: accountId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return null;
+    }
+  };
+
   const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
+    const asyncRows = await fetchAdsViaAsyncReport();
+    if (asyncRows && asyncRows.length > 0) return asyncRows;
     const paged = await paginateZernioInsights({
       initialLimit: 100,
       minLimit: 25,
@@ -1727,12 +1931,31 @@ async function syncZernioMetaToWarehouse(
     spendingAdsCount: adRows.filter((r) => r.spend > 0).length,
     pagesFetched: adPagesFetched,
   });
-  const coverageComplete = evalD.spendCoverageRatio >= 0.95 && (!paginationIncomplete || evalD.spendCoverageRatio >= 0.99);
+  const accountGovernedConversions = accountTotalRows.reduce<number | null>((acc, r) => {
+    const c = (r as Record<string, unknown>).conversions;
+    if (typeof c !== "number" || !Number.isFinite(c)) return acc;
+    return (acc ?? 0) + c;
+  }, null);
+  const adLevelGovernedConversions = adRows.reduce<number | null>((acc, r) => {
+    const c = r.conversions;
+    if (typeof c !== "number" || !Number.isFinite(c)) return acc;
+    return (acc ?? 0) + c;
+  }, null);
+  const completeness = computeCoverageCompleteness({
+    accountSpend: accountSpendTotal,
+    adLevelSpend: totalAdLevelSpend,
+    accountConversions: accountGovernedConversions,
+    adLevelConversions: adLevelGovernedConversions,
+    paginationIncomplete,
+  });
   for (const row of accountTotalRows) {
     (row as Record<string, unknown>).ad_level_spend_captured = Math.round(totalAdLevelSpend * 100) / 100;
-    (row as Record<string, unknown>).spend_coverage_ratio = evalD.spendCoverageRatio;
-    (row as Record<string, unknown>).coverage_complete = coverageComplete;
-    (row as Record<string, unknown>).pagination_incomplete = !coverageComplete && paginationIncomplete;
+    (row as Record<string, unknown>).spend_coverage_ratio = completeness.spendCoverageRatio;
+    (row as Record<string, unknown>).ad_level_conversions_captured = adLevelGovernedConversions;
+    (row as Record<string, unknown>).conversion_coverage_ratio = completeness.conversionCoverageRatio;
+    (row as Record<string, unknown>).coverage_complete = completeness.coverageComplete;
+    (row as Record<string, unknown>).pagination_incomplete = paginationIncomplete;
+    (row as Record<string, unknown>).sync_mode = adSyncMode;
   }
   getLogger().info("brand_warehouse.eval_d", {
     spaceId,
