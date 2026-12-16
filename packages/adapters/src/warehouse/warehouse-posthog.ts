@@ -102,9 +102,9 @@ export async function syncPostHogToWarehouse(
   let query: AnalyticsQuery | undefined;
   // 1. Primary path: Space's own installed PostHog MCP connector (tenant-isolated, zero env key needed!)
   const phTools = await helper.searchInstalled("query-run", "posthog");
-  const queryRunEntry = phTools.find((t) =>
-    `${t.id ?? ""} ${t.name ?? ""}`.toLowerCase().includes("query-run"),
-  );
+  const queryRunEntry =
+    phTools.find((t) => t.routeToolName === "query-run") ??
+    phTools.find((t) => `${t.id ?? ""} ${t.name ?? ""}`.toLowerCase().includes("query-run"));
   const queryRunToolId = String(queryRunEntry?.id ?? queryRunEntry?.name ?? "");
 
   if (queryRunToolId) {
@@ -237,7 +237,10 @@ export async function syncPostHogToWarehouse(
       // 3. Fallback: explicit Space-pinned env key (only if ANDRIA_POSTHOG_SPACE_ID matches this Space)
       const pinnedSpaceId = process.env.ANDRIA_POSTHOG_SPACE_ID?.trim();
       const apiKey = process.env.ANDRIA_POSTHOG_API_KEY?.trim();
-      if (!apiKey || !pinnedSpaceId || pinnedSpaceId !== spaceId) return [];
+      if (!apiKey || !pinnedSpaceId || pinnedSpaceId !== spaceId) {
+        if (definition) throw new Error("No PostHog query route available for this space.");
+        return [];
+      }
       const host = (process.env.ANDRIA_POSTHOG_HOST?.trim() || "https://us.posthog.com")
         .replace(".i.posthog.com", ".posthog.com")
         .replace(/\/$/, "");

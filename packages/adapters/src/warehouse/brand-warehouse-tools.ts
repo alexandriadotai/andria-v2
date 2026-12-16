@@ -2,7 +2,11 @@ import { MEMORY_INDEX_PATH } from "@rakazo/contracts";
 import { isSpaceOwner } from "@rakazo/db";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";
-import { saveCreativeGold, saveGovernedMetricDefinition } from "./brand-ontology-store.js";
+import {
+  readBrandOntology,
+  saveCreativeGold,
+  saveGovernedMetricDefinition,
+} from "./brand-ontology-store.js";
 import { queryBrandWarehouseSql } from "./brand-warehouse.js";
 import {
   CORRECT_CLASSIFICATION,
@@ -11,6 +15,32 @@ import {
   SYNC_BRAND_WAREHOUSE_TOOL,
 } from "./brand-warehouse.tool-definition.js";
 import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
+
+// The materialized ontology may predate a correction, or the requested view may not exist.
+// Read definitions from the current space even on a failed warehouse lookup.
+async function withMetricSources(spaceId: string, read: () => Promise<object>) {
+  const result = await read().catch((error: unknown) => ({
+    error: error instanceof Error ? error.message : String(error),
+  }));
+  const { anchorTruth, acquisitionMappings } = await readBrandOntology(spaceId);
+  const connectors = new Set(Object.keys(acquisitionMappings));
+  if (anchorTruth) connectors.add(anchorTruth.connector);
+  const metricSources = Array.from(connectors, (connector) => {
+    const mapping = acquisitionMappings[connector];
+    const confirmed = mapping?.status === "operator_confirmed" ? mapping : undefined;
+    const anchor = anchorTruth?.connector === connector ? anchorTruth.rawEvent : null;
+    return {
+      connector,
+      observedEvent: anchor,
+      confirmedEvent: confirmed?.rawAction ?? null,
+      accountId: confirmed?.scope?.accountId ?? null,
+      metric: confirmed?.metricName ?? null,
+      attributionWindow: confirmed?.attributionWindow ?? null,
+      revenueProperties: confirmed?.revenueProperties ?? null,
+    };
+  });
+  return { metricSources, ...result };
+}
 
 async function canCorrectBrand(ctx: RunContext) {
   return (
@@ -82,27 +112,20 @@ export const brandWarehouseToolHandlers: ToolHandlers = {
       : undefined;
     const days = typeof args.days === "number" ? args.days : undefined;
     const force = Boolean(args.force);
-    try {
-      const result = await syncBrandWarehouse(ctx, { sources, days, force });
-      return call.finish(result);
-    } catch (err) {
-      return call.finish({ error: err instanceof Error ? err.message : String(err) });
-    }
+    return call.finish(
+      await withMetricSources(ctx.run.spaceId, () =>
+        syncBrandWarehouse(ctx, { sources, days, force }),
+      ),
+    );
   },
   async [QUERY_BRAND_WAREHOUSE_TOOL](ctx, call) {
     const args = call.args ?? {};
     const sql = typeof args.sql === "string" ? args.sql : "";
     const limit = typeof args.limit === "number" ? args.limit : undefined;
-    try {
-      const result = await queryBrandWarehouseSql({
-        spaceId: ctx.run.spaceId,
-        sql,
-        limit,
-      });
-      return call.finish(result);
-    } catch (err) {
-      return call.finish({ error: err instanceof Error ? err.message : String(err) });
-    }
+    const spaceId = ctx.run.spaceId;
+    return call.finish(
+      await withMetricSources(spaceId, () => queryBrandWarehouseSql({ spaceId, sql, limit })),
+    );
   },
   async [SET_BRAND_METRIC_DEFINITION_TOOL](ctx, call) {
     if (!(await canCorrectBrand(ctx)))
