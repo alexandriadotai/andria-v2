@@ -17,6 +17,8 @@ import {
   buildZernioInsightsQueryArgs,
   extractMetaActionBreakdown,
   extractNextCursor,
+  paginateZernioInsights,
+  resolveRequestedAttributionWindows,
 } from "./brand-warehouse-sync.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
@@ -290,5 +292,71 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(extractNextCursor({ data: [], paging: { cursors: { after: "cursor_nested" } } })).toBe(
       "cursor_nested",
     );
+
+    // Scoped attribution window keeps GET payloads lean
+    expect(
+      resolveRequestedAttributionWindows({
+        connector: "meta_ads",
+        metricName: "Subscription_Created",
+        rawAction: "offsite_conversion.custom.111",
+        attributionWindow: "7d_click",
+        status: "operator_confirmed",
+      }),
+    ).toEqual(["7d_click"]);
+    expect(
+      resolveRequestedAttributionWindows({
+        connector: "meta_ads",
+        metricName: "Subscription_Created",
+        rawAction: "offsite_conversion.custom.111",
+        attributionWindow: "7d_click_1d_view",
+        status: "operator_confirmed",
+      }),
+    ).toEqual(["7d_click", "1d_view"]);
+    expect(resolveRequestedAttributionWindows(undefined)).toEqual(["7d_click", "1d_view"]);
+  });
+
+  it("retries failed later pages with smaller limits and flags repeated cursors or exhausted retries as incomplete", async () => {
+    const limitsSeen: number[] = [];
+    let p2Attempts = 0;
+    const recovered = await paginateZernioInsights({
+      initialLimit: 100,
+      minLimit: 25,
+      maxRetriesPerPage: 3,
+      retryDelayMs: 0,
+      fetchPage: async (limit, _after, page) => {
+        limitsSeen.push(limit);
+        if (page === 1) {
+          return { data: [{ ad_id: "a1", spend: 100 }], paging: { after: "c2" } };
+        }
+        p2Attempts++;
+        if (p2Attempts === 1) throw new Error("Meta payload too large");
+        return { data: [{ ad_id: "a2", spend: 200 }], paging: {} };
+      },
+    });
+    expect(recovered.incomplete).toBe(false);
+    expect(recovered.rows).toHaveLength(2);
+    expect(limitsSeen).toEqual([100, 100, 50]);
+
+    const repeated = await paginateZernioInsights({
+      retryDelayMs: 0,
+      fetchPage: async (_limit, _after, page) => ({
+        data: [{ ad_id: `r_${page}`, spend: 10 }],
+        paging: { after: "same_cursor" },
+      }),
+    });
+    expect(repeated.incomplete).toBe(true);
+    expect(repeated.repeatedCursor).toBe(true);
+
+    const failed = await paginateZernioInsights({
+      maxRetriesPerPage: 2,
+      retryDelayMs: 0,
+      fetchPage: async (_limit, _after, page) => {
+        if (page === 1) return { data: [{ ad_id: "a1", spend: 50 }], paging: { after: "c2" } };
+        throw new Error("504 Gateway Timeout");
+      },
+    });
+    expect(failed.incomplete).toBe(true);
+    expect(failed.errors.length).toBeGreaterThan(0);
+    expect(failed.rows).toHaveLength(1);
   });
 });

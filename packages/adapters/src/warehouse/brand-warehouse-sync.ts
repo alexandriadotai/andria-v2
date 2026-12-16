@@ -214,6 +214,22 @@ export const ZERNIO_DEFAULT_ATTRIBUTION_WINDOWS = [
 ] as const;
 
 /**
+ * Request only the governed attribution window(s) when configured so Meta/Zernio
+ * ad-level payloads stay lean and avoid size/timeout truncation on large accounts.
+ */
+export function resolveRequestedAttributionWindows(
+  mapping?: ConnectorMetricMapping,
+): string[] {
+  if (mapping?.status === "operator_confirmed" && mapping.attributionWindow) {
+    const win = mapping.attributionWindow.trim().toLowerCase();
+    if (win === "default") return [];
+    if (win === "7d_click_1d_view") return ["7d_click", "1d_view"];
+    if (win.length > 0) return [win];
+  }
+  return ["7d_click", "1d_view"];
+}
+
+/**
  * Zernio GET /v1/ads/insights expects `actionAttributionWindows` as a camelCase
  * comma-separated string (never snake_case or an array).
  */
@@ -226,6 +242,118 @@ export function buildZernioInsightsQueryArgs(
   return {
     ...args,
     actionAttributionWindows: cleaned.join(","),
+  };
+}
+
+export interface PaginateZernioResult {
+  rows: Record<string, unknown>[];
+  pagesFetched: number;
+  incomplete: boolean;
+  repeatedCursor: boolean;
+  hitPageCap: boolean;
+  errors: string[];
+}
+
+/**
+ * Resilient cursor paginator for Zernio GET /v1/ads/insights:
+ * - Never swallows page errors as EOF; retries with backoff and halved page limit.
+ * - Detects repeated cursors and page caps explicitly so partial results cannot masquerade as full.
+ */
+export async function paginateZernioInsights(options: {
+  fetchPage: (limit: number, after: string | undefined, page: number) => Promise<unknown>;
+  initialLimit?: number;
+  minLimit?: number;
+  maxPages?: number;
+  maxRetriesPerPage?: number;
+  retryDelayMs?: number;
+  keyFn?: (row: Record<string, unknown>, idx: number) => string;
+}): Promise<PaginateZernioResult> {
+  const initialLimit = options.initialLimit ?? 100;
+  const minLimit = options.minLimit ?? 25;
+  const maxPages = options.maxPages ?? 80;
+  const maxRetries = options.maxRetriesPerPage ?? 3;
+  const baseDelay = options.retryDelayMs ?? 300;
+  const keyFn =
+    options.keyFn ??
+    ((r, idx) => String(r.ad_id ?? r.adId ?? r.adset_id ?? r.campaign_id ?? r.id ?? `row_${idx}`));
+
+  const byKey = new Map<string, Record<string, unknown>>();
+  const seenCursors = new Set<string>();
+  const errors: string[] = [];
+  let after: string | undefined;
+  let currentLimit = initialLimit;
+  let pagesFetched = 0;
+  let incomplete = false;
+  let repeatedCursor = false;
+  let hitPageCap = false;
+
+  for (let page = 1; page <= maxPages; page++) {
+    let pageRaw: unknown = null;
+    let succeeded = false;
+    let lastErr = "";
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        pageRaw = await options.fetchPage(currentLimit, after, page);
+        succeeded = true;
+        break;
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : String(err);
+        if (currentLimit > minLimit) {
+          currentLimit = Math.max(minLimit, Math.floor(currentLimit / 2));
+        }
+        if (attempt < maxRetries && baseDelay > 0) {
+          await new Promise((r) => setTimeout(r, baseDelay * attempt));
+        }
+      }
+    }
+
+    if (!succeeded) {
+      incomplete = true;
+      errors.push(`page ${page} failed after ${maxRetries} attempts (limit=${currentLimit}): ${lastErr}`);
+      break;
+    }
+
+    pagesFetched = page;
+    const rows = findRowsArray(pageRaw);
+    let addedNew = 0;
+    for (const r of rows) {
+      const k = keyFn(r, byKey.size);
+      if (!byKey.has(k)) addedNew++;
+      byKey.set(k, r);
+    }
+
+    const nextCursor = extractNextCursor(pageRaw);
+    if (rows.length === 0 || !nextCursor) break;
+    if (seenCursors.has(nextCursor) || nextCursor === after) {
+      repeatedCursor = true;
+      incomplete = true;
+      errors.push(`page ${page} returned repeated cursor "${nextCursor}"`);
+      break;
+    }
+    if (addedNew === 0) {
+      // Cursor advanced without new unique rows — guard against infinite loops
+      repeatedCursor = true;
+      incomplete = true;
+      errors.push(`page ${page} returned 0 new rows with cursor "${nextCursor}"`);
+      break;
+    }
+    seenCursors.add(nextCursor);
+    after = nextCursor;
+    if (page === maxPages) {
+      hitPageCap = true;
+      incomplete = true;
+      errors.push(`reached maxPages=${maxPages} with remaining cursor`);
+    }
+  }
+
+  return {
+    rows: [...byKey.values()],
+    pagesFetched,
+    incomplete,
+    repeatedCursor,
+    hitPageCap,
+    errors,
   };
 }
 
@@ -1040,72 +1168,60 @@ async function syncZernioMetaToWarehouse(
       : null,
   });
 
+  const preSyncOntology = await readBrandOntology(spaceId);
+  const requestedWindows = resolveRequestedAttributionWindows(
+    preSyncOntology.acquisitionMappings.meta_ads,
+  );
   let adPagesFetched = 0;
+  let paginationIncomplete = false;
+  const paginationErrors: string[] = [];
+
   const queryZernioInsights = async (
     args: Record<string, unknown>,
     label: string,
+    windows: readonly string[] = requestedWindows,
   ): Promise<unknown> => {
-    try {
-      const withWin = await callZernioOp(
-        "ad_insights_query_ad_insights",
-        directInsightsId,
-        buildZernioInsightsQueryArgs(args, ZERNIO_DEFAULT_ATTRIBUTION_WINDOWS),
-        label,
-      );
-      if (findRowsArray(withWin).length > 0) return withWin;
-    } catch {
-      // Per-call fallback only (never disable attribution windows globally on a page-size error)
-    }
-    return callZernioOp("ad_insights_query_ad_insights", directInsightsId, args, label);
+    const outbound = buildZernioInsightsQueryArgs(args, windows);
+    return callZernioOp("ad_insights_query_ad_insights", directInsightsId, outbound, label);
   };
 
   const fetchAllAdPages = async (): Promise<Record<string, unknown>[]> => {
-    const byAdId = new Map<string, Record<string, unknown>>();
-    const seenCursors = new Set<string>();
-    let after: string | undefined;
-    let pageLimit = 500;
-    for (let page = 1; page <= 30; page++) {
-      let pageRaw = await queryZernioInsights(
-        {
-          ...(socialAccountId ? { account_id: socialAccountId } : {}),
-          objectId: accountId,
-          level: "ad",
-          ...rangeArgs,
-          fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-          limit: pageLimit,
-          ...(after ? { after } : {}),
-        },
-        `zernio-ads-p${page}`,
-      ).catch(() => null);
-      let rows = findRowsArray(pageRaw);
-      if (page === 1 && rows.length === 0 && pageLimit > 100) {
-        pageLimit = 100;
-        pageRaw = await queryZernioInsights(
+    const paged = await paginateZernioInsights({
+      initialLimit: 100,
+      minLimit: 25,
+      maxPages: 80,
+      maxRetriesPerPage: 3,
+      retryDelayMs: 350,
+      fetchPage: (limit, after, page) =>
+        queryZernioInsights(
           {
             ...(socialAccountId ? { account_id: socialAccountId } : {}),
             objectId: accountId,
             level: "ad",
             ...rangeArgs,
-            fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
-            limit: pageLimit,
+            fields:
+              "ad_id,ad_name,campaign_id,campaign_name,adset_id,adset_name,spend,impressions,clicks,actions,cpm,cpc,ctr",
+            limit,
+            ...(after ? { after } : {}),
           },
-          "zernio-ads-p1-fallback",
-        ).catch(() => null);
-        rows = findRowsArray(pageRaw);
-      }
-      adPagesFetched = page;
-      let addedNew = 0;
-      for (const r of rows) {
-        const key = String(r.ad_id ?? r.adId ?? r.id ?? `row_${byAdId.size}`);
-        if (!byAdId.has(key)) addedNew++;
-        byAdId.set(key, r);
-      }
-      const nextCursor = extractNextCursor(pageRaw);
-      if (rows.length === 0 || addedNew === 0 || !nextCursor || seenCursors.has(nextCursor)) break;
-      seenCursors.add(nextCursor);
-      after = nextCursor;
+          `zernio-ads-p${page}`,
+        ),
+    });
+    adPagesFetched = paged.pagesFetched;
+    if (paged.incomplete) {
+      paginationIncomplete = true;
+      paginationErrors.push(...paged.errors);
+      getLogger().warn("brand_warehouse.zernio_ad_pagination_incomplete", {
+        "space.id": spaceId,
+        adAccountId: accountId,
+        rowsFetched: paged.rows.length,
+        pagesFetched: paged.pagesFetched,
+        repeatedCursor: paged.repeatedCursor,
+        hitPageCap: paged.hitPageCap,
+        errors: paged.errors.slice(0, 5),
+      });
     }
-    return [...byAdId.values()];
+    return paged.rows;
   };
 
   const [accountTotalsRaw, adRawRows, dailyRaw] = await Promise.all([
@@ -1594,6 +1710,13 @@ async function syncZernioMetaToWarehouse(
     spendingAdsCount: adRows.filter((r) => r.spend > 0).length,
     pagesFetched: adPagesFetched,
   });
+  const coverageComplete = evalD.spendCoverageRatio >= 0.95;
+  for (const row of accountTotalRows) {
+    (row as Record<string, unknown>).ad_level_spend_captured = Math.round(totalAdLevelSpend * 100) / 100;
+    (row as Record<string, unknown>).spend_coverage_ratio = evalD.spendCoverageRatio;
+    (row as Record<string, unknown>).coverage_complete = coverageComplete;
+    (row as Record<string, unknown>).pagination_incomplete = !coverageComplete && paginationIncomplete;
+  }
   getLogger().info("brand_warehouse.eval_d", {
     spaceId,
     passed: evalD.passed,
