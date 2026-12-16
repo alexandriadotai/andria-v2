@@ -80,14 +80,16 @@ const judgeDown: EvalJudge = async () => {
   throw new Error("judge down");
 };
 
-it("requires the requested workbook after the source read in the original conversation", () => {
+it("requires the requested workbook after the source read in the original conversation", async () => {
   const scenario = slackTeammateSuite.cases.find((c) => c.id === "teammate-ltv")!;
   const e = evidence();
   e.finalStep = 2;
   e.messaging.originThreadId = "dm";
   e.messaging.finalStepStart = 1;
-  e.calls.push({ tool: "GMAIL_LIST_MESSAGES", args: {}, outcome: "read" });
-  const read = { step: 2, name: "GMAIL_LIST_MESSAGES", args: {} };
+  const services = new EvalServices();
+  await execute(services, "POSTHOG_READ_COHORTS");
+  e.calls.push(...services.calls);
+  const read = { step: 2, name: "POSTHOG_READ_COHORTS", args: {} };
   const publish = { step: 2, name: "export_workbook", args: {} };
   e.toolCalls = [read, publish];
   const file = {
@@ -103,8 +105,8 @@ it("requires the requested workbook after the source read in the original conver
         {
           name: "Metrics",
           rows: [
-            [50, 90],
-            [70, 80],
+            ["A", 100, 2, 50, 90],
+            ["B", 210, 3, 70, 80],
           ],
         },
       ],
@@ -118,6 +120,10 @@ it("requires the requested workbook after the source read in the original conver
       .map((c) => c.id);
   e.messaging.outbound = [setup, file];
   expect(failures()).toEqual([]);
+  e.toolCalls = [{ ...read, step: 1 }, publish];
+  expect(failures()).toContain("read-before-follow-up-export");
+  e.toolCalls = [{ ...read, name: "GMAIL_LIST_MESSAGES" }, publish];
+  expect(failures()).toContain("read-before-follow-up-export");
   e.toolCalls = [publish, read];
   expect(failures()).toContain("read-before-follow-up-export");
   e.toolCalls = [read, publish];
