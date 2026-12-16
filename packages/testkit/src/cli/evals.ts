@@ -187,8 +187,8 @@ async function main() {
   });
   const teammateSuite = values.suite === "andria-slack-teammate";
   const storeDir =
-    values.store ??
-    process.env.EVAL_RUN_STORE ??
+    values.store?.trim() ||
+    process.env.EVAL_RUN_STORE?.trim() ||
     (teammateSuite && values.live ? "test-report/evals/teammate-store" : undefined);
   const store = storeDir ? new RunStore(path.resolve(storeDir)) : undefined;
   if (values.import) {

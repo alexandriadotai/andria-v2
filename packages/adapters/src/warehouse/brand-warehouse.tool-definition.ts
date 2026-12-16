@@ -25,7 +25,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: EXPORT_WORKBOOK,
     description:
-      "Attach Excel. summary for aggregate-only inputs. Null for gaps. sum_columns adds totals.",
+      "Create and attach Excel. Use summary for supplied totals or counts, even on separate tabs. Null for gaps. sum_columns adds totals automatically, so omit manual total rows.",
     inputSchema: {
       type: "object",
       required: ["filename", "sheets"],

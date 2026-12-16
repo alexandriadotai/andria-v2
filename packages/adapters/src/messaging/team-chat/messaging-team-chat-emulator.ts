@@ -168,6 +168,7 @@ export class MessagingTeamChatEmulator implements MessagingSurface {
           await workbook.xlsx.load(Uint8Array.from(data).buffer);
           post.attachment.sheets = workbook.worksheets.map((sheet) => ({
             name: sheet.name,
+            rowCount: sheet.rowCount,
             rows: sheet.getSheetValues().slice(1, 21),
           }));
         } catch {
