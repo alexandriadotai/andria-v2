@@ -25,6 +25,7 @@ const OPTIONAL_VENDORS =
 // mail, and the database client, which is also imported statically.
 const LAZY_NON_VENDORS = [
   "sharp",
+  "exceljs",
   "@duckdb/node-api",
   "jsdom",
   "@better-auth/scim",
