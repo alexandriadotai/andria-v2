@@ -86,9 +86,10 @@ postgres("attach_file (PostgreSQL)", () => {
   });
 
   const attach = async (
-    args: { path: string } | { screenshot: true },
+    args: { path: string } | { screenshot: true } | { filename: string; sheets: unknown[] },
     lease: { owner: string; fence: number },
     client: typeof prisma = prisma,
+    messagingChannelRun = false,
   ) => {
     const deps = withRunLease(
       {
@@ -105,7 +106,10 @@ postgres("attach_file (PostgreSQL)", () => {
     );
     const ctx = {
       deps,
-      run: { ...run, trigger: "screenshot" in args ? "routine" : "user_message" },
+      run: {
+        ...run,
+        trigger: "screenshot" in args ? "routine" : "sheets" in args ? "messaging" : "user_message",
+      },
       runId: run.id,
       bot: { id: run.botId },
       thread: { id: run.threadId, groupId: null },
@@ -118,7 +122,7 @@ postgres("attach_file (PostgreSQL)", () => {
         runId: run.id,
         signal: new AbortController().signal,
       },
-      source: {},
+      source: { messagingChannelRun },
       secrets: [],
       computer: {
         mode: "personal",
@@ -145,8 +149,9 @@ postgres("attach_file (PostgreSQL)", () => {
         : undefined;
     const persistEffectResult = async (result: unknown, tx = client) =>
       effect ? completeEffect(tx, effect.id, "intended", result) : true;
+    const name = "sheets" in args ? "export_workbook" : "attach_file";
     const call = {
-      name: "attach_file",
+      name,
       args,
       executionId: `call-${randomUUID()}`,
       applied: effect && { effect },
@@ -156,7 +161,7 @@ postgres("attach_file (PostgreSQL)", () => {
         return result;
       },
     } as unknown as ToolCall;
-    return runAsSystem("agent run tool call", () => fileTools.attach_file!(ctx, call));
+    return runAsSystem("agent run tool call", () => fileTools[name]!(ctx, call));
   };
   const state = () =>
     fixture(async () => ({
@@ -362,4 +367,13 @@ postgres("attach_file (PostgreSQL)", () => {
       [expect.objectContaining({ kind: "image", artifactId: posted.artifactId })],
     ]);
   }, 30_000);
+
+  it("only confirms a workbook attachment in direct messaging, not text-only groups", async () => {
+    const args = { filename: "report.xlsx", sheets: [{ name: "Totals", summary: { count: 3 } }] };
+    const lease = { owner: "worker-1", fence: 1 };
+    const group = await attach(args, lease, prisma, true);
+    expect(group).toMatchObject({ ok: true, artifactId: expect.any(String) });
+    expect(group).not.toHaveProperty("attached");
+    expect(await attach(args, lease)).toMatchObject({ attached: true, filename: args.filename });
+  });
 });

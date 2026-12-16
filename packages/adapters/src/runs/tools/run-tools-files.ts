@@ -508,7 +508,9 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
     artifactId,
     ...pathResult,
     ...shown,
-    ...(call.name === EXPORT_WORKBOOK && !background ? { attached: true, filename: filePath } : {}),
+    ...(call.name === EXPORT_WORKBOOK && !background && !ctx.source.messagingChannelRun
+      ? { attached: true, filename: filePath }
+      : {}),
   });
   try {
     let bytes: Uint8Array;
