@@ -9,6 +9,7 @@ import {
   chatAppCardText,
   chatAppTakeoverText,
   nextBotMessageHop,
+  normalizeRunError,
   pageLink,
   pageLinksAsTitles,
   productTextLines,
@@ -244,6 +245,8 @@ export class MessagingDelivery extends MessagingOutboundQueue {
   private async recordDirectRun(
     run: {
       id: string;
+      error: string | null;
+      sourceMessageId: string | null;
       spaceId: string;
       botId: string;
       userId: string;
@@ -274,7 +277,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
     // A run that ended, such as one cancelled or expired while it waited, leaves its question
     // pending with nothing to resume, so the chat app is not asked it.
     const asks = !TERMINAL_RUN.includes(run.status);
-    const rowsByMessage = messages.map((message) => {
+    const rowsByMessage: ReplyRows[] = messages.map((message) => {
       const body = extractText(onlyAsks ? askBlocks(message) : message.blocks, linkedPages, {
         asks,
         appCards: true,
@@ -312,6 +315,25 @@ export class MessagingDelivery extends MessagingOutboundQueue {
         )
       : -1;
     const replies = held === -1 ? rowsByMessage : rowsByMessage.slice(0, held);
+    // A failed turn may have only a progress update or no bot message at all.
+    // Keep provider details private and deduplicate the notice across delivery retries.
+    if (!progress && !onlyAsks && !unsolicited && run.status === "failed") {
+      const spending = run.error && normalizeRunError(run.error).kind === "spending";
+      replies.push({
+        parts: [
+          {
+            idempotencyKey: `run:${run.id}:failure`,
+            kind: "dm",
+            identityId: identity.id,
+            sourceMessageId: run.sourceMessageId,
+            body: spending
+              ? "I couldn’t finish because the model provider reached its spending limit. Retry after the budget resets or the limit is raised."
+              : "I couldn’t finish this request. Open Rakazo for details.",
+          },
+        ],
+        files: [],
+      });
+    }
     if (!replies.some(sends)) return undefined;
     const lane = { identityId: identity.id };
     await this.recordReplies(lane, replies);
