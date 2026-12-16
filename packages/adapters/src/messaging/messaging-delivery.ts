@@ -318,7 +318,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
     // A failed turn may have only a progress update or no bot message at all.
     // Keep provider details private and deduplicate the notice across delivery retries.
     if (!progress && !onlyAsks && !unsolicited && run.status === "failed") {
-      const spending = run.error && normalizeRunError(run.error).kind === "spending";
+      const kind = run.error && normalizeRunError(run.error).kind;
       replies.push({
         parts: [
           {
@@ -326,9 +326,10 @@ export class MessagingDelivery extends MessagingOutboundQueue {
             kind: "dm",
             identityId: identity.id,
             sourceMessageId: run.sourceMessageId,
-            body: spending
-              ? "I couldn’t finish because the model provider reached its spending limit. Retry after the budget resets or the limit is raised."
-              : "I couldn’t finish this request. Open Rakazo for details.",
+            body:
+              kind === "spending" || kind === "credit" || kind === "key"
+                ? "I couldn’t finish because the model provider rejected the request. Check the account balance and spending limits before retrying."
+                : "I couldn’t finish this request. Open Rakazo for details.",
           },
         ],
         files: [],

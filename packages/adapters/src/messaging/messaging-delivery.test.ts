@@ -933,16 +933,19 @@ describe("deliverRun to a 1:1 chat", () => {
     expect(t.jobs.cancelIn).not.toHaveBeenCalled();
   });
 
-  it("reports a spending limit once even when the model never produced a reply", async () => {
+  it.each([
+    "402: API key budget exceeded. Private billing details",
+    "402: insufficient funds",
+    "402: insufficient credits",
+    "402: key limit exceeded",
+  ])("reports a billing problem once without exposing %s", async (error) => {
     const t = setup();
     addRun(t.world, { status: "failed" });
-    Object.assign(t.world.runs[0]!, {
-      error: "402: API key budget exceeded. Private billing details",
-    });
+    Object.assign(t.world.runs[0]!, { error });
     await t.delivery.deliverRun("run-1");
     await t.delivery.deliverRun("run-1");
     expect(bodies(t)).toEqual([
-      "I couldn’t finish because the model provider reached its spending limit. Retry after the budget resets or the limit is raised.",
+      "I couldn’t finish because the model provider rejected the request. Check the account balance and spending limits before retrying.",
     ]);
   });
 
