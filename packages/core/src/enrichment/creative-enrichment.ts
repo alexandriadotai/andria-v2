@@ -127,6 +127,7 @@ export interface EvalCCreativeReport {
   pendingAdsCount: number;
   pendingSpendPct: number;
   newCandidateAdsCount: number;
+  unknownFormatCount: number;
   unclassifiedDeliveryIdentityCount: number;
   ungroundedAngles: string[];
   hardFails: string[];
@@ -158,7 +159,7 @@ export function deriveAspectRatioFromDimensions(
   return "Unknown";
 }
 
-function normalizeCanonicalFormat(raw: string | undefined): CanonicalCreativeFormat {
+export function normalizeCanonicalFormat(raw: string | undefined): CanonicalCreativeFormat {
   const s = String(raw ?? "")
     .trim()
     .toLowerCase();
@@ -491,6 +492,7 @@ export function evaluateCreativeEnrichment(
     minEnrichedSpendPct?: number;
     requireZeroPending?: boolean;
     requireZeroNewCandidate?: boolean;
+    requireZeroUnknownFormat?: boolean;
     requireZeroUnclassifiedDeliveryIdentity?: boolean;
   } = {},
 ): EvalCCreativeReport {
@@ -574,6 +576,9 @@ export function evaluateCreativeEnrichment(
     );
   }
 
+  const unknownFormatCount = records.filter((r) => !r.format || r.format === "Unknown").length;
+  if (options.requireZeroUnknownFormat && unknownFormatCount > 0)
+    hardFails.push(unknownFormatCount + " ads without format evidence.");
   if (options.requireZeroPending && pendingAdsCount > 0) {
     hardFails.push(pendingAdsCount + " ads still in Pending enrichment (0 required).");
   }
@@ -600,6 +605,7 @@ export function evaluateCreativeEnrichment(
     pendingAdsCount,
     pendingSpendPct,
     newCandidateAdsCount,
+    unknownFormatCount,
     unclassifiedDeliveryIdentityCount,
     ungroundedAngles: [...ungroundedAngles],
     hardFails,

@@ -23,6 +23,7 @@ import {
   discoverBrandCanonicalAngles,
   MAX_CREATIVE_ENRICH_SYNC_BATCH,
 } from "./creative-semantics-worker.js";
+import { landingPageKey } from "./observed-revenue.js";
 import {
   activeCreativeBackfillSpaces,
   appendCreativeEnrichmentCheckpoint,
@@ -111,6 +112,7 @@ export async function syncZernioMetaToWarehouse(
     const hasDeliveryIdentity = Boolean(v.deliveryIdentity && v.deliveryIdentity !== "Unknown");
     if (
       hasDeliveryIdentity &&
+      v.format !== "Unknown" &&
       (v.provenance === "multimodal_llm" ||
         v.provenance === "brand_ontology_override" ||
         (v.provenance === "closed_taxonomy_fallback" &&
@@ -305,6 +307,7 @@ export async function syncZernioMetaToWarehouse(
     return (
       !rec ||
       !hasDeliveryIdentity ||
+      rec?.format === "Unknown" ||
       (rec.provenance !== "multimodal_llm" &&
         rec.provenance !== "brand_ontology_override" &&
         rec.provenance !== "closed_taxonomy_fallback")
@@ -371,6 +374,9 @@ export async function syncZernioMetaToWarehouse(
     return {
       ad_id: asset.adId,
       asset_key: assetKey,
+      landing_page: landingPageKey(asset.linkUrl),
+      campaign_id: String(r.campaign_id ?? r.campaignId ?? ""),
+      adset_id: String(r.adset_id ?? r.adsetId ?? ""),
       ad_name: asset.adName,
       campaign_name: asset.campaignName ?? "",
       adset_name: asset.adsetName ?? "",
@@ -459,6 +465,7 @@ export async function syncZernioMetaToWarehouse(
     requireZeroPending: true,
     requireZeroNewCandidate: brandOntology.canonicalAngles.length > 0,
     requireZeroUnclassifiedDeliveryIdentity: true,
+    requireZeroUnknownFormat: true,
   });
   getLogger().info("brand_warehouse.eval_c", {
     spaceId,
@@ -468,6 +475,7 @@ export async function syncZernioMetaToWarehouse(
     pendingAdsCount: evalC.pendingAdsCount,
     pendingSpendPct: evalC.pendingSpendPct,
     newCandidateAdsCount: evalC.newCandidateAdsCount,
+    unknownFormatCount: evalC.unknownFormatCount,
     unclassifiedDeliveryIdentityCount: evalC.unclassifiedDeliveryIdentityCount,
     passed: evalC.passed,
     evidenceGroundingRate: evalC.evidenceGroundingRate,
@@ -539,6 +547,45 @@ export async function syncZernioMetaToWarehouse(
     );
   }
   if (adRows.length > 0) {
+    const campaigns = new Map<string, Record<string, unknown>>();
+    const adsets = new Map<string, Record<string, unknown>>();
+    for (const [index, ad] of adRows.entries()) {
+      const raw = allAdRawRows[index]!;
+      if (ad.campaign_id)
+        campaigns.set(ad.campaign_id, {
+          account_id: accountId,
+          campaign_id: ad.campaign_id,
+          campaign_name: ad.campaign_name,
+          daily_budget: raw.campaign_daily_budget ?? null,
+          objective: raw.objective ?? null,
+        });
+      if (ad.adset_id)
+        adsets.set(ad.adset_id, {
+          account_id: accountId,
+          campaign_id: ad.campaign_id,
+          adset_id: ad.adset_id,
+          adset_name: ad.adset_name,
+          daily_budget: raw.adset_daily_budget ?? null,
+          optimization_goal: raw.optimization_goal ?? null,
+          learning_status: raw.learning_status ?? null,
+        });
+    }
+    for (const [table, rows] of [
+      ["campaign_structure", campaigns],
+      ["adset_structure", adsets],
+    ] as const) {
+      writes.push(
+        writeBrandParquetTable({
+          spaceId,
+          source: "meta",
+          table,
+          rows: [...rows.values()],
+          windowStart,
+          windowEnd,
+          ontologyMetricSignature: metaMetricSignature,
+        }),
+      );
+    }
     writes.push(
       writeBrandParquetTable({
         spaceId,
@@ -820,6 +867,7 @@ export async function syncZernioMetaToWarehouse(
             return (
               !rec ||
               !hasDeliveryIdentity ||
+              rec?.format === "Unknown" ||
               (rec.provenance !== "multimodal_llm" &&
                 rec.provenance !== "brand_ontology_override" &&
                 rec.provenance !== "closed_taxonomy_fallback")

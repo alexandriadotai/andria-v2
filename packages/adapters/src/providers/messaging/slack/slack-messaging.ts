@@ -21,12 +21,14 @@ import {
 import { boundInboundMarkdown } from "../../../messaging/webhook-drain.js";
 import type { PersistedCarouselState, PersistedCreatorCard } from "./creator-action-gate.js";
 import { andriaActionGate, evaluateCreatorDueDiligence } from "./creator-action-gate.js";
+import { slackCardBlocks } from "./slack-card.js";
 import {
   buildSlackChartMessageBlocks,
   hasRichSlackFormatting,
   stripChartTags,
 } from "./slack-charts.js";
 import {
+  executiveChartSources,
   extractExecutiveVisualSpecFromBody,
   renderExecutiveChartPng,
   uploadExecutiveChartToSlack,
@@ -41,6 +43,8 @@ export const SLACK_MESSAGING_CAPABILITIES: MessagingCapabilities = {
   broadcastReply: true,
   messageLinks: true,
   deleteOwnMessage: true,
+  files: true,
+  interactiveCards: true,
 };
 
 /**
@@ -153,11 +157,12 @@ export const slackMessaging = defineMessagingPlatform({
           const thinking = buildSlackThinkingStatus(question);
           const messageTs = status && SLACK_MESSAGE_TS_RE.test(status) ? status : threadTs;
           const isFirstAck = markAcked(`${channelId}:${messageTs}`);
+          let reaction: Promise<void> | undefined;
           const ops: Promise<unknown>[] = [
             setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages),
           ];
           if (isFirstAck) {
-            ops.push(slack.addReaction(threadId, messageTs, "eyes"));
+            reaction = slack.addReaction(threadId, messageTs, "eyes");
             const ackText = buildSlackQuestionAck(question);
             if (ackText) {
               ops.push(
@@ -180,11 +185,13 @@ export const slackMessaging = defineMessagingPlatform({
               );
             }
           }
-          await Promise.all(ops);
+          await Promise.all([Promise.allSettled(ops), reaction]);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {
             const msgObj = typeof message === "string" ? null : asRecord(message);
+            if (Array.isArray(msgObj?.files) && msgObj.files.length)
+              return origPostMessage(threadId, message);
             const bodyText =
               typeof message === "string"
                 ? message
@@ -205,7 +212,7 @@ export const slackMessaging = defineMessagingPlatform({
                     ...buildCreatorActionBlocks(stripChartTags(bodyText)),
                     ...buildSlackChartMessageBlocks(bodyText, chartCtx).filter(
                       (b) =>
-                        b.type === "image" &&
+                        asRecord(b)?.type === "image" &&
                         typeof (b as { image_url?: unknown }).image_url === "string" &&
                         (b as { image_url: string }).image_url.length <= 3000,
                     ),
@@ -217,28 +224,30 @@ export const slackMessaging = defineMessagingPlatform({
               /\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^\]]*)\]/g,
               "$1 — $2",
             );
-            let uploadedExecutiveChart = false;
-            const executiveSpec = extractExecutiveVisualSpecFromBody(bodyText);
-            if (executiveSpec && env.slackBotToken) {
-              try {
-                const pngBuffer = await renderExecutiveChartPng(executiveSpec);
-                const uploadRes = await uploadExecutiveChartToSlack({
-                  token: env.slackBotToken,
-                  channel: channelId,
-                  threadTs,
-                  pngBuffer,
-                  title: executiveSpec.actionTitle,
-                });
-                uploadedExecutiveChart = uploadRes.ok;
-              } catch {
-                uploadedExecutiveChart = false;
+            const sources = executiveChartSources(bodyText);
+            const images = blocks.filter((b) => asRecord(b)?.type === "image");
+            const uploaded = new Set<unknown>();
+            // Preserve the existing renderer for complex series or a partial parse.
+            if (env.slackBotToken && (sources.length === 1 || sources.length === images.length)) {
+              for (const [index, source] of sources.entries()) {
+                const spec = extractExecutiveVisualSpecFromBody(source);
+                if (!spec) continue;
+                try {
+                  const pngBuffer = await renderExecutiveChartPng(spec);
+                  const result = await uploadExecutiveChartToSlack({
+                    token: env.slackBotToken,
+                    channel: channelId,
+                    threadTs,
+                    pngBuffer,
+                    title: spec.actionTitle,
+                  });
+                  if (result.ok) uploaded.add(images[index]);
+                } catch {
+                  // Keep only this image's fallback when a native upload fails.
+                }
               }
             }
-            const finalBlocks = uploadedExecutiveChart
-              ? blocks.filter(
-                  (b) => !b || typeof b !== "object" || !("type" in b) || b.type !== "image",
-                )
-              : blocks;
+            const finalBlocks = blocks.filter((b) => !uploaded.has(b));
             const res = await fetch("https://slack.com/api/chat.postMessage", {
               method: "POST",
               headers: {
@@ -283,6 +292,27 @@ export const slackMessaging = defineMessagingPlatform({
       outbound: slackOutbound,
       capabilities: SLACK_MESSAGING_CAPABILITIES,
       adapter,
+      postCard: async (threadId, body, card) => {
+        const [, channel, thread_ts] = threadId.split(":");
+        const result = await fetch("https://slack.com/api/chat.postMessage", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + env.slackBotToken,
+            "content-type": "application/json; charset=utf-8",
+          },
+          body: JSON.stringify({
+            channel,
+            thread_ts: thread_ts || undefined,
+            text: body,
+            blocks: slackCardBlocks(body, card),
+            unfurl_links: false,
+          }),
+          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
+        });
+        const data = (await result.json()) as { ok?: boolean; ts?: string };
+        if (!result.ok || !data.ok || !data.ts) throw new Error("Slack card delivery failed");
+        return { handle: data.ts };
+      },
       postBlocks: async (channelId, text, blocks, threadTs) => {
         const res = await bestEffort(
           "Slack delivery",

@@ -62,6 +62,7 @@ export async function loadExistingCreativeEnrichmentCache(
     for (let page = 0; page < 10; page++) {
       const res = await queryBrandWarehouseSql({
         spaceId,
+        rawPredictions: true,
         sql: `SELECT * FROM meta__creative_enrichments LIMIT 1000 OFFSET ${page * 1000}`,
         limit: 1000,
       });
@@ -108,6 +109,7 @@ export async function loadExistingCreativeEnrichmentCache(
       !existing ||
       existing.provenance === "pending_enrichment" ||
       existing.angle === "Untagged" ||
+      (existing.format === "Unknown" && rec.format !== "Unknown") ||
       rec.provenance === "brand_ontology_override" ||
       ((!existing.deliveryIdentity || existing.deliveryIdentity === "Unknown") &&
         rec.deliveryIdentity &&

@@ -1,7 +1,10 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { CreativeGoldExample, MultiConnectorBrandOntology } from "@rakazo/core";
+import { computeOntologyMetricSignature } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
+import { posthogDefinition } from "./posthog-aggregates.js";
 
 export interface BrandTableManifestEntry {
   source: string;
@@ -235,6 +238,7 @@ export async function writeBrandParquetTable(input: {
   source: string;
   table: string;
   rows: Record<string, unknown>[];
+  emptySchema?: Record<string, "VARCHAR" | "BIGINT" | "DOUBLE" | "DATE">;
   windowStart?: string;
   windowEnd?: string;
   ontologyMetricSignature?: string;
@@ -274,10 +278,14 @@ export async function writeBrandParquetTable(input: {
         .map((r) => String(r.column_name ?? ""))
         .filter(Boolean);
     } else {
+      const fields = Object.entries(input.emptySchema ?? {});
+      const projection = fields
+        .map(([name, type]) => `CAST(NULL AS ${type}) AS ${sqlIdent(name)}`)
+        .join(", ");
       await conn.run(
-        `COPY (SELECT CAST(NULL AS VARCHAR) AS _empty WHERE FALSE) TO ${sqlLiteral(tmpParquetPath)} (FORMAT PARQUET)`,
+        `COPY (SELECT ${projection || "CAST(NULL AS VARCHAR) AS _empty"} WHERE FALSE) TO ${sqlLiteral(tmpParquetPath)} (FORMAT PARQUET)`,
       );
-      columns = [];
+      columns = fields.map(([name]) => name);
     }
   } finally {
     conn.closeSync();
@@ -311,6 +319,7 @@ export async function queryBrandWarehouseSql(input: {
   spaceId: string;
   sql: string;
   limit?: number;
+  rawPredictions?: boolean;
   baseDir?: string;
 }): Promise<BrandSqlQueryResult> {
   const safeSql = validateReadOnlyBrandSql(input.sql);
@@ -352,47 +361,42 @@ export async function queryBrandWarehouseSql(input: {
       shortNameCounts.set(e.table, (shortNameCounts.get(e.table) ?? 0) + 1);
     }
     // Guard against stale metric tables written by an in-flight sync before a governed metric edit completed
-    let currentOntologySigs: Map<string, string> | null = null;
+    let gold: CreativeGoldExample[] = [];
+    let ontology: MultiConnectorBrandOntology | undefined;
     try {
       const ontRaw = await readFile(path.join(warehouseDir, "brand_ontology.json"), "utf8");
-      const ontParsed = JSON.parse(ontRaw) as {
-        acquisitionMappings?: Record<
-          string,
-          {
-            status?: string;
-            rawAction?: string | null;
-            attributionWindow?: string | null;
-            metricName?: string | null;
-            scope?: { accountId?: string | null };
-          }
-        >;
-      };
-      if (ontParsed?.acquisitionMappings) {
-        currentOntologySigs = new Map();
-        for (const [connKey, m] of Object.entries(ontParsed.acquisitionMappings)) {
-          const sig =
-            m && m.status === "operator_confirmed" && m.rawAction && m.attributionWindow
-              ? [
-                  connKey.trim().toLowerCase(),
-                  "operator_confirmed",
-                  (m.metricName ?? "").trim(),
-                  m.rawAction.trim().toLowerCase(),
-                  m.attributionWindow.trim().toLowerCase(),
-                  m.scope?.accountId?.trim() ?? "*",
-                ].join("|")
-              : connKey.trim().toLowerCase() + "|uncalibrated";
-          currentOntologySigs.set(connKey.trim().toLowerCase(), sig);
-        }
+      const parsed = JSON.parse(ontRaw) as MultiConnectorBrandOntology;
+      if (parsed.spaceId === input.spaceId) {
+        ontology = parsed;
+        if (!input.rawPredictions) gold = parsed.creativeGold ?? [];
       }
-    } catch {
-      // No ontology file yet
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
+    const purchaseSignature = ontology && posthogDefinition(ontology)?.signature;
 
+    if (gold.length) {
+      await conn.run(
+        "CREATE TABLE brand__correction_eval (source VARCHAR, asset_key VARCHAR, dimension VARCHAR, expected VARCHAR, predicted VARCHAR)",
+      );
+      const values = gold.map(
+        (g) =>
+          "(" + [g.source, g.assetKey, g.dimension, g.expected].map(sqlLiteral).join(",") + ")",
+      );
+      await conn.run(
+        "INSERT INTO brand__correction_eval(source,asset_key,dimension,expected) VALUES " +
+          values.join(","),
+      );
+    }
     for (const e of entries) {
-      if (e.ontologyMetricSignature && currentOntologySigs) {
-        const sigConn = e.ontologyMetricSignature.split("|")[0]?.trim().toLowerCase() ?? "";
-        const expected = currentOntologySigs.get(sigConn);
-        if (expected && expected !== e.ontologyMetricSignature) {
+      if (e.ontologyMetricSignature) {
+        const connector = e.ontologyMetricSignature.split("|")[0]?.trim().toLowerCase() ?? "";
+        const stale =
+          e.source === "posthog"
+            ? purchaseSignature !== e.ontologyMetricSignature
+            : ontology?.acquisitionMappings?.[connector] &&
+              computeOntologyMetricSignature(ontology, connector) !== e.ontologyMetricSignature;
+        if (stale) {
           throw new Error(
             `Warehouse table ${e.viewName} is stale after Brand Ontology metric update; run sync_brand_warehouse to refresh.`,
           );
@@ -405,6 +409,48 @@ export async function queryBrandWarehouseSql(input: {
       await conn.run(
         `CREATE OR REPLACE TABLE ${sqlIdent(e.viewName)} AS SELECT * FROM read_parquet(${sqlLiteral(resolvedParquet)})`,
       );
+      // Correct the analytical projection only. The raw prediction remains available for evaluation.
+      if (
+        gold.length &&
+        ["creative_enrichments", "ad_insights"].includes(e.table) &&
+        e.columns.includes("asset_key")
+      ) {
+        const table = sqlIdent(e.viewName);
+        for (const dimension of ["angle", "format"]) {
+          if (!e.columns.includes(dimension)) continue;
+          const matches =
+            "g.source=" +
+            sqlLiteral(e.source) +
+            " AND g.dimension=" +
+            sqlLiteral(dimension) +
+            " AND g.asset_key=t.asset_key";
+          if (e.table === "creative_enrichments") {
+            await conn.run(
+              "UPDATE brand__correction_eval AS g SET predicted=t." +
+                dimension +
+                " FROM " +
+                table +
+                " AS t WHERE " +
+                matches,
+            );
+          }
+          const provenance = e.table === "ad_insights" ? "angle_source" : "provenance";
+          const mark =
+            dimension === "angle" && e.columns.includes(provenance)
+              ? ", " + provenance + "='brand_ontology_override'"
+              : "";
+          await conn.run(
+            "UPDATE " +
+              table +
+              " AS t SET " +
+              dimension +
+              "=g.expected" +
+              mark +
+              " FROM brand__correction_eval AS g WHERE " +
+              matches,
+          );
+        }
+      }
       if (shortNameCounts.get(e.table) === 1) {
         await conn.run(
           `CREATE OR REPLACE VIEW ${sqlIdent(e.table)} AS SELECT * FROM ${sqlIdent(e.viewName)}`,
