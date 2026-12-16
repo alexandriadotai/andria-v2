@@ -298,7 +298,7 @@ export async function queryBrandWarehouseSql(input: {
       const resolvedBrandDir = path.resolve(warehouseDir) + path.sep;
       if (!resolvedParquet.startsWith(resolvedBrandDir)) continue;
       await conn.run(
-        `CREATE OR REPLACE VIEW ${sqlIdent(e.viewName)} AS SELECT * FROM read_parquet(${sqlLiteral(resolvedParquet)})`,
+        `CREATE OR REPLACE TABLE ${sqlIdent(e.viewName)} AS SELECT * FROM read_parquet(${sqlLiteral(resolvedParquet)})`,
       );
       if (shortNameCounts.get(e.table) === 1) {
         await conn.run(
@@ -307,6 +307,7 @@ export async function queryBrandWarehouseSql(input: {
       }
     }
 
+    await conn.run("SET enable_external_access = false");
     const reader = await conn.runAndReadAll(safeSql);
     const allRows = reader.getRowObjects();
     const truncated = allRows.length > limit;

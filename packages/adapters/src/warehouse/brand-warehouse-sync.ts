@@ -1355,8 +1355,29 @@ async function syncZernioMetaToWarehouse(
     row.cac = calBd.conversions > 0 ? Math.round((row.spend / calBd.conversions) * 100) / 100 : null;
   }
 
+  // Re-queue any cached classifications whose angle falls outside the brand's locked canonicalAngles taxonomy
+  let batchPool = uniqueAssets;
+  if (brandOntology.canonicalAngles.length > 0) {
+    const allowedSet = new Set(
+      brandOntology.canonicalAngles.map((a) => a.canonicalAngle.trim().toLowerCase()),
+    );
+    allowedSet.add("new candidate");
+    const staleKeys = new Set<string>();
+    for (const [k, v] of enrichmentCache.entries()) {
+      if (
+        v.provenance === "multimodal_llm" &&
+        !allowedSet.has(v.angle.trim().toLowerCase())
+      ) {
+        staleKeys.add(k);
+        classifiedKeys.delete(k);
+      }
+    }
+    if (staleKeys.size > 0) {
+      batchPool = selectUnenrichedUniqueAssets(creativeInputs, classifiedKeys).uniqueAssets;
+    }
+  }
   // Classify top-15 highest-spend unseen unique creative assets strictly against the locked BrandOntology taxonomy (zero regex!)
-  const immediateBatch = uniqueAssets.slice(0, 15);
+  const immediateBatch = batchPool.slice(0, 15);
   const llmResults = await classifyUniqueCreativesWithLlm(
     ctx,
     immediateBatch,
@@ -1493,7 +1514,7 @@ async function syncZernioMetaToWarehouse(
   }));
 
   const dailyRows = findRowsArray(dailyRaw).map((r) => {
-    const bd = extractMetaActionBreakdown(r);
+    const bd = extractMetaActionBreakdown(r, calibratedMetaAction);
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     return {
       date_start: String(r.date_start ?? ""),

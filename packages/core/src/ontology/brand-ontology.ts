@@ -100,8 +100,7 @@ function isEligibleAcquisitionAction(candidate: OntologyConversionCandidate): bo
     norm.startsWith("offsite_conversion.custom.") ||
     norm.includes("purchase") ||
     norm.includes("subscri") ||
-    norm.includes("order_paid") ||
-    norm.includes("conversion")
+    norm.includes("order_paid")
   );
 }
 

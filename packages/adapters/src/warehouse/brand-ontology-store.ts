@@ -50,15 +50,29 @@ export async function writeBrandOntology(
   await rename(tmp, file);
 }
 
+const ontologyLocks = new Map<string, Promise<unknown>>();
+
+function withOntologyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = ontologyLocks.get(key) ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  ontologyLocks.set(key, next);
+  void next.finally(() => {
+    if (ontologyLocks.get(key) === next) ontologyLocks.delete(key);
+  });
+  return next;
+}
+
 export async function submitOntologyProposal(
   spaceId: string,
   proposal: OntologyProposal,
   baseDir?: string,
 ): Promise<MultiConnectorBrandOntology> {
-  const existing = await readBrandOntology(spaceId, baseDir);
-  const next = reconcileBrandOntology(existing, [proposal]);
-  await writeBrandOntology(spaceId, next, baseDir);
-  return next;
+  return withOntologyLock(ontologyPath(spaceId, baseDir), async () => {
+    const existing = await readBrandOntology(spaceId, baseDir);
+    const next = reconcileBrandOntology(existing, [proposal]);
+    await writeBrandOntology(spaceId, next, baseDir);
+    return next;
+  });
 }
 
 export async function saveCanonicalAngles(
@@ -66,12 +80,14 @@ export async function saveCanonicalAngles(
   canonicalAngles: BrandAngleOntologyEntry[],
   baseDir?: string,
 ): Promise<MultiConnectorBrandOntology> {
-  const existing = await readBrandOntology(spaceId, baseDir);
-  const next: MultiConnectorBrandOntology = {
-    ...existing,
-    updatedAt: new Date().toISOString(),
-    canonicalAngles,
-  };
-  await writeBrandOntology(spaceId, next, baseDir);
-  return next;
+  return withOntologyLock(ontologyPath(spaceId, baseDir), async () => {
+    const existing = await readBrandOntology(spaceId, baseDir);
+    const next: MultiConnectorBrandOntology = {
+      ...existing,
+      updatedAt: new Date().toISOString(),
+      canonicalAngles,
+    };
+    await writeBrandOntology(spaceId, next, baseDir);
+    return next;
+  });
 }
