@@ -28,3 +28,9 @@ test("standalone page routes declared in a mapped array show up in the inventory
     assert.ok(routes.includes(route), `Missing ${route}`);
   }
 });
+
+test("removing the home route is drift even when the source directory exists", () => {
+  const inventory = readInventory();
+  inventory.web = inventory.web.filter((place) => place !== "/");
+  assert.ok(findDrift(inventory).some((problem) => problem.endsWith("web has no /")));
+});

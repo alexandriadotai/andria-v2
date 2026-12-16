@@ -63,7 +63,8 @@ export function findDrift(inventory, map = areas) {
         places.add(place);
         const found =
           surface === "web"
-            ? inventory.web.includes(place) || existsSync(new URL(`apps/web/src/${place}`, repo))
+            ? inventory.web.includes(place) ||
+              (/\.tsx?$/.test(place) && existsSync(new URL(`apps/web/src/${place}`, repo)))
             : existsSync(new URL(place, repo));
         if (!found) problems.push(`${feature.id}: ${surface} has no ${place}`);
       }
