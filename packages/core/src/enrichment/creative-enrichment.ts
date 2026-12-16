@@ -168,6 +168,7 @@ export function enrichCreativeAsset(
   asset: CreativeAssetInput,
   options: {
     llmClassification?: LlmCreativeClassification;
+    ontology?: BrandOntology;
     nowIso?: string;
   } = {},
 ): CreativeEnrichmentRecord {
@@ -205,6 +206,27 @@ export function enrichCreativeAsset(
       .filter((t) => t.length >= 4);
     const evidenceMatchesSource =
       quoteTokens.length === 0 || quoteTokens.some((tok) => corpusLower.includes(tok));
+    // Enforce closed brand taxonomy when canonicalAngles are present (prevents 1-angle-per-ad explosion)
+    let matchedCanonical = rawAngle;
+    const canonicalAngles = options.ontology?.canonicalAngles ?? [];
+    if (canonicalAngles.length > 0) {
+      const lower = rawAngle.toLowerCase();
+      const exact = canonicalAngles.find(
+        (c) => c.canonicalAngle.trim().toLowerCase() === lower,
+      );
+      if (exact) {
+        matchedCanonical = exact.canonicalAngle;
+      } else if (lower === "new candidate") {
+        matchedCanonical = "New Candidate";
+      } else {
+        const partial = canonicalAngles.filter((c) => {
+          const cl = c.canonicalAngle.trim().toLowerCase();
+          return lower.includes(cl) || cl.includes(lower);
+        });
+        matchedCanonical = partial.length === 1 ? partial[0]!.canonicalAngle : "New Candidate";
+      }
+    }
+
     const isGrounded =
       rawAngle.length > 0 &&
       rawAngle.toLowerCase() !== "untagged" &&
@@ -219,7 +241,7 @@ export function enrichCreativeAsset(
       assetKey,
       adId: asset.adId,
       creativeId: asset.creativeId?.trim() ?? "",
-      angle: isGrounded ? rawAngle : "Pending enrichment",
+      angle: isGrounded ? matchedCanonical : "Pending enrichment",
       hook: (llm.hook ?? "").trim().slice(0, 160),
       format: llmFmt !== "Unknown" ? llmFmt : nativeFormat,
       offer: (llm.offer ?? "").trim().slice(0, 80),

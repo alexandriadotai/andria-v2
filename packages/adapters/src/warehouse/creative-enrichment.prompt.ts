@@ -59,3 +59,34 @@ export function creativeEvalJudgeInstructions(): string {
     "Return ONLY JSON: { \"scores\": [ { \"assetKey\", \"dimension_purity\", \"evidence_grounding\", \"orthogonal_accuracy\", \"reason\" } ], \"overall_pass\": boolean }.",
   ].join("\n");
 }
+
+export function brandTaxonomyDiscoveryInstructions(): string {
+  return [
+    "You are a growth strategist defining a brand's canonical creative-angle taxonomy.",
+    "Given a brand's top-spending ads, cluster them into 5 to 8 mutually exclusive, high-level strategic angles.",
+    "Rules:",
+    "- Each canonicalAngle MUST be 2-4 words (e.g. 'Price & Value', 'Preventive Health', 'Biomarker Coverage', 'Medical Authority', 'Women\'s Health', 'Performance & Longevity', 'Seasonal Promo').",
+    "- NEVER create near-duplicate angles (e.g. do NOT create 5 separate variants of Price/Value).",
+    "- NEVER include formats (Talking Head, Static), aspect ratios (9x16), creator names, or internal ad codes.",
+    "- Return STRICT JSON: { canonicalAngles: [{ canonicalAngle: string, description: string }] } with 5-8 items.",
+  ].join("\n");
+}
+
+export function buildBrandTaxonomyDiscoveryPrompt(
+  sampleAssets: readonly CreativeAssetInput[],
+  brandContext = "",
+): string {
+  const samples = sampleAssets.slice(0, 40).map((a) => ({
+    adName: a.adName,
+    campaignName: a.campaignName ?? "",
+    creativeTitle: a.creativeTitle ?? "",
+    creativeBody: (a.creativeBody ?? "").slice(0, 300),
+  }));
+  return [
+    brandContext ? "Brand context:\n" + brandContext : "",
+    "Synthesize 5 to 8 mutually exclusive canonical creative angles for this brand from these top-spending ads:",
+    JSON.stringify(samples, null, 2),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}

@@ -7,11 +7,20 @@ import {
   computeCreativeAssetKey,
   deriveAspectRatioFromDimensions,
   enrichCreativeAsset,
+  evaluateBrandOntology,
   evaluateCreativeEnrichment,
   evaluateDataPlaneIntegrity,
+  isCatchAllConversionBucket,
   selectUnenrichedUniqueAssets,
 } from "@rakazo/core";
-import { classifyUniqueCreativesWithLlm } from "./creative-semantics-worker.js";
+import {
+  saveCanonicalAngles,
+  submitOntologyProposal,
+} from "./brand-ontology-store.js";
+import {
+  classifyUniqueCreativesWithLlm,
+  discoverBrandCanonicalAngles,
+} from "./creative-semantics-worker.js";
 import { getLogger } from "@rakazo/logging";
 import { withAllowedConnections } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -153,15 +162,16 @@ export function extractMetaActionBreakdown(
     };
   }
 
-  const conversions =
-    purchaseTotal > 0 ? purchaseTotal : subscribeTotal > 0 ? subscribeTotal : customTotal;
+  // Hard Ontology safety invariant: NEVER fall back to generic fb_pixel_custom (mixes quiz/page-view events into acquisitions).
+  // Only explicit standard purchase/subscribe events or a calibrated BrandOntology primaryConversionAction may populate conversions.
+  const conversions = purchaseTotal > 0 ? purchaseTotal : subscribeTotal > 0 ? subscribeTotal : 0;
   const primaryActionType =
     purchaseTotal > 0
       ? "purchase"
       : subscribeTotal > 0
         ? "subscribe"
         : customTotal > 0
-          ? "custom_pixel"
+          ? "uncalibrated_custom_only"
           : "none";
   return {
     conversions,
@@ -763,6 +773,23 @@ async function syncPostHogToWarehouse(
     }
   }
 
+  const anchorTotal = dailyRows.reduce(
+    (s, r) => s + asNumber(r.conversions ?? r.orders ?? r.count ?? r.total ?? 0),
+    0,
+  );
+  if (anchorTotal > 0) {
+    await submitOntologyProposal(spaceId, {
+      connector: "posthog",
+      role: "anchor_truth",
+      proposedAt: new Date().toISOString(),
+      anchorEvent: {
+        rawEvent: "ORDER_PAID",
+        totalCount: anchorTotal,
+        windowStart,
+        windowEnd,
+      },
+    }).catch(() => undefined);
+  }
   const [t1, t2] = await Promise.all([
     writeBrandParquetTable({
       spaceId,
@@ -790,6 +817,7 @@ async function syncZernioMetaToWarehouse(
   windowStart: string,
   windowEnd: string,
   ctx: RunContext,
+  posthogDone: Promise<unknown> = Promise.resolve(),
 ): Promise<BrandTableManifestEntry[]> {
   const [acctSearch, insightsSearch, dynamicExecSearch, zernioServerSearch] = await Promise.all([
     helper.searchInstalled("ad_accounts_list_ad_accounts", "zernio-acct"),
@@ -1283,30 +1311,90 @@ async function syncZernioMetaToWarehouse(
   );
   const nowIso = new Date().toISOString();
 
-  // Classify top-25 highest-spend unseen unique creative assets via the Space's LLM (zero regex!)
+  // Wait for PostHog anchor_truth proposal (already running in parallel) before reconciling Meta Ads ontology
+  await posthogDone.catch(() => undefined);
+  let brandOntology = await submitOntologyProposal(spaceId, {
+    connector: "meta_ads",
+    role: "ad_channel",
+    proposedAt: nowIso,
+    conversionCandidates: accountActionRows.map((a) => {
+      const rawAction = String(a.action_type ?? "");
+      return {
+        rawAction,
+        totalCount: asNumber(a.value),
+        isCatchAllBucket: isCatchAllConversionBucket(rawAction),
+      };
+    }),
+  });
+
+  // One-time closed taxonomy discovery (5–8 canonical angles shared across all ad channels)
+  if (brandOntology.canonicalAngles.length === 0 && creativeInputs.length > 0) {
+    const topBySpend = [...creativeInputs]
+      .sort((a, b) => (b.spend ?? 0) - (a.spend ?? 0))
+      .slice(0, 40);
+    const discovered = await discoverBrandCanonicalAngles(ctx, topBySpend);
+    if (discovered.length > 0) {
+      brandOntology = await saveCanonicalAngles(spaceId, discovered);
+    }
+  }
+
+  const metaMapping = brandOntology.acquisitionMappings.meta_ads;
+  const calibratedMetaAction =
+    metaMapping && metaMapping.status !== "uncalibrated" && metaMapping.rawAction
+      ? metaMapping.rawAction
+      : undefined;
+
+  // Re-apply calibratedMetaAction to accountTotalRows so account totals obey the exact same ontology mapping
+  for (let i = 0; i < accountTotalRows.length; i++) {
+    const rawRow = findRowsArray(accountTotalsRaw)[i];
+    if (!rawRow) continue;
+    const calBd = extractMetaActionBreakdown(rawRow, calibratedMetaAction);
+    const row = accountTotalRows[i]!;
+    row.conversions = calBd.conversions;
+    row.primary_action_type = calibratedMetaAction ? calBd.primaryActionType : "uncalibrated";
+    row.cac = calBd.conversions > 0 ? Math.round((row.spend / calBd.conversions) * 100) / 100 : null;
+  }
+
+  // Classify top-15 highest-spend unseen unique creative assets strictly against the locked BrandOntology taxonomy (zero regex!)
   const immediateBatch = uniqueAssets.slice(0, 15);
-  const llmResults = await classifyUniqueCreativesWithLlm(ctx, immediateBatch);
+  const llmResults = await classifyUniqueCreativesWithLlm(
+    ctx,
+    immediateBatch,
+    brandOntology.canonicalAngles,
+  );
+  const closedOntology = {
+    primaryConversionAction: calibratedMetaAction,
+    canonicalAngles: brandOntology.canonicalAngles,
+  };
   for (const { assetKey, asset } of uniqueAssets) {
     enrichmentCache.set(
       assetKey,
-      enrichCreativeAsset(asset, { llmClassification: llmResults.get(assetKey), nowIso }),
+      enrichCreativeAsset(asset, {
+        llmClassification: llmResults.get(assetKey),
+        ontology: closedOntology,
+        nowIso,
+      }),
     );
   }
 
   const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
   const adActionRows: Array<Record<string, unknown>> = [];
   let totalAdLevelSpend = 0;
+  let totalPublishedMetaConversions = 0;
   const adRows = allAdRawRows.map((r, idx) => {
     const asset = creativeInputs[idx]!;
     const assetKey = computeCreativeAssetKey(asset);
-    const cached = enrichmentCache.get(assetKey) ?? enrichCreativeAsset(asset, { nowIso });
+    const cached =
+      enrichmentCache.get(assetKey) ??
+      enrichCreativeAsset(asset, { ontology: closedOntology, nowIso });
     const nativeAr = deriveAspectRatioFromDimensions(asset.mediaWidth, asset.mediaHeight);
     const enriched: CreativeEnrichmentRecord = {
       ...cached,
       adId: asset.adId,
       aspectRatio: nativeAr !== "Unknown" ? nativeAr : cached.aspectRatio,
     };
-    const bd = extractMetaActionBreakdown(r);
+    const bd = extractMetaActionBreakdown(r, calibratedMetaAction);
+    totalPublishedMetaConversions += bd.conversions;
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     totalAdLevelSpend += spend;
     evalCRecords.push({ ...enriched, spend });
@@ -1506,6 +1594,49 @@ async function syncZernioMetaToWarehouse(
       }),
     );
   }
+  const evalO = evaluateBrandOntology({
+    ontology: brandOntology,
+    publishedChannelConversions: { meta_ads: totalPublishedMetaConversions },
+    assignedAngles: evalCRecords.map((r) => r.angle),
+  });
+  getLogger().info("brand_warehouse.eval_o", {
+    spaceId,
+    passed: evalO.passed,
+    calibratedConnectors: evalO.calibratedConnectors,
+    uncalibratedConnectors: evalO.uncalibratedConnectors,
+    canonicalAngleCount: evalO.canonicalAngleCount,
+    metaAction: calibratedMetaAction ?? "uncalibrated",
+    metaStatus: metaMapping?.status ?? "uncalibrated",
+    anchorConnector: brandOntology.anchorTruth?.connector ?? "none",
+    anchorEvent: brandOntology.anchorTruth?.rawEvent ?? "none",
+    anchorCount: brandOntology.anchorTruth?.lastObservedCount ?? 0,
+    hardFails: evalO.hardFails,
+  });
+
+  const ontologyRows = Object.values(brandOntology.acquisitionMappings).map((m) => ({
+    connector: m.connector,
+    raw_action: m.rawAction ?? "",
+    status: m.status,
+    ratio_to_anchor: m.ratioToAnchor ?? null,
+    reason: m.reason ?? "",
+    anchor_connector: brandOntology.anchorTruth?.connector ?? "",
+    anchor_event: brandOntology.anchorTruth?.rawEvent ?? "",
+    anchor_count: brandOntology.anchorTruth?.lastObservedCount ?? 0,
+    canonical_angles: brandOntology.canonicalAngles.map((a) => a.canonicalAngle).join(" | "),
+    updated_at: brandOntology.updatedAt,
+  }));
+  if (ontologyRows.length > 0) {
+    writes.push(
+      writeBrandParquetTable({
+        spaceId,
+        source: "brand",
+        table: "ontology",
+        rows: ontologyRows,
+        windowStart,
+        windowEnd,
+      }),
+    );
+  }
   if (dailyRows.length > 0) {
     writes.push(
       writeBrandParquetTable({
@@ -1569,16 +1700,19 @@ export async function syncBrandWarehouse(
 
   const helper = await createConnectorHelper(ctx);
   const tasks: Array<{ source: string; run: Promise<BrandTableManifestEntry[]> }> = [];
+  let posthogPromise: Promise<unknown> = Promise.resolve();
   if (requestedSources.has("posthog")) {
+    const p = syncPostHogToWarehouse(helper, spaceId, days, windowStart, windowEnd);
+    posthogPromise = p;
     tasks.push({
       source: "posthog",
-      run: syncPostHogToWarehouse(helper, spaceId, days, windowStart, windowEnd),
+      run: p,
     });
   }
   if (requestedSources.has("meta") || requestedSources.has("zernio")) {
     tasks.push({
       source: "meta",
-      run: syncZernioMetaToWarehouse(helper, spaceId, windowStart, windowEnd, ctx),
+      run: syncZernioMetaToWarehouse(helper, spaceId, windowStart, windowEnd, ctx, posthogPromise),
     });
   }
 

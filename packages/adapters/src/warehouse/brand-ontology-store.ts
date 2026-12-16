@@ -1,0 +1,77 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  type BrandAngleOntologyEntry,
+  createEmptyBrandOntology,
+  type MultiConnectorBrandOntology,
+  type OntologyProposal,
+  reconcileBrandOntology,
+} from "@rakazo/core";
+import { resolveBrandWarehouseDir } from "./brand-warehouse.js";
+
+function ontologyPath(spaceId: string, baseDir?: string): string {
+  return path.join(resolveBrandWarehouseDir(spaceId, baseDir), "brand_ontology.json");
+}
+
+export async function readBrandOntology(
+  spaceId: string,
+  baseDir?: string,
+): Promise<MultiConnectorBrandOntology> {
+  const file = ontologyPath(spaceId, baseDir);
+  try {
+    const raw = await readFile(file, "utf8");
+    const parsed = JSON.parse(raw) as Partial<MultiConnectorBrandOntology>;
+    if (parsed && parsed.version === 1 && parsed.spaceId === spaceId) {
+      return {
+        version: 1,
+        spaceId,
+        updatedAt: parsed.updatedAt ?? new Date().toISOString(),
+        anchorTruth: parsed.anchorTruth ?? null,
+        acquisitionMappings: parsed.acquisitionMappings ?? {},
+        canonicalAngles: Array.isArray(parsed.canonicalAngles) ? parsed.canonicalAngles : [],
+        proposals: parsed.proposals ?? {},
+      };
+    }
+  } catch {
+    // First run or unreadable file -> return clean empty ontology
+  }
+  return createEmptyBrandOntology(spaceId);
+}
+
+export async function writeBrandOntology(
+  spaceId: string,
+  ontology: MultiConnectorBrandOntology,
+  baseDir?: string,
+): Promise<void> {
+  const file = ontologyPath(spaceId, baseDir);
+  await mkdir(path.dirname(file), { recursive: true });
+  const tmp = file + ".tmp." + process.pid + "." + Date.now();
+  await writeFile(tmp, JSON.stringify(ontology, null, 2), "utf8");
+  await rename(tmp, file);
+}
+
+export async function submitOntologyProposal(
+  spaceId: string,
+  proposal: OntologyProposal,
+  baseDir?: string,
+): Promise<MultiConnectorBrandOntology> {
+  const existing = await readBrandOntology(spaceId, baseDir);
+  const next = reconcileBrandOntology(existing, [proposal]);
+  await writeBrandOntology(spaceId, next, baseDir);
+  return next;
+}
+
+export async function saveCanonicalAngles(
+  spaceId: string,
+  canonicalAngles: BrandAngleOntologyEntry[],
+  baseDir?: string,
+): Promise<MultiConnectorBrandOntology> {
+  const existing = await readBrandOntology(spaceId, baseDir);
+  const next: MultiConnectorBrandOntology = {
+    ...existing,
+    updatedAt: new Date().toISOString(),
+    canonicalAngles,
+  };
+  await writeBrandOntology(spaceId, next, baseDir);
+  return next;
+}
