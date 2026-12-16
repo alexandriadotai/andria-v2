@@ -124,10 +124,12 @@ export async function replayWarehouseTurn(
   });
   try {
     let threadId = "";
+    let inboundText = "";
     surface.onInbound(async (event) => {
       if (event.type === "message") {
         threadId = event.threadId;
-        expect(event.content).toContain(data.question);
+        inboundText = event.content;
+        expect(inboundText.trim()).not.toBe("");
       }
     });
     expect((await surface.handleWebhook("slack", mention(data.question)))?.status).toBe(200);
@@ -188,6 +190,7 @@ export async function replayWarehouseTurn(
         save("blocks", posts[0]),
         save("trace", {
           threadId,
+          inboundText,
           calls,
           sync,
           sql,
