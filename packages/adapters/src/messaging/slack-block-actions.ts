@@ -51,6 +51,37 @@ export async function handleSlackBlockAction(
   if (!actionId || !rawValue || !userId || !channelId) {
     return new Response("", { status: 200 });
   }
+  if (actionId.startsWith("run_choice_")) {
+    const answer = actionId.slice("run_choice_".length);
+    if (
+      channelId.startsWith("D") &&
+      payload.message?.ts &&
+      payload.team?.id &&
+      ["allow", "deny", "always"].includes(answer)
+    ) {
+      await sink?.({
+        type: "message",
+        provider: "slack",
+        handle: payload.message.ts,
+        threadId: toProviderThreadId(
+          mounted,
+          payload.message.thread_ts
+            ? `slack:${channelId}:${payload.message.thread_ts}`
+            : `slack:${channelId}`,
+        ),
+        isDirect: true,
+        workspaceId: payload.team.id,
+        from: userId,
+        fromLabel: null,
+        channelName: null,
+        participants: [],
+        content: "",
+        mediaUrl: null,
+        approvalChoice: { messageId: rawValue, answer, postId: payload.message.ts },
+      });
+    }
+    return new Response("", { status: 200 });
+  }
   const actor = payload.user?.username ?? payload.user?.name ?? userId;
   const actionGate = getActionGateForWorkspace(payload.team?.id);
 
@@ -495,7 +526,6 @@ export async function handleSlackBlockAction(
 
   // 1b. M3 Draft Approval & M4 Paid buttons
   if (actionId.startsWith("andria_m3_approve") || actionId.startsWith("andria_m4_paid")) {
-    const actor = payload.user?.name || payload.user?.username || userId;
     let statusLine = "";
     if (actionId.startsWith("andria_m3_approve")) {
       const handle = rawValue.startsWith("@") ? rawValue : `@${rawValue}`;

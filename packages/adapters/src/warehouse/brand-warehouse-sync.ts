@@ -5,6 +5,7 @@ import type { RunContext } from "../runs/assembly/run-context.js";
 import { readBrandOntology } from "./brand-ontology-store.js";
 import type { BrandTableManifestEntry } from "./brand-warehouse.js";
 import { getBrandWarehouseManifest } from "./brand-warehouse.js";
+import { posthogDefinition, posthogSchemas } from "./posthog-aggregates.js";
 import { createConnectorHelper } from "./warehouse-connector.js";
 import { syncZernioMetaToWarehouse } from "./warehouse-meta-publication.js";
 import { syncPostHogToWarehouse } from "./warehouse-posthog.js";
@@ -83,12 +84,27 @@ export async function syncBrandWarehouse(
     readBrandOntology(spaceId),
   ]);
   const currentMetaSig = computeOntologyMetricSignature(currentOntology, "meta_ads");
+  const currentSignature = posthogDefinition(currentOntology)?.signature;
   const existingEntries = Object.values(existing.tables);
   if (!input.force && existingEntries.length > 0) {
     const now = Date.now();
     const allFresh = [...requestedSources].every((src) =>
       existingEntries.some((e) => {
         if (e.source !== src || e.windowStart !== windowStart) return false;
+        if (
+          src === "posthog" &&
+          !Object.keys(posthogSchemas).every((table) => {
+            const entry = existing.tables["posthog__" + table];
+            return (
+              entry?.windowStart === windowStart &&
+              entry.columns.length > 0 &&
+              Boolean(currentSignature) &&
+              entry.ontologyMetricSignature === currentSignature &&
+              now - Date.parse(entry.syncedAt) < FRESHNESS_TTL_MS
+            );
+          })
+        )
+          return false;
         if (now - Date.parse(e.syncedAt) >= FRESHNESS_TTL_MS) return false;
         if ((src === "meta" || src === "zernio") && e.ontologyMetricSignature !== currentMetaSig) {
           return false;

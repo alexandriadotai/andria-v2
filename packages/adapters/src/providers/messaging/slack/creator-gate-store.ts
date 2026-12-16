@@ -538,7 +538,13 @@ export interface PaidRecord {
   reference: string;
 }
 
-type BrandEvalKind = "max_flat_fee" | "blocked_term" | "required_term" | "custom_policy";
+type BrandEvalKind =
+  | "ban_term"
+  | "custom_note"
+  | "max_flat_fee"
+  | "blocked_term"
+  | "required_term"
+  | "custom_policy";
 
 export interface BrandEvalRule {
   id: string;
@@ -550,6 +556,9 @@ export interface BrandEvalRule {
   active: boolean;
   triggeredCount: number;
   maxUsd?: number;
+  /** Existing draft overrides stored by the batch reviewer. */
+  term?: string;
+  description?: string;
   terms?: string[];
 }
 

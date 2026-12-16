@@ -198,6 +198,7 @@ function createWorld() {
       { channelId: "ch-1", identityId: "mi-2", status: "approved" },
     ],
     artifacts: [] as Array<{
+      runId?: string;
       id: string;
       spaceId: string;
       userId: string;
@@ -300,7 +301,10 @@ function createPrisma(world: World, jobs: ReturnType<typeof createJobs>) {
     const replyTo = world.messages.find((candidate) => candidate.id === message.replyToMessageId);
     return {
       ...message,
-      thread: { userId: world.threads.find((thread) => thread.id === message.threadId)!.userId },
+      thread: {
+        spaceId: "ws-1",
+        userId: world.threads.find((thread) => thread.id === message.threadId)!.userId,
+      },
       replyTo: replyTo ? { id: replyTo.id, runId: replyTo.runId, blocks: replyTo.blocks } : null,
     };
   };
@@ -632,7 +636,7 @@ const PLATFORMS: MessagingPlatformDescriptor[] = [
   {
     provider: "slack",
     outbound: slackOutbound,
-    capabilities: { direct: true, groups: true, receipt: "reaction" },
+    capabilities: { direct: true, groups: true, receipt: "reaction", files: true },
   },
 ];
 
@@ -2483,6 +2487,31 @@ describe("deliverRun for team chat", () => {
     await t.delivery.deliverRun("run-1");
 
     expect(t.world.outbound).toHaveLength(2);
+  });
+
+  it("posts earlier attachments to the originating team thread once and excludes other runs", async () => {
+    const t = setup();
+    for (const id of ["current", "other"])
+      t.world.artifacts.push({
+        id,
+        runId: id === "current" ? "run-1" : "run-2",
+        spaceId: "ws-1",
+        userId: "user-1",
+        name: id + ".csv",
+        mimeType: "text/csv",
+        storageKey: id,
+      });
+    teamChatRun(t.world, {
+      replies: [
+        { id: "m-1", blocks: [{ kind: "file", artifactId: "current", name: "current.csv" }] },
+        { id: "m-2", blocks: [{ kind: "file", artifactId: "other", name: "other.csv" }] },
+        text("m-3", "Report"),
+      ],
+    });
+    await t.delivery.deliverRun("run-1");
+    await t.delivery.deliverRun("run-1");
+    expect(bodies(t)).toEqual(["Report", "file:current.csv"]);
+    expect(requests(t).every((r) => r.threadId === teamThread)).toBe(true);
   });
 
   it("splits long team-chat replies across outbound messages", async () => {

@@ -11,7 +11,7 @@ export function creativeEnrichmentInstructions(): string {
     "- q (evidenceQuote): 1-5 verbatim words copied directly from adName/adsetName/campaignName/title/body justifying a.",
     "- p (confidence): 0.0-1.0 (>=0.75 clear copy/concept; 0.55-0.74 inferred from ad/adset/campaign naming).",
     "- h (hook, optional): concise opening claim or hook line from the creative copy/title if clearly present.",
-    "- f (format, optional): Talking Head | UGC | Static | Video | Podcast / Interview | Founder | Carousel.",
+    "- f (required, use native media metadata or grounded creative evidence, Unknown only if unsupported): Talking Head | UGC | Static | Video | Podcast / Interview | Founder | Carousel.",
     "- o (offer, optional): explicit price/discount (e.g. $199/yr).",
     "- c (creator, optional): talent/creator name if clearly named.",
     "- ar (aspectRatio, optional): 9x16 | 4x5 | 1x1 | 16x9.",

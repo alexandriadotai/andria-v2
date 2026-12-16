@@ -85,6 +85,11 @@ export interface MessagingPlatform extends MessagingPlatformDescriptor {
    * Posts with a key the vendor deduplicates on, for platforms whose API takes one, so a send
    * repeated after a lost answer arrives once. `threadId` is the adapter's own.
    */
+  postCard?: (
+    threadId: string,
+    body: string,
+    card: NonNullable<MessagingSendRequest["card"]>,
+  ) => Promise<MessagingSendResult>;
   postOnce?: (
     threadId: string,
     message: string | PostableMarkdown,
@@ -362,7 +367,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const text = outbound?.markdown ? { markdown: request.body } : request.body;
     try {
       const threadId = toAdapterThreadId(mounted, request.threadId);
-      if (mounted.platform.provider === "slack" && request.body) {
+      if (mounted.platform.provider === "slack" && context.spaceId && request.body) {
         try {
           const isFailureNotice =
             /^(?:sorry|something went wrong|i couldn't|failed to|error:)/i.test(
@@ -375,9 +380,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           const estCostUsd = isFailureNotice
             ? 0
             : Number(((estInputTokens * 3 + estOutputTokens * 15) / 1_000_000).toFixed(5));
-          getBrandBrainStore(mounted.platform.provider).recordUsage({
+          getBrandBrainStore(context.spaceId).recordUsage({
             id: request.idempotencyKey ? `slack_${request.idempotencyKey}` : undefined,
-            brandSlug: "superpower",
+            brandSlug: context.spaceId,
             kind: "analytics_query",
             model: isFailureNotice ? "none" : "claude-sonnet-4.6",
             routingTier: isFailureNotice ? "deterministic" : "frontier",
@@ -395,6 +400,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
           // Never block outbound Slack delivery on telemetry write
         }
       }
+      if (request.card && !attachment && mounted.platform.postCard)
+        return await mounted.platform.postCard(threadId, request.body, request.card);
       const postOnce = mounted.platform.postOnce;
       const sent = request.broadcastToChannel
         ? await postBroadcast!(threadId, text)

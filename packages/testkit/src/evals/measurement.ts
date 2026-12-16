@@ -1,4 +1,5 @@
 import type { UsageOperationKind } from "@rakazo/adapter-kit";
+import type { openSpendLedger } from "./spend-ledger.js";
 
 /** Prices are USD per million tokens. Output includes reasoning; never price it twice. */
 export type EvalPricing = {
@@ -214,6 +215,7 @@ export class SpendBudget {
   constructor(
     readonly capUsd = 5,
     readonly pricing?: EvalPricing,
+    private readonly ledger?: ReturnType<typeof openSpendLedger>,
   ) {
     if (!Number.isFinite(capUsd) || capUsd <= 0) throw new Error("Spend cap must be positive");
   }
@@ -254,11 +256,12 @@ export class SpendBudget {
         ) +
         maxOutputTokens * Math.max(...tiers.map((rates) => rates.output))) /
       1_000_000;
-    if (
-      this.spent + [...this.reservations.values()].reduce((n, v) => n + v.estimate, 0) + estimate >
-      this.capUsd
-    )
+    return this.reserveEstimate(estimate, pricing);
+  }
+  private reserveEstimate(estimate: number, pricing?: EvalPricing) {
+    if (this.spent + this.reservedUsd + estimate > this.capUsd)
       throw new Error("Eval spend cap would be exceeded");
+    this.ledger?.reserve(estimate, this.capUsd);
     const id = String(++this.serial);
     this.reservations.set(id, { estimate, pricing });
     return id;
@@ -268,20 +271,12 @@ export class SpendBudget {
   reserveCostBound(estimateUsd: number): string {
     if (!Number.isFinite(estimateUsd) || estimateUsd < 0)
       throw new Error("A conservative cost bound is required before inference");
-    if (
-      this.spent +
-        [...this.reservations.values()].reduce((n, v) => n + v.estimate, 0) +
-        estimateUsd >
-      this.capUsd
-    )
-      throw new Error("Eval spend cap would be exceeded");
-    const id = String(++this.serial);
-    this.reservations.set(id, { estimate: estimateUsd });
-    return id;
+    return this.reserveEstimate(estimateUsd);
   }
   settle(id: string, actualUsd: number | null) {
     const reservation = this.reservations.get(id);
     if (reservation === undefined) throw new Error("Unknown spend reservation");
+    if (actualUsd !== null) this.ledger?.settle(reservation.estimate, actualUsd);
     this.reservations.delete(id);
     this.spent += actualUsd ?? reservation.estimate; // Missing usage must not restore potentially incurred spend.
   }

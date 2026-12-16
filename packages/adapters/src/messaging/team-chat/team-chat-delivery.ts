@@ -17,9 +17,11 @@ export async function loadTeamChatReply(prisma: Pick<PrismaClient, "message">, r
   const reply = rows.at(-1);
   if (!reply) return undefined;
   const products: MessageBlock[] = [];
+  const files = new Map<string, string>();
   const pages = new Map<string, MessageBlock>();
   for (const row of rows)
     for (const block of storedMessageBlocks(row)) {
+      if (block.kind === "file" || block.kind === "image") files.set(block.artifactId, row.id);
       if (block.kind === "products" && row !== reply) products.push(block);
       if (block.kind === "page") {
         pages.delete(block.pageId);
@@ -28,6 +30,7 @@ export async function loadTeamChatReply(prisma: Pick<PrismaClient, "message">, r
     }
   return {
     id: reply.id,
+    files,
     blocks: [...products, ...storedMessageBlocks(reply)],
     pages: [...pages.values()],
   };
