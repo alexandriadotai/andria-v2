@@ -181,6 +181,8 @@ export async function getBrandWarehouseManifest(
   return readManifestFile(warehouseDir, spaceId);
 }
 
+const PRESERVED_CREATIVE_TABLES = new Set(["creative_enrichments", "raw_creatives"]);
+
 export async function invalidateBrandWarehouseTablesBySource(
   spaceId: string,
   sources: readonly string[],
@@ -194,9 +196,11 @@ export async function invalidateBrandWarehouseTablesBySource(
     const files = await readdir(sourceDir).catch(() => [] as string[]);
     for (const file of files) {
       if (!file.endsWith(".meta.json") && !file.endsWith(".parquet")) continue;
+      const tableName = file.replace(/\.(?:meta\.json|parquet)$/, "");
+      if (PRESERVED_CREATIVE_TABLES.has(tableName)) continue;
       await rm(path.join(sourceDir, file), { force: true }).catch(() => {});
       if (file.endsWith(".meta.json")) {
-        removed.push(viewNameFor(safeSource, file.replace(/\.meta\.json$/, "")));
+        removed.push(viewNameFor(safeSource, tableName));
       }
     }
   }
@@ -320,7 +324,44 @@ export async function queryBrandWarehouseSql(input: {
     for (const e of entries) {
       shortNameCounts.set(e.table, (shortNameCounts.get(e.table) ?? 0) + 1);
     }
+    // Guard against stale metric tables written by an in-flight sync before a governed metric edit completed
+    let currentOntologySigs: Map<string, string> | null = null;
+    try {
+      const ontRaw = await readFile(path.join(warehouseDir, "brand_ontology.json"), "utf8");
+      const ontParsed = JSON.parse(ontRaw) as {
+        acquisitionMappings?: Record<string, { status?: string; rawAction?: string | null; attributionWindow?: string | null; metricName?: string | null; scope?: { accountId?: string | null } }>;
+      };
+      if (ontParsed?.acquisitionMappings) {
+        currentOntologySigs = new Map();
+        for (const [connKey, m] of Object.entries(ontParsed.acquisitionMappings)) {
+          const sig =
+            m && m.status === "operator_confirmed" && m.rawAction && m.attributionWindow
+              ? [
+                  connKey.trim().toLowerCase(),
+                  "operator_confirmed",
+                  (m.metricName ?? "").trim(),
+                  m.rawAction.trim().toLowerCase(),
+                  m.attributionWindow.trim().toLowerCase(),
+                  m.scope?.accountId?.trim() ?? "*",
+                ].join("|")
+              : connKey.trim().toLowerCase() + "|uncalibrated";
+          currentOntologySigs.set(connKey.trim().toLowerCase(), sig);
+        }
+      }
+    } catch {
+      // No ontology file yet
+    }
+
     for (const e of entries) {
+      if (e.ontologyMetricSignature && currentOntologySigs) {
+        const sigConn = e.ontologyMetricSignature.split("|")[0]?.trim().toLowerCase() ?? "";
+        const expected = currentOntologySigs.get(sigConn);
+        if (expected && expected !== e.ontologyMetricSignature) {
+          throw new Error(
+            `Warehouse table ${e.viewName} is stale after Brand Ontology metric update; run sync_brand_warehouse to refresh.`,
+          );
+        }
+      }
       // Ensure parquetPath stays strictly inside this brand's warehouse directory.
       const resolvedParquet = path.resolve(e.parquetPath);
       const resolvedBrandDir = path.resolve(warehouseDir) + path.sep;

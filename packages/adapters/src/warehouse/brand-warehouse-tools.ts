@@ -39,6 +39,12 @@ export const brandWarehouseToolHandlers: ToolHandlers = {
     }
   },
   async [SET_BRAND_METRIC_DEFINITION_TOOL](ctx, call) {
+    if (ctx.source.channelId) {
+      return call.finish({
+        error:
+          "set_brand_metric_definition is restricted to direct operator runs (not shared channels).",
+      });
+    }
     const args = call.args ?? {};
     try {
       const saved = await saveGovernedMetricDefinition(ctx.run.spaceId, {

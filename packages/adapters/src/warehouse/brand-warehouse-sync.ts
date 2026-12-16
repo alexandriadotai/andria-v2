@@ -88,6 +88,7 @@ const KNOWN_ATTRIBUTION_WINDOWS = [
   "1d_view",
   "7d_view",
   "28d_view",
+  "7d_click_1d_view",
   "dda",
   "inline",
 ] as const;
@@ -142,7 +143,7 @@ export function extractRawMetaActions(row: Record<string, unknown>): RawActionWi
 export function extractMetaActionBreakdown(
   row: Record<string, unknown>,
   mapping?: ConnectorMetricMapping,
-  options: { payloadHasRequestedWindow?: boolean } = {},
+  options: { payloadHasRequestedWindow?: boolean; accountId?: string | null } = {},
 ): MetaActionBreakdown {
   const actions = extractRawMetaActions(row);
   let purchaseTotal = 0;
@@ -1010,26 +1011,23 @@ async function syncZernioMetaToWarehouse(
 
   let adPagesFetched = 0;
   const REQUESTED_ATTRIBUTION_WINDOWS = ["7d_click", "1d_view", "1d_click", "28d_click"];
-  let attributionParamSupported = true;
   const queryZernioInsights = async (
     args: Record<string, unknown>,
     label: string,
   ): Promise<unknown> => {
-    if (attributionParamSupported) {
-      try {
-        const withWin = await callZernioOp(
-          "ad_insights_query_ad_insights",
-          directInsightsId,
-          {
-            ...args,
-            action_attribution_windows: REQUESTED_ATTRIBUTION_WINDOWS,
-          },
-          label,
-        );
-        if (findRowsArray(withWin).length > 0) return withWin;
-      } catch {
-        attributionParamSupported = false;
-      }
+    try {
+      const withWin = await callZernioOp(
+        "ad_insights_query_ad_insights",
+        directInsightsId,
+        {
+          ...args,
+          action_attribution_windows: REQUESTED_ATTRIBUTION_WINDOWS,
+        },
+        label,
+      );
+      if (findRowsArray(withWin).length > 0) return withWin;
+    } catch {
+      // Per-call fallback only (never disable attribution windows globally on a page-size error)
     }
     return callZernioOp("ad_insights_query_ad_insights", directInsightsId, args, label);
   };
@@ -1394,15 +1392,36 @@ async function syncZernioMetaToWarehouse(
       ? metaMapping.rawAction
       : undefined;
   const governedMetaWindow = metaMapping?.attributionWindow?.trim().toLowerCase() ?? "";
-  const payloadHasRequestedWindow =
-    governedMetaWindow === "default" ||
-    (governedMetaWindow.length > 0 && observedMetaWindows.has(governedMetaWindow));
+  const hasWindowInRows = (rows: readonly Record<string, unknown>[]): boolean => {
+    if (!governedMetaWindow) return false;
+    if (governedMetaWindow === "default") return true;
+    const wins = new Set<string>();
+    for (const r of rows) {
+      for (const act of extractRawMetaActions(r)) {
+        for (const wk of Object.keys(act.windows ?? {})) wins.add(wk.toLowerCase());
+      }
+    }
+    if (wins.has(governedMetaWindow)) return true;
+    if (governedMetaWindow === "7d_click_1d_view" && wins.has("7d_click") && wins.has("1d_view")) {
+      return true;
+    }
+    return false;
+  };
+  const accountTotalsRawRows = findRowsArray(accountTotalsRaw);
+  const dailyRawRows = findRowsArray(dailyRaw);
+  const accountHasWindow = hasWindowInRows(accountTotalsRawRows);
+  const adsHaveWindow = hasWindowInRows(allAdRawRows);
+  const dailyHasWindow = hasWindowInRows(dailyRawRows);
+  const payloadHasRequestedWindow = adsHaveWindow || accountHasWindow;
 
-  // Re-apply governed Meta metric & attribution window strictly to accountTotalRows
+  // Re-apply governed Meta metric & attribution window strictly to accountTotalRows (account-scoped!)
   for (let i = 0; i < accountTotalRows.length; i++) {
-    const rawRow = findRowsArray(accountTotalsRaw)[i];
+    const rawRow = accountTotalsRawRows[i];
     if (!rawRow) continue;
-    const calBd = extractMetaActionBreakdown(rawRow, metaMapping, { payloadHasRequestedWindow });
+    const calBd = extractMetaActionBreakdown(rawRow, metaMapping, {
+      payloadHasRequestedWindow: accountHasWindow,
+      accountId,
+    });
     const row = accountTotalRows[i]!;
     const spend = asNumber(row.spend);
     row.conversions = calBd.conversions;
@@ -1476,7 +1495,10 @@ async function syncZernioMetaToWarehouse(
       adId: asset.adId,
       aspectRatio: nativeAr !== "Unknown" ? nativeAr : cached.aspectRatio,
     };
-    const bd = extractMetaActionBreakdown(r, metaMapping, { payloadHasRequestedWindow });
+    const bd = extractMetaActionBreakdown(r, metaMapping, {
+      payloadHasRequestedWindow: adsHaveWindow,
+      accountId,
+    });
     if (bd.conversions != null) totalPublishedMetaConversions += bd.conversions;
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     const cac =
@@ -1521,7 +1543,7 @@ async function syncZernioMetaToWarehouse(
       conversions_custom: bd.conversionsCustom,
       primary_action_type: bd.primaryActionType,
       cac,
-      zero_conv_waste: bd.cacAllowed && bd.conversions === 0 && spend > 0 ? spend : null,
+      zero_conv_waste: !bd.cacAllowed ? null : bd.conversions === 0 && spend > 0 ? spend : 0,
       angle: enriched.angle,
       hook: enriched.hook,
       format: enriched.format,
@@ -1588,8 +1610,11 @@ async function syncZernioMetaToWarehouse(
     enriched_at: e.enrichedAt,
   }));
 
-  const dailyRows = findRowsArray(dailyRaw).map((r) => {
-    const bd = extractMetaActionBreakdown(r, metaMapping, { payloadHasRequestedWindow });
+  const dailyRows = dailyRawRows.map((r) => {
+    const bd = extractMetaActionBreakdown(r, metaMapping, {
+      payloadHasRequestedWindow: dailyHasWindow,
+      accountId,
+    });
     const spend = Math.round(asNumber(r.spend) * 100) / 100;
     return {
       date_start: String(r.date_start ?? ""),

@@ -326,7 +326,7 @@ export interface GovernedActionResolution {
 export function resolveGovernedActionValue(
   rawActions: readonly RawActionWithWindows[],
   mapping: ConnectorMetricMapping | undefined,
-  options: { payloadHasRequestedWindow?: boolean } = {},
+  options: { payloadHasRequestedWindow?: boolean; accountId?: string | null } = {},
 ): GovernedActionResolution {
   if (
     !mapping ||
@@ -344,6 +344,20 @@ export function resolveGovernedActionValue(
       rawAction: mapping?.rawAction ?? null,
       attributionWindow: mapping?.attributionWindow ?? null,
       reason: "Connector has no governed acquisition metric definition (rawAction + attributionWindow).",
+    };
+  }
+  const scopedAcct = mapping.scope?.accountId?.trim();
+  const actualAcct = options.accountId?.trim();
+  if (scopedAcct && actualAcct && scopedAcct.toLowerCase() !== actualAcct.toLowerCase()) {
+    return {
+      supported: false,
+      cacAllowed: false,
+      conversions: null,
+      status: "unsupported_uncalibrated",
+      metricName: mapping.metricName ?? null,
+      rawAction: mapping.rawAction,
+      attributionWindow: mapping.attributionWindow,
+      reason: 'Governed definition is scoped to account "' + scopedAcct + '", not "' + actualAcct + '".',
     };
   }
 
@@ -366,18 +380,31 @@ export function resolveGovernedActionValue(
 
   // Check if the matched action directly carries the governed attribution window
   if (matched?.windows) {
+    const winMap = new Map<string, number>();
     for (const [winKey, winVal] of Object.entries(matched.windows)) {
-      if (winKey.trim().toLowerCase() === targetWindowLower && Number.isFinite(winVal)) {
-        return {
-          supported: true,
-          cacAllowed: true,
-          conversions: winVal,
-          status: "governed",
-          metricName: mapping.metricName ?? null,
-          rawAction: mapping.rawAction,
-          attributionWindow: targetWindow,
-        };
-      }
+      if (Number.isFinite(winVal)) winMap.set(winKey.trim().toLowerCase(), winVal);
+    }
+    if (winMap.has(targetWindowLower)) {
+      return {
+        supported: true,
+        cacAllowed: true,
+        conversions: winMap.get(targetWindowLower)!,
+        status: "governed",
+        metricName: mapping.metricName ?? null,
+        rawAction: mapping.rawAction,
+        attributionWindow: targetWindow,
+      };
+    }
+    if (targetWindowLower === "7d_click_1d_view" && winMap.has("7d_click") && winMap.has("1d_view")) {
+      return {
+        supported: true,
+        cacAllowed: true,
+        conversions: winMap.get("7d_click")! + winMap.get("1d_view")!,
+        status: "governed",
+        metricName: mapping.metricName ?? null,
+        rawAction: mapping.rawAction,
+        attributionWindow: targetWindow,
+      };
     }
   }
 
