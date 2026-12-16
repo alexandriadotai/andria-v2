@@ -428,7 +428,7 @@ describe("messagingPlatformsFromEnv", () => {
     expect(capabilities.slack).toEqual({
       direct: true,
       groups: true,
-      receipt: "reaction",
+      receipt: "typing",
       broadcastReply: true,
       messageLinks: true,
       deleteOwnMessage: true,

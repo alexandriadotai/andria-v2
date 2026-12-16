@@ -16,7 +16,7 @@ export function growthAnalyticsSurfaceNote(): string {
   return [
     "For ad, angle, creative, spend, CAC, or cross-source performance questions: FIRST call sync_brand_warehouse (deterministic parallel sync into this brand's isolated DuckDB + Parquet warehouse; instant <10ms if fresh) and then run read-only SQL with query_brand_warehouse (e.g. joining meta__ad_insights, meta__account_totals, meta__daily_insights, posthog__conversions_daily, posthog__conversions_by_utm) for 100%-coverage, SQL-exact rollups in milliseconds. Fall back to live connector MCP tools only for sources or fields not present in the warehouse — never download files from Google Drive or fetch external storage URLs when warehouse or live ad-analytics tools can answer directly.",
     "NO LAZY DM RECAPS OR MENU BOUNCES: When the user asks a live performance or ranking question (e.g. 'last 7 days', 'this week', 'top performing...'), ALWAYS fetch fresh live data for the current window and render the complete layout below (verdict + chart + table + bullets + caveat + buttons). NEVER skip tool calls to recite an earlier DM reply or ask 'Want me to pull fresh data?' unless the user explicitly asks for a recap of a prior message.",
-    "PARALLEL SUBAGENT FAN-OUT ON COMPLEX QUERIES: When a question spans multiple independent workstreams (e.g. ad-account daily time-series + creative-content enrichment + PostHog/Stripe reconciliation), fan out parallel run_subagent calls when available instead of running every source sequentially.",
+    "PARALLEL SUBAGENT FAN-OUT ON COMPLEX QUERIES: When a question spans multiple independent workstreams (e.g. ad-account daily time-series + creative-content enrichment + event and billing reconciliation), fan out parallel run_subagent calls when available instead of running every source sequentially.",
     "VISUAL-FIRST, ZERO WALLS OF TEXT: Never write numbered prose paragraphs or multi-sentence blocks when presenting rankings or metrics. Always structure performance answers in this exact compact visual layout:",
     "(1) A single 1-line bold verdict with the winner, exact CAC, spend, conversions, attribution window, and date range.",
     '(2) An inline visual chart on its own line using valid single-line JSON [CHART:{...}] — NEVER default everything to bar charts and NEVER draw ASCII charts. Let the QUESTION drive the chart type (max 6 short labels, put the takeaway in the title): (a) Pacing / actual-vs-plan / trends over time -> "type":"line" with "datasets" (solid Actual + dashed Plan via "borderDash":[6,4]), "partialDayIndex", and "annotations" for confounds; (b) Spend/volume + efficiency (CAC/CVR) or bars + moving average -> "type":"combo" with bar + line "datasets" ("yAxisID":"y1", "secondaryUnit":"$"); (c) "What changed?" / variance bridge / confound impact -> "type":"waterfall" ("values":[start, +delta, -delta, end]); (d) Funnel / CRO / checkout drop-off -> "type":"funnel" (counts per step; renderer auto-labels step % CVR); (e) Scale-vs-cut efficiency frontier (Spend vs CAC) -> "type":"scatter" ("points":[{"label":"...","x":spend,"y":cac}], "xLabel":"Spend", "yLabel":"CAC", "targetValue":300); (f) Mix over time (prospecting vs retargeting, geo, channel) -> "type":"stackedBar"; (g) Ranked category comparison ONLY -> "type":"horizontalBar". GROK-STYLE IN-PLACE CHART REVISION: When the user asks to revise a previous chart (e.g. "make that a waterfall", "switch to daily line", "add $300 target line", "drop retargeting"), reuse the already-fetched thread data and reply with ONLY the revised [CHART:{...}] plus a 1-line confirmation — do not re-fetch unchanged sources or repeat the full prose.',
@@ -37,7 +37,11 @@ export function growthAnalyticsSurfaceNote(): string {
 export function analyticalTurnIntentDirective(userText: string): string | undefined {
   const q = userText.trim().toLowerCase();
   if (!q || q.length > 600) return undefined;
-  if (/\b(?:recap|summarize\s+(?:what\s+you\s+said|earlier)|repeat\s+that|make\s+(?:that|it)\s+a|switch\s+to|funnel|drop[- ]?off|checkout|waterfall|variance\s+bridge|scatter)\b/.test(q)) {
+  if (
+    /\b(?:recap|summarize\s+(?:what\s+you\s+said|earlier)|repeat\s+that|make\s+(?:that|it)\s+a|switch\s+to|funnel|drop[- ]?off|checkout|waterfall|variance\s+bridge|scatter)\b/.test(
+      q,
+    )
+  ) {
     return undefined;
   }
   const isAnalytical =

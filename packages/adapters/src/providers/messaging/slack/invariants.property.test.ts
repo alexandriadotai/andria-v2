@@ -10,6 +10,8 @@ import {
   sanitizeBrandSlug,
 } from "./brand-repo-provisioner.js";
 import {
+  AUTONOMY_CLASS_DEFAULTS,
+  buildAutonomyScoreboardCard,
   compileSlackCorrectionToEval,
   DurableActionGateStore,
   evaluateCreatorQuote,
@@ -17,9 +19,7 @@ import {
   evaluatePayoutEvals,
   prepareMetaShipperLaunch,
   sanitizeWorkspaceId,
-  AUTONOMY_CLASS_DEFAULTS,
   TenantActionGateRegistry,
-  buildAutonomyScoreboardCard,
 } from "./creator-action-gate.js";
 
 /** Deterministic Mulberry32 PRNG for reproducible offline property testing. */
@@ -44,7 +44,9 @@ function createRng(seed: number) {
 }
 
 function tmpStore(prefix: string): DurableActionGateStore {
-  return new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), prefix)), "gate.json"));
+  return new DurableActionGateStore(
+    path.join(fs.mkdtempSync(path.join(os.tmpdir(), prefix)), "gate.json"),
+  );
 }
 
 describe("Andria v2 Formal Invariants (seeded property tests)", () => {
@@ -131,7 +133,10 @@ describe("Andria v2 Formal Invariants (seeded property tests)", () => {
       const cvr = rng.double(0.001, 0.2);
       const targetCacUsd = rng.int(25, 2000);
       const store = tmpStore("andria-quote-prop-");
-      const res = evaluateCreatorQuote({ handle: "@creator", feeUsd, expectedViews, ctr, cvr, targetCacUsd }, store);
+      const res = evaluateCreatorQuote(
+        { handle: "@creator", feeUsd, expectedViews, ctr, cvr, targetCacUsd },
+        store,
+      );
       const exactConversions = expectedViews * ctr * cvr;
       expect(res.maxFlatFeeUsd).toBeLessThanOrEqual(exactConversions * targetCacUsd + 1e-9);
       if (expectedViews === 0) {
@@ -147,8 +152,24 @@ describe("Andria v2 Formal Invariants (seeded property tests)", () => {
 
   it("Invariant 6 (Read-Only MCP Safety): mutating verbs or untrusted hosts NEVER infer readOnly=true", () => {
     const rng = createRng(606);
-    const mutating = ["create", "update", "delete", "remove", "pause", "send", "post", "launch", "pay", "write"] as const;
-    const hosts = ["https://mcp.zernio.com/mcp", "https://mcp.posthog.com/mcp", "https://evil.example.com/mcp", undefined] as const;
+    const mutating = [
+      "create",
+      "update",
+      "delete",
+      "remove",
+      "pause",
+      "send",
+      "post",
+      "launch",
+      "pay",
+      "write",
+    ] as const;
+    const hosts = [
+      "https://mcp.zernio.com/mcp",
+      "https://mcp.posthog.com/mcp",
+      "https://evil.example.com/mcp",
+      undefined,
+    ] as const;
     const alnum = "abcdefghijklmnopqrstuvwxyz0123456789";
     for (let i = 0; i < 120; i++) {
       const verb = rng.pick(mutating);
@@ -173,7 +194,9 @@ describe("Andria v2 Formal Invariants (seeded property tests)", () => {
       expect(res.filesCreated.length).toBeGreaterThanOrEqual(5);
     }
     expect(() =>
-      assertNoSecretsInFiles([{ path: "leak.md", content: "token=ghp_1234567890abcdefghij1234567890" }]),
+      assertNoSecretsInFiles([
+        { path: "leak.md", content: "token=ghp_1234567890abcdefghij1234567890" },
+      ]),
     ).toThrow(/Secret pattern detected/);
   });
 });
@@ -207,7 +230,10 @@ describe("Invariant 8: Earned Autonomy Monotonic Safety", () => {
       const promoted = gateA.promoteAutonomyClass(cls, "op");
       expect(promoted.ok).toBe(true);
       const reloadedReg = new TenantActionGateRegistry(dir);
-      const reloadedRec = reloadedReg.forWorkspace("wsA-" + t).getAutonomyScoreboard().find((r) => r.actionClass === cls)!;
+      const reloadedRec = reloadedReg
+        .forWorkspace("wsA-" + t)
+        .getAutonomyScoreboard()
+        .find((r) => r.actionClass === cls)!;
       expect(reloadedRec.stage).toBe("week2_hold");
       expect(reloadedRec.agreements).toBe(def.minSamplesToPromote);
       expect(promoted.record.stage).toBe("week2_hold");

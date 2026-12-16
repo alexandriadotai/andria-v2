@@ -1,4 +1,4 @@
-export interface SlackThinkingStatus {
+interface SlackThinkingStatus {
   status: string;
   loadingMessages: string[];
 }
@@ -10,7 +10,11 @@ export interface SlackThinkingStatus {
 export function buildSlackThinkingStatus(question?: string): SlackThinkingStatus {
   const q = (question ?? "").toLowerCase();
 
-  if (/\b(angle|cac|roas|spend|campaign|adset|ad set|meta|tiktok|cpm|ctr|cpa|creative|scale|cut)\b/.test(q)) {
+  if (
+    /\b(angle|cac|roas|spend|campaign|adset|ad set|meta|tiktok|cpm|ctr|cpa|creative|scale|cut)\b/.test(
+      q,
+    )
+  ) {
     return {
       status: "is analyzing ad performance...",
       loadingMessages: [
@@ -21,7 +25,9 @@ export function buildSlackThinkingStatus(question?: string): SlackThinkingStatus
     };
   }
 
-  if (/\b(funnel|posthog|checkout|drop-?off|conversion|cohort|retention|signup|activation)\b/.test(q)) {
+  if (
+    /\b(funnel|posthog|checkout|drop-?off|conversion|cohort|retention|signup|activation)\b/.test(q)
+  ) {
     return {
       status: "is checking funnel telemetry...",
       loadingMessages: [
@@ -35,11 +41,7 @@ export function buildSlackThinkingStatus(question?: string): SlackThinkingStatus
   if (/\b(chart|graph|plot|scatter|waterfall|combo|line chart|bar chart|visual)\b/.test(q)) {
     return {
       status: "is building the chart...",
-      loadingMessages: [
-        "Preparing dataset...",
-        "Compiling visual...",
-        "Formatting reply...",
-      ],
+      loadingMessages: ["Preparing dataset...", "Compiling visual...", "Formatting reply..."],
     };
   }
 
@@ -113,17 +115,26 @@ export function buildSlackQuestionAck(question?: string): string | null {
     /\b(angle|creative|funnel|reconcile|cohort|1,?000|ship|audit|compare|attribution|breakdown|across|all ads|posthog)\b/.test(
       lower,
     );
-  const eta = isDeepAnalysis ? "This usually takes 45–90 seconds." : "This usually takes 15–30 seconds.";
+  const eta = isDeepAnalysis
+    ? "This usually takes 45–90 seconds."
+    : "This usually takes 15–30 seconds.";
 
   // Trim politely to a crisp 1-line summary
   const rawFocus = cleaned
-    .replace(/^(?:can you |could you |please |hey |what'?s |whats |show me |tell me |give me )/i, "")
+    .replace(
+      /^(?:can you |could you |please |hey |what'?s |whats |show me |tell me |give me )/i,
+      "",
+    )
     .replace(/[?.!]+$/, "")
     .trim();
   const focus =
     rawFocus.length <= 105
       ? rawFocus
-      : rawFocus.slice(0, 105).replace(/\s+\S*$/, "").replace(/[,;:\-–—(]+$/, "").trim();
+      : rawFocus
+          .slice(0, 105)
+          .replace(/\s+\S*$/, "")
+          .replace(/[,;:\-–—(]+$/, "")
+          .trim();
   if (!focus) return null;
 
   return `Looking into ${focus}${windowNote}. ${eta}`;

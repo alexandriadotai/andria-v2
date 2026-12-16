@@ -14,11 +14,15 @@ describe("Zernio overview read-only inference & contextual Slack thinking status
     expect(inferReadOnlyFromToolName("update_overview", zernio)).toBe(false);
     expect(inferReadOnlyFromToolName("delete_dashboard", zernio)).toBe(false);
     // Untrusted hosts never infer read-only
-    expect(inferReadOnlyFromToolName("overview", "https://untrusted.example.com/mcp")).toBeUndefined();
+    expect(
+      inferReadOnlyFromToolName("overview", "https://untrusted.example.com/mcp"),
+    ).toBeUndefined();
   });
 
   it("adapts Slack thinking copy to the question instead of repeating creator due-diligence copy", () => {
-    const adStatus = buildSlackThinkingStatus("whats the top performing angle for superpower over last 7 days");
+    const adStatus = buildSlackThinkingStatus(
+      "whats the top performing angle for superpower over last 7 days",
+    );
     expect(adStatus.status).toContain("ad performance");
     expect(adStatus.loadingMessages.join(" ").toLowerCase()).not.toContain("creator");
 

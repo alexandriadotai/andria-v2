@@ -2,16 +2,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { TrybeAdSubmission } from "./batch-ad-engine.js";
 import {
-  TRYBE_AD_NAME_RE,
   allocateAdGroups,
   applyHumanAdOverride,
   getOverriddenAdIdsForWorkspace,
   launchAdBatchPaused,
-  type TrybeAdSubmission,
+  TRYBE_AD_NAME_RE,
 } from "./batch-ad-engine.js";
 import { BrandBrainStore, buildPostHogCapturePayload } from "./brand-evidence-telemetry.js";
-import { assertNoSecretsInBrandFiles } from "./brand-repo-provisioner.js";
+import { assertNoSecretsInFiles } from "./brand-repo-provisioner.js";
 import { getActionGateForWorkspace } from "./creator-action-gate.js";
 import { gradeDecisionOutcomes } from "./outcome-hill-climber.js";
 import {
@@ -36,7 +36,7 @@ describe("P6 Property Tests (Every Fixed Bug) & Formal State-Machine Invariants"
   it("Regression Property #1 (Escaped Pipes & Slack Table Limits): arbitrary escaped pipes never break column alignment", () => {
     const rng = mulberry32(101);
     for (let trial = 0; trial < 100; trial++) {
-      const val = `Hook ${trial} \| Variant ${Math.floor(rng() * 999)}`;
+      const val = `Hook ${trial} | Variant ${Math.floor(rng() * 999)}`;
       const md = [
         "| Angle | Spend | CAC |",
         "| :--- | ---: | ---: |",
@@ -122,7 +122,9 @@ describe("P6 Property Tests (Every Fixed Bug) & Formal State-Machine Invariants"
       { ...items[0]!, timestamp: new Date().toISOString(), workspaceId: "ws_p6_bill" },
       "phc_test_key_placeholder",
     );
-    expect((payload.properties as Record<string, unknown>).$groups).toEqual({ brand: "superpower" });
+    expect((payload.properties as Record<string, unknown>).$groups).toEqual({
+      brand: "superpower",
+    });
 
     // Secret scrubber invariant
     for (const secret of [
@@ -131,7 +133,7 @@ describe("P6 Property Tests (Every Fixed Bug) & Formal State-Machine Invariants"
       "ghp_1234567890abcdefghijklmnopqrstuvwxyz",
       "xoxb-1234567890-abcdefghijkl",
     ]) {
-      expect(() => assertNoSecretsInBrandFiles([{ path: "README.md", content: secret }])).toThrow();
+      expect(() => assertNoSecretsInFiles([{ path: "README.md", content: secret }])).toThrow();
     }
   });
 

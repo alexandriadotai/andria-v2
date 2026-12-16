@@ -1,4 +1,4 @@
-export interface SlackGovernedActionProposal {
+interface SlackGovernedActionProposal {
   id: string;
   label: string;
   entity: string;
@@ -6,18 +6,18 @@ export interface SlackGovernedActionProposal {
   kind: "pause" | "scale" | "fix" | "investigate";
 }
 
-export interface SlackRoutineProposal {
+interface SlackRoutineProposal {
   label?: string;
   cadence: string;
   prompt: string;
 }
 
-export interface SlackActionButtonsSpec {
+interface SlackActionButtonsSpec {
   actions?: SlackGovernedActionProposal[];
   routine?: SlackRoutineProposal;
 }
 
-export interface StoredRoutineSubscription {
+interface StoredRoutineSubscription {
   id: string;
   cadence: string;
   prompt: string;
@@ -35,7 +35,10 @@ const routineRegistry = new Map<string, StoredRoutineSubscription>();
 const MAX_STORED_ROUTINES = 200;
 
 export function stripActionButtonTags(text: string): string {
-  return text.replace(ACTION_BUTTONS_INLINE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+  return text
+    .replace(ACTION_BUTTONS_INLINE_RE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 export function parseActionButtonsLine(line: string): SlackActionButtonsSpec | null {
@@ -99,7 +102,11 @@ export function buildAnalyticalActionBlocks(params: {
       text: { type: "plain_text", text: act.label.slice(0, 70), emoji: true },
       action_id: `andria_governed_act:${safeId}`,
       value: payload,
-      ...(act.kind === "pause" ? { style: "danger" } : act.kind === "scale" ? { style: "primary" } : {}),
+      ...(act.kind === "pause"
+        ? { style: "danger" }
+        : act.kind === "scale"
+          ? { style: "primary" }
+          : {}),
     });
   }
 
@@ -193,7 +200,15 @@ export function cancelRoutineSubscription(id: string, actor: string): string {
   const existing = routineRegistry.get(id);
   if (!existing) return "Routine `" + id + "` was not found (may already be cleared).";
   existing.status = "cancelled";
-  return "*Routine cancelled* (`" + id + "`) by @" + actor + ' — no further scheduled runs for "' + existing.prompt + '".';
+  return (
+    "*Routine cancelled* (`" +
+    id +
+    "`) by @" +
+    actor +
+    ' — no further scheduled runs for "' +
+    existing.prompt +
+    '".'
+  );
 }
 
 export function listRoutineSubscriptions(): StoredRoutineSubscription[] {
@@ -218,7 +233,11 @@ export function parseGovernedActionPayload(rawValue: string): {
   let kind = "investigate";
   try {
     const parsed = JSON.parse(rawValue) as Partial<SlackGovernedActionProposal>;
-    if (parsed.id) id = String(parsed.id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || id;
+    if (parsed.id)
+      id =
+        String(parsed.id)
+          .replace(/[^a-zA-Z0-9_-]/g, "")
+          .slice(0, 32) || id;
     if (parsed.label) label = String(parsed.label).slice(0, 120);
     if (parsed.entity) entity = String(parsed.entity).slice(0, 180);
     if (parsed.impact) impact = String(parsed.impact).slice(0, 120);
@@ -232,7 +251,13 @@ export function parseGovernedActionPayload(rawValue: string): {
 export function handleGovernedActionInteraction(
   rawValue: string,
   actor: string,
-): { text: string; blocks: Record<string, unknown>[]; gated: true; entity: string; impact: string } {
+): {
+  text: string;
+  blocks: Record<string, unknown>[];
+  gated: true;
+  entity: string;
+  impact: string;
+} {
   const payload = parseGovernedActionPayload(rawValue);
   const serialized = JSON.stringify(payload).slice(0, 1800);
 

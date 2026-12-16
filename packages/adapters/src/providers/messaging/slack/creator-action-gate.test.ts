@@ -1,29 +1,33 @@
-import { inferReadOnlyFromToolName } from "../../../integrations/read-only-tool-name.js";
-import { buildQuickChartUrl, buildSlackChartMessageBlocks, hasRichSlackFormatting } from "./slack-charts";
-import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { inferReadOnlyFromToolName } from "../../../integrations/read-only-tool-name.js";
 import {
-  DurableActionGateStore,
-  HOLD_WINDOW_MS,
   buildDay0ConnectSummary,
-  buildOnboardingSwarmPrompt,
-  buildSlackDay45Scorecard,
-  evaluateCreatorDueDiligence,
-  checkDraftComplianceWithMcp,
   buildEvalCompiledSummary,
   buildEvalListSummary,
-  compileSlackCorrectionToEval,
-  evaluatePayoutEvals,
+  buildOnboardingSwarmPrompt,
+  buildSlackDay45Scorecard,
   buildSuperpowerMetaAdName,
-  evaluateCreatorQuote,
-  evaluateSlackDraftCompliance,
   buildZernioPausedApprovalSummary,
+  checkDraftComplianceWithMcp,
+  compileSlackCorrectionToEval,
+  DurableActionGateStore,
+  evaluateCreatorDueDiligence,
+  evaluateCreatorQuote,
+  evaluatePayoutEvals,
+  evaluateSlackDraftCompliance,
+  HOLD_WINDOW_MS,
+  issueCreatorLinkWithMcp,
   parseQuoteCommand,
   prepareMetaShipperLaunch,
-  issueCreatorLinkWithMcp,
 } from "./creator-action-gate.js";
+import {
+  buildQuickChartUrl,
+  buildSlackChartMessageBlocks,
+  hasRichSlackFormatting,
+} from "./slack-charts.js";
 
 describe("M2 creator due-diligence gate", () => {
   it("blocks direct biomarker competitors, telehealth sponsors, and MLMs", () => {
@@ -77,8 +81,16 @@ describe("M2 durable Action Gate (10-min hold + Andria, stop freeze)", () => {
       title: "Round 1 Vetted",
       index: 0,
       cards: [
-        { handle: "@synthetic_1", summary: "Visual 9.5/10 · 34% · 109K · MD", url: "https://example.com/1" },
-        { handle: "@synthetic_2", summary: "Visual 8.5/10 · 28% · 477K · MD", url: "https://example.com/2" },
+        {
+          handle: "@synthetic_1",
+          summary: "Visual 9.5/10 · 34% · 109K · MD",
+          url: "https://example.com/1",
+        },
+        {
+          handle: "@synthetic_2",
+          summary: "Visual 8.5/10 · 28% · 477K · MD",
+          url: "https://example.com/2",
+        },
       ],
     });
 
@@ -158,10 +170,15 @@ describe("Slack inline charts", () => {
       '[CHART:{"type":"horizontalBar","title":"PostHog CAC by Archetype (180d)","labels":["Couple UGC","Athlete","Clinician/MD","Generic UGC"],"values":[512,665,738,1730],"unit":"$"}]',
       "Cut the generic UGC tail next.",
     ].join("\n");
-    const blocks = buildSlackChartMessageBlocks(body) as Array<{ type: string; image_url?: string }>;
+    const blocks = buildSlackChartMessageBlocks(body) as Array<{
+      type: string;
+      image_url?: string;
+    }>;
     expect(blocks.map((b) => b.type)).toEqual(["section", "image", "section"]);
     expect(blocks[1]?.image_url).toContain("https://quickchart.io/chart?");
-    expect(buildQuickChartUrl({ title: "CAC", labels: ["A"], values: [100], unit: "$" })).toContain("quickchart.io");
+    expect(buildQuickChartUrl({ title: "CAC", labels: ["A"], values: [100], unit: "$" })).toContain(
+      "quickchart.io",
+    );
   });
 
   it("wires creator link and draft compliance to Alexandria MCP when configured and falls back offline", async () => {
@@ -180,12 +197,23 @@ describe("Slack inline charts", () => {
         const body = JSON.parse(String(init?.body ?? "{}")) as { params?: { name?: string } };
         if (body.params?.name === "issue_creator_link") {
           return new Response(
-            JSON.stringify({ result: { structuredContent: { url: "https://portal.example.test/creator/mcp-tok-1" } } }),
+            JSON.stringify({
+              result: {
+                structuredContent: { url: "https://portal.example.test/creator/mcp-tok-1" },
+              },
+            }),
             { status: 200 },
           );
         }
         return new Response(
-          JSON.stringify({ result: { structuredContent: { outcome: "bounce_to_creator", issues: [{ message: "Remove unapproved claim" }] } } }),
+          JSON.stringify({
+            result: {
+              structuredContent: {
+                outcome: "bounce_to_creator",
+                issues: [{ message: "Remove unapproved claim" }],
+              },
+            },
+          }),
           { status: 200 },
         );
       }) as typeof fetch;
@@ -197,7 +225,11 @@ describe("Slack inline charts", () => {
         source: "alexandria_mcp",
       });
 
-      const remoteCompliance = await checkDraftComplianceWithMcp("@dr.maybakir", "test draft", mockFetch);
+      const remoteCompliance = await checkDraftComplianceWithMcp(
+        "@dr.maybakir",
+        "test draft",
+        mockFetch,
+      );
       expect(remoteCompliance.source).toBe("alexandria_mcp");
       expect(remoteCompliance.outcome).toBe("bounce_to_creator");
       expect(remoteCompliance.slackSummary).toContain("Remove unapproved claim");
@@ -229,30 +261,52 @@ describe("Slack inline charts", () => {
 
 describe("Slack Correction -> Live Eval", () => {
   it("compiles blocked_term, required_term, and max_flat_fee rules and enforces them immediately", () => {
-    const store = new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-eval-")), "gate.json"));
+    const store = new DurableActionGateStore(
+      path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-eval-")), "gate.json"),
+    );
 
-    const blockRule = compileSlackCorrectionToEval("never mention Whoop or Oura in creator drafts", "dq", store);
+    const blockRule = compileSlackCorrectionToEval(
+      "never mention Whoop or Oura in creator drafts",
+      "dq",
+      store,
+    );
     expect(blockRule.id).toBe("EVAL-001");
     expect(blockRule.kind).toBe("blocked_term");
     expect(blockRule.terms).toEqual(["Whoop", "Oura"]);
     expect(buildEvalCompiledSummary(blockRule)).toContain("EVAL-001");
 
-    const bounced = evaluateSlackDraftCompliance("@dr.maybakir", "Better than Whoop for sleep recovery. #ad", store);
+    const bounced = evaluateSlackDraftCompliance(
+      "@dr.maybakir",
+      "Better than Whoop for sleep recovery. #ad",
+      store,
+    );
     expect(bounced.outcome).toBe("bounce_to_creator");
     expect(bounced.issues.some((i) => i.includes("[EVAL-001]") && i.includes("Whoop"))).toBe(true);
 
     const reqRule = compileSlackCorrectionToEval("always include #superpowerpartner", "dq", store);
     expect(reqRule.id).toBe("EVAL-002");
     expect(reqRule.kind).toBe("required_term");
-    const missingReq = evaluateSlackDraftCompliance("@dr.maybakir", "Here is my biomarker routine. #ad", store);
+    const missingReq = evaluateSlackDraftCompliance(
+      "@dr.maybakir",
+      "Here is my biomarker routine. #ad",
+      store,
+    );
     expect(missingReq.outcome).toBe("bounce_to_creator");
     expect(missingReq.issues.some((i) => i.includes("[EVAL-002]"))).toBe(true);
 
     compileSlackCorrectionToEval("never mention Ro or example.com", "dq", store);
-    const clean = evaluateSlackDraftCompliance("@dr.maybakir", "Here is my biomarker routine. #ad #superpowerpartner", store);
+    const clean = evaluateSlackDraftCompliance(
+      "@dr.maybakir",
+      "Here is my biomarker routine. #ad #superpowerpartner",
+      store,
+    );
     expect(clean.outcome).toBe("lock_for_review");
 
-    const capRule = compileSlackCorrectionToEval("never pay over $5,000 flat without a performance kicker", "dq", store);
+    const capRule = compileSlackCorrectionToEval(
+      "never pay over $5,000 flat without a performance kicker",
+      "dq",
+      store,
+    );
     expect(capRule.id).toBe("EVAL-004");
     expect(capRule.kind).toBe("max_flat_fee");
     expect(capRule.maxUsd).toBe(5000);
@@ -276,34 +330,61 @@ describe("Slack Correction -> Live Eval", () => {
 
 describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", () => {
   it("calculates projected CAC, enforces live payout eval caps, and generates counter-offers", () => {
-    const store = new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-quote-")), "gate.json"));
-    const counter = evaluateCreatorQuote({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 50000 }, store);
+    const store = new DurableActionGateStore(
+      path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-quote-")), "gate.json"),
+    );
+    const counter = evaluateCreatorQuote(
+      { handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 50000 },
+      store,
+    );
     expect(counter.expectedConversions).toBe(15);
     expect(counter.projectedCacUsd).toBe(400);
     expect(counter.maxFlatFeeUsd).toBe(4500);
     expect(counter.verdict).toBe("counter");
     expect(counter.slackSummary).toContain("$4,500");
 
-    const accept = evaluateCreatorQuote({ handle: "@dr.maybakir", feeUsd: 3000, expectedViews: 50000 }, store);
+    const accept = evaluateCreatorQuote(
+      { handle: "@dr.maybakir", feeUsd: 3000, expectedViews: 50000 },
+      store,
+    );
     expect(accept.verdict).toBe("accept");
 
     compileSlackCorrectionToEval("never pay over $5,000 flat", "dq", store);
-    const capped = evaluateCreatorQuote({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 120000 }, store);
+    const capped = evaluateCreatorQuote(
+      { handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 120000 },
+      store,
+    );
     expect(capped.evalViolations.length).toBe(1);
     expect(capped.verdict).toBe("counter");
     expect(capped.slackSummary).toContain("$5,000");
   });
 
   it("formats Superpower Meta ad names and enforces frozen + live eval gates in MetaShipper", () => {
-    const store = new DurableActionGateStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-ship-")), "gate.json"));
-    const name = buildSuperpowerMetaAdName({ handle: "@dr.maybakir", theme: "GLP1 Clinician", hook: "Annual checkup checks 12", seq: 42, now: new Date("2026-12-13T00:00:00Z") });
-    expect(name).toBe("261213_VID_SP-0042-B1H1-9x16_AG-DRMAYBAKIR_GLP1CLINICIAN_UGC_NA_ANNUALCHECKUPCHECKS12_[LP].mp4");
+    const store = new DurableActionGateStore(
+      path.join(fs.mkdtempSync(path.join(os.tmpdir(), "andria-ship-")), "gate.json"),
+    );
+    const name = buildSuperpowerMetaAdName({
+      handle: "@dr.maybakir",
+      theme: "GLP1 Clinician",
+      hook: "Annual checkup checks 12",
+      seq: 42,
+      now: new Date("2026-12-13T00:00:00Z"),
+    });
+    expect(name).toBe(
+      "261213_VID_SP-0042-B1H1-9x16_AG-DRMAYBAKIR_GLP1CLINICIAN_UGC_NA_ANNUALCHECKUPCHECKS12_[LP].mp4",
+    );
 
     compileSlackCorrectionToEval("never mention Whoop", "dq", store);
-    const blocked = prepareMetaShipperLaunch({ handle: "@dr.maybakir", theme: "Recovery", hook: "Better than Whoop", actor: "dq" }, store);
+    const blocked = prepareMetaShipperLaunch(
+      { handle: "@dr.maybakir", theme: "Recovery", hook: "Better than Whoop", actor: "dq" },
+      store,
+    );
     expect(blocked.ok).toBe(false);
 
-    const ok = prepareMetaShipperLaunch({ handle: "@dr.maybakir", theme: "GLP1", hook: "Annual checkup checks 12", actor: "dq" }, store);
+    const ok = prepareMetaShipperLaunch(
+      { handle: "@dr.maybakir", theme: "GLP1", hook: "Annual checkup checks 12", actor: "dq" },
+      store,
+    );
     expect(ok.ok).toBe(true);
     if (ok.ok) expect(ok.record.id).toMatch(/^SHIP-[A-Z0-9]+-001$/);
   });
@@ -316,17 +397,38 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
     expect(inferReadOnlyFromToolName("ad_campaigns_pause", zernio)).toBe(false);
     expect(inferReadOnlyFromToolName("posts_create", zernio)).toBe(false);
     expect(inferReadOnlyFromToolName("email_send", zernio)).toBe(false);
-    expect(inferReadOnlyFromToolName("googledrive__find_file", "https://connect.composio.dev/mcp")).toBe(true);
-    expect(inferReadOnlyFromToolName("googledrive__find_file", "https://app.composio.dev/tool_router/v3/trs_demo/mcp")).toBe(true);
-    expect(inferReadOnlyFromToolName("gmail_send_email", "https://connect.composio.dev/mcp")).toBe(false);
-    expect(inferReadOnlyFromToolName("posthog__mcp_exec", "https://mcp.posthog.com/mcp")).toBeUndefined();
-    expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", "https://untrusted.example.com/mcp")).toBeUndefined();
+    expect(
+      inferReadOnlyFromToolName("googledrive__find_file", "https://connect.composio.dev/mcp"),
+    ).toBe(true);
+    expect(
+      inferReadOnlyFromToolName(
+        "googledrive__find_file",
+        "https://app.composio.dev/tool_router/v3/trs_demo/mcp",
+      ),
+    ).toBe(true);
+    expect(inferReadOnlyFromToolName("gmail_send_email", "https://connect.composio.dev/mcp")).toBe(
+      false,
+    );
+    expect(
+      inferReadOnlyFromToolName("posthog__mcp_exec", "https://mcp.posthog.com/mcp"),
+    ).toBeUndefined();
+    expect(
+      inferReadOnlyFromToolName("ad_campaigns_get_ad_tree", "https://untrusted.example.com/mcp"),
+    ).toBeUndefined();
     expect(inferReadOnlyFromToolName("ad_campaigns_get_ad_tree")).toBeUndefined();
   });
 
   it("parses decimal views (12.5k, 1.2m), zero views, and trailing rate-card URLs in quote commands", () => {
-    const parsed = parseQuoteCommand("Andria, quote @dr.maybakir $6000 12.5k 1.5% 2.0% <https://drive.google.com/rate-card>");
-    expect(parsed).toEqual({ handle: "@dr.maybakir", feeUsd: 6000, expectedViews: 12500, ctr: 0.015, cvr: 0.02 });
+    const parsed = parseQuoteCommand(
+      "Andria, quote @dr.maybakir $6000 12.5k 1.5% 2.0% <https://drive.google.com/rate-card>",
+    );
+    expect(parsed).toEqual({
+      handle: "@dr.maybakir",
+      feeUsd: 6000,
+      expectedViews: 12500,
+      ctr: 0.015,
+      cvr: 0.02,
+    });
     const parsedM = parseQuoteCommand("Andria, counter @creator $25,000 1.2m");
     expect(parsedM?.expectedViews).toBe(1200000);
     const parsedShorthand = parseQuoteCommand("Andria, quote @creator $6k 50k");
@@ -345,8 +447,15 @@ describe("Track B: Quote Counter, MetaShipper, and read-only tool inference", ()
 
   it("hands off PAUSED launch cleanly to workspace Zernio MCP without reading process.env secrets", () => {
     const msg = buildZernioPausedApprovalSummary({
-      id: "SHIP-001", handle: "@dr.maybakir", adName: "test.mp4", theme: "GLP1", hook: "Hook",
-      dailyBudgetUsd: 200, status: "queued", createdBy: "dq", createdAt: new Date().toISOString(),
+      id: "SHIP-001",
+      handle: "@dr.maybakir",
+      adName: "test.mp4",
+      theme: "GLP1",
+      hook: "Hook",
+      dailyBudgetUsd: 200,
+      status: "queued",
+      createdBy: "dq",
+      createdAt: new Date().toISOString(),
     });
     expect(msg).toContain("Approved for PAUSED Zernio launch");
     expect(msg).toContain("encrypted Zernio MCP connection");

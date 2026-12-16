@@ -1,33 +1,32 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import type { VisualChartSpec, VisualChartType } from "@rakazo/core/visual-planner";
 import {
-  planVisual,
-  detectExplicitChartType,
   analyzeVisualDataShape,
-  type VisualChartSpec,
-  type VisualChartType,
+  detectExplicitChartType,
+  planVisual,
 } from "@rakazo/core/visual-planner";
 import {
-  recordThreadQuestion,
-  getLastThreadQuestion,
-  recordThreadVisual,
-  getLastThreadVisual,
-  reviseThreadVisual,
   clearThreadVisualsForTest,
+  getLastThreadQuestion,
+  getLastThreadVisual,
+  recordThreadQuestion,
+  recordThreadVisual,
+  reviseThreadVisual,
 } from "@rakazo/core/visual-thread-state";
+import { describe, expect, it } from "vitest";
 import {
   inferReadOnlyFromToolName,
   isTrustedReadOnlyInferenceEndpoint,
 } from "../../../integrations/read-only-tool-name.js";
+import { BrandBrainStore } from "./brand-evidence-telemetry.js";
+import type { SlackChartSpec } from "./slack-charts.js";
 import {
   buildQuickChartUrl,
   buildSlackChartMessageBlocks,
   stripChartTags,
-  type SlackChartSpec,
 } from "./slack-charts.js";
-import { BrandBrainStore } from "./brand-evidence-telemetry.js";
 
 /** Deterministic Mulberry32 PRNG for reproducible offline property testing & counterexample search. */
 function createRng(seed: number) {
@@ -53,7 +52,18 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
   // INV-1 (PR #14): Read-only inference write-safety dominance & Composio router host trust boundary
   it("INV-1 (PR #14): mutating verbs never infer read-only & spoofed router hosts are rejected", () => {
     const rng = createRng(14_001);
-    const readVerbs = ["get", "list", "query", "search", "fetch", "read", "export", "download", "describe", "inspect"];
+    const readVerbs = [
+      "get",
+      "list",
+      "query",
+      "search",
+      "fetch",
+      "read",
+      "export",
+      "download",
+      "describe",
+      "inspect",
+    ];
     const mutatingVerbs = [
       "create",
       "update",
@@ -87,10 +97,18 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
       ];
       const trusted = "https://connect.composio.dev/mcp";
       for (const name of compounds) {
-        expect(inferReadOnlyFromToolName(name, trusted), "Write-safety counterexample: " + name).toBe(false);
+        expect(
+          inferReadOnlyFromToolName(name, trusted),
+          "Write-safety counterexample: " + name,
+        ).toBe(false);
       }
-      expect(inferReadOnlyFromToolName(rv + "_" + noun + "s", trusted), "Read miss: " + rv + "_" + noun + "s").toBe(true);
-      expect(inferReadOnlyFromToolName(rv + "_" + noun + "s", "https://evil.example.com/mcp")).toBeUndefined();
+      expect(
+        inferReadOnlyFromToolName(rv + "_" + noun + "s", trusted),
+        "Read miss: " + rv + "_" + noun + "s",
+      ).toBe(true);
+      expect(
+        inferReadOnlyFromToolName(rv + "_" + noun + "s", "https://evil.example.com/mcp"),
+      ).toBeUndefined();
     }
 
     expect(isTrustedReadOnlyInferenceEndpoint("https://connect.composio.dev/mcp")).toBe(true);
@@ -175,7 +193,9 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
         ],
       });
       const body = ["Summary line.", "[CHART:" + json + "}]", "Footer."].join("\n");
-      const blocks = buildSlackChartMessageBlocks(body, { question: "How did daily spend and CAC move?" });
+      const blocks = buildSlackChartMessageBlocks(body, {
+        question: "How did daily spend and CAC move?",
+      });
       const serialized = JSON.stringify(blocks);
 
       expect(serialized, "Raw [CHART: leaked").not.toContain("[CHART:");
@@ -275,7 +295,14 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
   // INV-6 (PR #24-#25): Adversarial scatter counterexample hunter (URL <= 3000, zero leaks, multi-dataset, sentinel removal)
   it("INV-6 (PR #24-#25): scatter URLs ALWAYS <= 3000 chars, zero [CHART: leaks, majority sentinels stripped", () => {
     const rng = createRng(25_006);
-    const unicodeChunks = ["🚀Scale", "🔥Cut", "中文测试名称", "Retargeting_30D", "ASC_$CPR", "Holiday_Bundle"];
+    const unicodeChunks = [
+      "🚀Scale",
+      "🔥Cut",
+      "中文测试名称",
+      "Retargeting_30D",
+      "ASC_$CPR",
+      "Holiday_Bundle",
+    ];
 
     for (let trial = 0; trial < 200; trial++) {
       const numDatasets = rng.int(1, 4);
@@ -311,14 +338,19 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
       };
 
       const url = buildQuickChartUrl(spec);
-      expect(url.length, "Counterexample trial " + trial + ": URL length " + url.length + " > 3000").toBeLessThanOrEqual(3000);
+      expect(
+        url.length,
+        "Counterexample trial " + trial + ": URL length " + url.length + " > 3000",
+      ).toBeLessThanOrEqual(3000);
 
       if (totalRealPoints >= 2) {
         const decoded = decodeURIComponent(url);
         expect(decoded, "Sentinel 999999 survived in trial " + trial).not.toContain("999999");
       }
 
-      const blocks = buildSlackChartMessageBlocks(["Verdict.", "[CHART:" + JSON.stringify(spec) + "]"].join("\n"));
+      const blocks = buildSlackChartMessageBlocks(
+        ["Verdict.", "[CHART:" + JSON.stringify(spec) + "]"].join("\n"),
+      );
       const serialized = JSON.stringify(blocks);
       expect(serialized).not.toContain("[CHART:");
       for (const b of blocks) {
@@ -335,7 +367,14 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
     for (let i = 0; i < 100; i++) {
       const prefix = "Header " + i;
       const suffix = "Footer " + i;
-      const tag = '[CHART:{"type":"bar","title":"T' + i + '","labels":["a","b"],"values":[' + rng.int(1, 99) + "," + rng.int(1, 99) + "]}]";
+      const tag =
+        '[CHART:{"type":"bar","title":"T' +
+        i +
+        '","labels":["a","b"],"values":[' +
+        rng.int(1, 99) +
+        "," +
+        rng.int(1, 99) +
+        "]}]";
       const input = [prefix, tag, suffix].join("\n");
       const once = stripChartTags(input);
       const twice = stripChartTags(once);
@@ -348,11 +387,16 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
 
   // INV-8: Non-scatter adversarial overflow (40 multibyte labels) never leaks [CHART: or emits >3000-char image_url
   it("INV-8: oversized bar/line/combo charts never leak raw [CHART: tags or exceed Slack's 3000-char image_url ceiling", () => {
-    const labels = Array.from({ length: 40 }, (_, i) => "🚀 Campaign_中文名称_" + i + "_VeryLongIdentifier");
+    const labels = Array.from(
+      { length: 40 },
+      (_, i) => "🚀 Campaign_中文名称_" + i + "_VeryLongIdentifier",
+    );
     const values = Array.from({ length: 40 }, (_, i) => (i + 1) * 123);
     for (const type of ["bar", "horizontalBar", "line", "waterfall", "funnel"] as const) {
       const spec = { type, title: "Oversized " + type + " chart", labels, values };
-      const blocks = buildSlackChartMessageBlocks(["Headline.", "[CHART:" + JSON.stringify(spec) + "]"].join("\n"));
+      const blocks = buildSlackChartMessageBlocks(
+        ["Headline.", "[CHART:" + JSON.stringify(spec) + "]"].join("\n"),
+      );
       const serialized = JSON.stringify(blocks);
       expect(serialized, "Raw [CHART: leaked on " + type).not.toContain("[CHART:");
       for (const b of blocks) {
@@ -375,12 +419,18 @@ describe("Bug-regression property tests (PR #14-#25) & formal invariant proofs",
         {
           label: "Scale",
           color: "#059669",
-          data: Array.from({ length: 12 }, (_, i) => ({ label: "Camp_" + i, x: (i + 1) * 5000, y: 150 + i * 35 })),
+          data: Array.from({ length: 12 }, (_, i) => ({
+            label: "Camp_" + i,
+            x: (i + 1) * 5000,
+            y: 150 + i * 35,
+          })),
         },
       ],
     };
     const url = buildQuickChartUrl(spec);
-    expect(url.length, "Long title/subtitle counterexample: " + url.length).toBeLessThanOrEqual(3000);
+    expect(url.length, "Long title/subtitle counterexample: " + url.length).toBeLessThanOrEqual(
+      3000,
+    );
   });
 
   // INV-10: Annotations missing dateOrIndex never leak "[undefined:" into chart subtitles

@@ -2,15 +2,38 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatHillClimbSlackMarkdown, gradeDecisionOutcomes, runBrandHillClimb } from "./outcome-hill-climber.js";
+import {
+  formatHillClimbSlackMarkdown,
+  gradeDecisionOutcomes,
+  runBrandHillClimb,
+} from "./outcome-hill-climber.js";
 import { buildSlackChartMessageBlocks } from "./slack-charts.js";
 
 describe("P4 Closed-Loop Outcome Hill-Climbing", () => {
   it("detects false winners, confounds, and human overrides, excludes unobserved from accuracy, and proposes brand eval updates", () => {
     const report = gradeDecisionOutcomes("superpower", [
-      { decisionId: "d1", entityKey: "Angle A", priorCall: "Scale", predictedCacUsd: 240, observedCacUsd: 245, observedRefundRatePct: 3 },
-      { decisionId: "d2", entityKey: "Angle B", priorCall: "Scale", predictedCacUsd: 200, observedCacUsd: 390, observedRefundRatePct: 24 },
-      { decisionId: "d3", entityKey: "Sep Lift", priorCall: "Credit creative", activeConfound: "2026-09-18 price_change" },
+      {
+        decisionId: "d1",
+        entityKey: "Angle A",
+        priorCall: "Scale",
+        predictedCacUsd: 240,
+        observedCacUsd: 245,
+        observedRefundRatePct: 3,
+      },
+      {
+        decisionId: "d2",
+        entityKey: "Angle B",
+        priorCall: "Scale",
+        predictedCacUsd: 200,
+        observedCacUsd: 390,
+        observedRefundRatePct: 24,
+      },
+      {
+        decisionId: "d3",
+        entityKey: "Sep Lift",
+        priorCall: "Credit creative",
+        activeConfound: "2026-09-18 price_change",
+      },
       { decisionId: "d4", entityKey: "Print Ad", priorCall: "Auto-approve", humanOverridden: true },
       { decisionId: "d5", entityKey: "Pending Ad", priorCall: "Hold" }, // unobserved!
     ]);

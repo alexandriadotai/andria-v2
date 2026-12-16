@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { sanitizeWorkspaceId, type BrandEvalRule } from "./creator-action-gate.js";
+import type { BrandEvalRule } from "./creator-action-gate.js";
+import { sanitizeWorkspaceId } from "./creator-action-gate.js";
 
-export interface BrandRepoFile {
+interface BrandRepoFile {
   path: string;
   content: string;
 }
 
-export interface BrandRepoProvisionResult {
+interface BrandRepoProvisionResult {
   repoName: string;
   fullName: string;
   slug: string;
@@ -50,7 +51,7 @@ export function assertNoSecretsInFiles(files: BrandRepoFile[]): void {
   }
 }
 
-export function formatEvalRuleMarkdown(rule: BrandEvalRule): string {
+function formatEvalRuleMarkdown(rule: BrandEvalRule): string {
   const lines = [
     "# " + rule.id + " — " + rule.gate,
     "",
@@ -65,7 +66,10 @@ export function formatEvalRuleMarkdown(rule: BrandEvalRule): string {
   return lines.join("\n");
 }
 
-export function buildBrandRepoTemplateFiles(rawSlug: string, displayName?: string): BrandRepoFile[] {
+export function buildBrandRepoTemplateFiles(
+  rawSlug: string,
+  displayName?: string,
+): BrandRepoFile[] {
   const slug = sanitizeBrandSlug(rawSlug);
   const name = (displayName?.trim() || slug).replace(/[\r\n]+/g, " ").slice(0, 80);
   const files: BrandRepoFile[] = [
@@ -156,7 +160,7 @@ export function buildBrandRepoTemplateFiles(rawSlug: string, displayName?: strin
             rateCard: {
               perVerifiedDecisionUsd: 0.25,
               perAdReviewedUsd: 0.05,
-              perAdLaunchedUsd: 0.10,
+              perAdLaunchedUsd: 0.1,
             },
           },
           null,
@@ -221,20 +225,25 @@ export async function provisionBrandRepo(options: {
     if (createRes.ok || createRes.status === 422) {
       const committed: string[] = [];
       for (const file of files) {
-        const putRes = await fetchImpl("https://api.github.com/repos/" + fullName + "/contents/" + file.path, {
-          method: "PUT",
-          headers,
-          body: JSON.stringify({
-            message: "Bootstrap " + file.path + " for " + repoName,
-            content: Buffer.from(file.content, "utf8").toString("base64"),
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
+        const putRes = await fetchImpl(
+          "https://api.github.com/repos/" + fullName + "/contents/" + file.path,
+          {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({
+              message: "Bootstrap " + file.path + " for " + repoName,
+              content: Buffer.from(file.content, "utf8").toString("base64"),
+            }),
+            signal: AbortSignal.timeout(10_000),
+          },
+        );
         if (putRes.ok) committed.push(file.path);
       }
       const url = "https://github.com/" + fullName;
       return {
-        repoName, fullName, slug,
+        repoName,
+        fullName,
+        slug,
         mode: "github_private",
         url,
         filesCreated: committed.length > 0 ? committed : files.map((f) => f.path),
@@ -263,15 +272,22 @@ export async function provisionBrandRepo(options: {
   }
 
   return {
-    repoName, fullName, slug,
+    repoName,
+    fullName,
+    slug,
     mode: "local_staged",
     localPath: targetDir,
     filesCreated: files.map((f) => f.path),
     slackSummary: [
       "*Staged brand repo template for `" + fullName + "`* (ready for GitHub push)",
-      "• Generated " + files.length + " credential-free files: " + files.map((f) => "`" + f.path + "`").join(", "),
+      "• Generated " +
+        files.length +
+        " credential-free files: " +
+        files.map((f) => "`" + f.path + "`").join(", "),
       "• Autonomy policy: `day1_read_only` (10-min cancel hold · write gates locked).",
-      "• To create the private GitHub repository directly, reply `@Andria Pilot create private repo " + fullName + " with ontology/, evals/, and policies/ via GitHub` (using this workspace's GitHub MCP connection).",
+      "• To create the private GitHub repository directly, reply `@Andria Pilot create private repo " +
+        fullName +
+        " with ontology/, evals/, and policies/ via GitHub` (using this workspace's GitHub MCP connection).",
     ].join("\n"),
   };
 }

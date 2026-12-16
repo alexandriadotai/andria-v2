@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  TRYBE_AD_NAME_RE,
   allocateAdGroups,
   applyHumanAdOverride,
   deterministicComplianceCheck,
@@ -11,6 +10,7 @@ import {
   getOverriddenAdIdsForWorkspace,
   launchAdBatchPaused,
   reviewAdBatch,
+  TRYBE_AD_NAME_RE,
 } from "./batch-ad-engine.js";
 import { getBrandBrainStore } from "./brand-evidence-telemetry.js";
 import { getActionGateForWorkspace } from "./creator-action-gate.js";
@@ -133,7 +133,8 @@ describe("P3 Evals: 1,000-Ad Batch Review (E7), Ad-Group Allocator, Chaos Idempo
 
     // Promote job first
     const gate = getActionGateForWorkspace(ws);
-    for (let i = 0; i < 6; i++) gate.recordAutonomyOutcome("draft_compliance", "agreed", "operator");
+    for (let i = 0; i < 6; i++)
+      gate.recordAutonomyOutcome("draft_compliance", "agreed", "operator");
     gate.promoteAutonomyClass("draft_compliance", "operator");
 
     const out = applyHumanAdOverride({
@@ -158,7 +159,15 @@ describe("P3 Evals: 1,000-Ad Batch Review (E7), Ad-Group Allocator, Chaos Idempo
       reason: "Never mention instant results in print ads",
     });
     expect(getOverriddenAdIdsForWorkspace(ws, "canva-print")).toContain("AD0009");
-    expect(gate.listEvalRules().some((r) => r.kind === "ban_term" && r.term?.toLowerCase().includes("instant results"))).toBe(true);
+    expect(
+      gate
+        .listEvalRules()
+        .some(
+          (r) =>
+            r.kind === "blocked_term" &&
+            r.terms?.some((term) => term.toLowerCase().includes("instant results")),
+        ),
+    ).toBe(true);
     const summary = getBrandBrainStore(ws).summarizeUsage("canva-print");
     expect(summary.humanReworkCount).toBe(2);
     expect(summary.humanReworkRatePct).toBe(100);

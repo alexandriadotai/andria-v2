@@ -7,6 +7,7 @@ import type {
   MessagingOutbound,
 } from "@rakazo/adapter-kit";
 import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
+import { bestEffort } from "@rakazo/logging";
 import type { Adapter } from "chat";
 import { convertEmojiPlaceholders } from "chat";
 import { lazyChatAdapter } from "../../../messaging/lazy-chat-adapter.js";
@@ -18,17 +19,19 @@ import {
   stringField,
 } from "../../../messaging/messaging-platform-descriptor.js";
 import { boundInboundMarkdown } from "../../../messaging/webhook-drain.js";
+import type { PersistedCarouselState, PersistedCreatorCard } from "./creator-action-gate.js";
+import { andriaActionGate, evaluateCreatorDueDiligence } from "./creator-action-gate.js";
 import {
   buildSlackChartMessageBlocks,
   hasRichSlackFormatting,
   stripChartTags,
-} from "./slack-charts";
+} from "./slack-charts.js";
 import {
   extractExecutiveVisualSpecFromBody,
   renderExecutiveChartPng,
   uploadExecutiveChartToSlack,
 } from "./slack-executive-chart.js";
-import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status";
+import { buildSlackQuestionAck, buildSlackThinkingStatus } from "./slack-thinking-status.js";
 
 /** What Slack supports, for both the deployment's own bot and workspace installs. */
 export const SLACK_MESSAGING_CAPABILITIES: MessagingCapabilities = {
@@ -105,22 +108,25 @@ export const slackMessaging = defineMessagingPlatform({
         status: string,
         loadingMessages?: string[],
       ) => {
-        await fetch("https://slack.com/api/assistant.threads.setStatus", {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${env.slackBotToken}`,
-            "content-type": "application/json; charset=utf-8",
-          },
-          body: JSON.stringify({
-            channel_id: channelId,
-            thread_ts: threadTs,
-            status,
-            ...(loadingMessages && loadingMessages.length > 0
-              ? { loading_messages: loadingMessages }
-              : {}),
+        await bestEffort(
+          "Slack delivery",
+          fetch("https://slack.com/api/assistant.threads.setStatus", {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${env.slackBotToken}`,
+              "content-type": "application/json; charset=utf-8",
+            },
+            body: JSON.stringify({
+              channel_id: channelId,
+              thread_ts: threadTs,
+              status,
+              ...(loadingMessages && loadingMessages.length > 0
+                ? { loading_messages: loadingMessages }
+                : {}),
+            }),
+            signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
           }),
-          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
-        }).catch(() => undefined);
+        );
       };
       const clearStatusForThread = async (threadId: string) => {
         const parts = threadId.split(":");
@@ -151,27 +157,30 @@ export const slackMessaging = defineMessagingPlatform({
             setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages),
           ];
           if (isFirstAck) {
-            ops.push(addReaction(threadId, messageTs, "eyes").catch(() => undefined));
+            ops.push(slack.addReaction(threadId, messageTs, "eyes"));
             const ackText = buildSlackQuestionAck(question);
             if (ackText) {
               ops.push(
-                fetch("https://slack.com/api/chat.postMessage", {
-                  method: "POST",
-                  headers: {
-                    authorization: `Bearer ${env.slackBotToken}`,
-                    "content-type": "application/json; charset=utf-8",
-                  },
-                  body: JSON.stringify({
-                    channel: channelId,
-                    ...(parts[2] ? { thread_ts: parts[2] } : {}),
-                    text: ackText,
+                bestEffort(
+                  "Slack delivery",
+                  fetch("https://slack.com/api/chat.postMessage", {
+                    method: "POST",
+                    headers: {
+                      authorization: `Bearer ${env.slackBotToken}`,
+                      "content-type": "application/json; charset=utf-8",
+                    },
+                    body: JSON.stringify({
+                      channel: channelId,
+                      ...(parts[2] ? { thread_ts: parts[2] } : {}),
+                      text: ackText,
+                    }),
+                    signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
                   }),
-                  signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
-                }).catch(() => undefined),
+                ),
               );
             }
           }
-          await Promise.allSettled(ops);
+          await Promise.all(ops);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {
@@ -226,7 +235,9 @@ export const slackMessaging = defineMessagingPlatform({
               }
             }
             const finalBlocks = uploadedExecutiveChart
-              ? blocks.filter((b) => b.type !== "image")
+              ? blocks.filter(
+                  (b) => !b || typeof b !== "object" || !("type" in b) || b.type !== "image",
+                )
               : blocks;
             const res = await fetch("https://slack.com/api/chat.postMessage", {
               method: "POST",
@@ -273,20 +284,23 @@ export const slackMessaging = defineMessagingPlatform({
       capabilities: SLACK_MESSAGING_CAPABILITIES,
       adapter,
       postBlocks: async (channelId, text, blocks, threadTs) => {
-        const res = await fetch("https://slack.com/api/chat.postMessage", {
-          method: "POST",
-          headers: {
-            authorization: "Bearer " + env.slackBotToken,
-            "content-type": "application/json; charset=utf-8",
-          },
-          body: JSON.stringify({
-            channel: channelId,
-            ...(threadTs ? { thread_ts: threadTs } : {}),
-            text,
-            blocks,
+        const res = await bestEffort(
+          "Slack delivery",
+          fetch("https://slack.com/api/chat.postMessage", {
+            method: "POST",
+            headers: {
+              authorization: "Bearer " + env.slackBotToken,
+              "content-type": "application/json; charset=utf-8",
+            },
+            body: JSON.stringify({
+              channel: channelId,
+              ...(threadTs ? { thread_ts: threadTs } : {}),
+              text,
+              blocks,
+            }),
+            signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
           }),
-          signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
-        }).catch(() => undefined);
+        );
         if (!res || !res.ok) return false;
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
         return data.ok === true;
@@ -452,8 +466,8 @@ function slackPlatformError(error: unknown): string | undefined {
 
 const CREATOR_ACTION_RE = /^\[CREATOR_ACTION:([^|\]]+)\|([^|\]]*)\|?([^|\]]*)\|?([^\]]*)\]$/;
 
-export type CreatorCarouselCard = PersistedCreatorCard;
-export type CreatorCarouselState = PersistedCarouselState;
+type CreatorCarouselCard = PersistedCreatorCard;
+type CreatorCarouselState = PersistedCarouselState;
 
 export const creatorCarouselStore = {
   get: (id: string) => andriaActionGate.getCarousel(id),
