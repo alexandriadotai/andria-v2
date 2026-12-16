@@ -1849,17 +1849,15 @@ async function syncZernioMetaToWarehouse(
     primaryConversionAction: governedMetaAction,
     canonicalAngles: brandOntology.canonicalAngles,
   };
-  for (const { assetKey, asset } of immediateBatch) {
-    const llmItem = llmResults.get(assetKey);
-    if (!llmItem) continue;
-    const enrichedRecord = enrichCreativeAsset(asset, {
-      llmClassification: llmItem,
-      ontology: closedOntology,
-      nowIso,
-    });
-    if (enrichedRecord.provenance !== "pending_enrichment") {
-      enrichmentCache.set(assetKey, enrichedRecord);
-    }
+  for (const { assetKey, asset } of batchPool) {
+    enrichmentCache.set(
+      assetKey,
+      enrichCreativeAsset(asset, {
+        llmClassification: llmResults.get(assetKey),
+        ontology: closedOntology,
+        nowIso,
+      }),
+    );
   }
 
   const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
