@@ -545,3 +545,15 @@ describe("Slack thread broadcasts, links and deletes", () => {
       fetched.mockRestore();
     }));
 });
+
+it("replays an offline warehouse turn through a signed mention and Slack transport", async () => {
+  const { replayWarehouseTurn } = await import("./slack-turn.test-support.js");
+  const surface = createSlackSurface();
+  try {
+    await replayWarehouseTurn(surface, context, (question) =>
+      mentionWebhook(undefined, `<@UBOT> ${question}`),
+    );
+  } finally {
+    await surface.shutdown();
+  }
+}, 30000);

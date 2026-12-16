@@ -2,11 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findDrift, readInventory } from "../feature-map/parity.mjs";
 
-// Places a client gained or lost are a report, not a failure; a malformed entry is a mistake in the map.
-const clientPlace = /^Not in the feature map: |^[\w-]+: \w+ has no /;
-
 test("the feature map's own entries are well formed", () => {
-  const problems = findDrift(readInventory()).filter((problem) => !clientPlace.test(problem));
+  const problems = findDrift(readInventory());
   assert.deepEqual(
     problems,
     [],
@@ -16,8 +13,8 @@ test("the feature map's own entries are well formed", () => {
 
 test("a client place the map does not name is reported", () => {
   const inventory = readInventory();
-  inventory.mobile.push("brand-new-screen");
-  assert.ok(findDrift(inventory).includes("Not in the feature map: mobile brand-new-screen"));
+  inventory.web.push("brand-new-screen");
+  assert.ok(findDrift(inventory).includes("Not in the feature map: web brand-new-screen"));
 });
 
 test("standalone page routes declared in a mapped array show up in the inventory", () => {
@@ -30,4 +27,10 @@ test("standalone page routes declared in a mapped array show up in the inventory
   ]) {
     assert.ok(routes.includes(route), `Missing ${route}`);
   }
+});
+
+test("removing the home route is drift even when the source directory exists", () => {
+  const inventory = readInventory();
+  inventory.web = inventory.web.filter((place) => place !== "/");
+  assert.ok(findDrift(inventory).some((problem) => problem.endsWith("web has no /")));
 });
