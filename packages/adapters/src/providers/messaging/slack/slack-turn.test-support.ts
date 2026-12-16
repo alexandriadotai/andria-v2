@@ -154,7 +154,20 @@ export async function replayWarehouseTurn(
       rawAction: "checkout_complete",
       attributionWindow: "7d_click",
     });
+    // An extra lookback day just after midnight keeps the start date but changes the end.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-07T23:59:00Z"));
+    const initial = { sources: ["posthog"], days: 6 };
+    expect(await invoke(SYNC_BRAND_WAREHOUSE_TOOL, initial)).toMatchObject({
+      errors: [],
+      skippedFresh: false,
+    });
+    expect(await invoke(SYNC_BRAND_WAREHOUSE_TOOL, initial)).toMatchObject({ skippedFresh: true });
+    vi.setSystemTime(new Date("2026-01-08T00:01:00Z"));
+    const rollover = await invoke(SYNC_BRAND_WAREHOUSE_TOOL, { ...initial, days: 7 });
+    expect(rollover).toMatchObject({ errors: [], skippedFresh: false, windowEnd: "2026-01-08" });
     const sync = await invoke(SYNC_BRAND_WAREHOUSE_TOOL, { force: true });
+    vi.useRealTimers();
     expect(sync).toMatchObject({ errors: [], skippedFresh: false });
     const result = await invoke(QUERY_BRAND_WAREHOUSE_TOOL, { sql });
     const { rows } = rowsSchema.parse(result);
@@ -254,6 +267,7 @@ export async function replayWarehouseTurn(
           inboundText,
           calls,
           presentation,
+          rollover,
           sync,
           sql,
           result,
@@ -264,6 +278,7 @@ export async function replayWarehouseTurn(
       ]);
     }
   } finally {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     await rm(temp, { recursive: true, force: true });

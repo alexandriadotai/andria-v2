@@ -13,6 +13,7 @@ import {
   runAsSystem,
   storedMessageBlocks,
 } from "@rakazo/db";
+import fc from "fast-check";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createArtifactStore } from "../storage/artifact-store-factory.js";
 import { storeMcpAppHtml } from "../storage/thread-artifacts.js";
@@ -160,6 +161,110 @@ describePostgres("a helper's widgets and cards in its parent chat (PostgreSQL)",
     items: [{ title: "Kettle", images: ["https://images.example.test/kettle.png"] }],
   };
   const chart: MessageBlock = { kind: "chart", name: "Results", spec: {}, data: [] };
+
+  it("joins only after the last returned card, including concurrent retries", async () => {
+    const outcome = fc.constantFrom("completed" as const, "failed" as const, "stopped" as const);
+    const schedule = fc.array(
+      fc.record({
+        status: outcome,
+        early: fc.boolean(),
+        batch: fc.integer({ min: 0, max: 3 }),
+        retry: fc.boolean(),
+      }),
+      { minLength: 1, maxLength: 5 },
+    );
+    await fc.assert(
+      fc.asyncProperty(schedule, async (steps) => {
+        const me = await provision("join");
+        const parent = randomUUID();
+        const siblings = [];
+        for (const step of steps) {
+          const h = await helper(me, me.threadId);
+          await post(me, h, [{ kind: "chart", name: h.run.id, spec: {}, data: [] }]);
+          await system.run.update({
+            where: { id: h.run.id },
+            data: {
+              delegatedFromRunId: parent,
+              status: step.early
+                ? step.status === "stopped"
+                  ? "cancelled"
+                  : step.status
+                : "running",
+            },
+          });
+          siblings.push({ ...step, run: h.run });
+        }
+        const returned = new Set<string>();
+        const contributors = siblings
+          .filter((s) => s.status !== "stopped")
+          .map((s) => s.run.id)
+          .sort();
+        for (const batch of [...new Set(steps.map((s) => s.batch))].sort()) {
+          const group = siblings.filter((s) => s.batch === batch);
+          for (const { run, early, status } of group) {
+            if (!early)
+              await system.run.update({
+                where: { id: run.id },
+                data: { status: status === "stopped" ? "cancelled" : status },
+              });
+          }
+          await Promise.all(
+            group.flatMap(({ run, status, retry }) => {
+              returned.add(run.id);
+              const settle = () =>
+                runAsSystem("join model", () =>
+                  returnHelperOutcome(
+                    {
+                      prisma: db.prisma,
+                      events: { notify: vi.fn(async () => undefined) },
+                    },
+                    run,
+                    { status, text: run.id },
+                  ),
+                );
+              return retry ? [settle(), settle()] : [settle()];
+            }),
+          );
+          const wakes = await system.run.findMany({
+            where: {
+              threadId: me.threadId,
+              delegatedFromRunId: { in: siblings.map((s) => s.run.id) },
+            },
+            include: { task: true },
+          });
+          const ready = returned.size === steps.length && contributors.length > 0;
+          expect(wakes).toHaveLength(ready ? 1 : 0);
+          if (!ready) continue;
+          const wake = wakes[0]!;
+          expect(contributors).toContain(wake.delegatedFromRunId);
+          for (const s of siblings)
+            expect(wake.task.prompt.split(s.run.id).length - 1).toBe(
+              s.status === "stopped" ? 0 : 1,
+            );
+          const replies = await system.message.findMany({ where: { runId: wake.id } });
+          expect(
+            replies
+              .flatMap((m) => storedMessageBlocks(m))
+              .flatMap((b) => (b.kind === "chart" ? [b.name] : []))
+              .sort(),
+          ).toEqual(contributors);
+        }
+      }),
+      {
+        seed: 2087,
+        numRuns: 20,
+        examples: [
+          [[{ status: "stopped", early: true, batch: 0, retry: true }]],
+          [
+            [
+              { status: "failed", early: false, batch: 0, retry: true },
+              { status: "stopped", early: true, batch: 1, retry: false },
+            ],
+          ],
+        ],
+      },
+    );
+  }, 60000);
 
   it("shows the parent chat its widgets, cards and latest page, never its private text", async () => {
     const me = await provision("helper-widgets");

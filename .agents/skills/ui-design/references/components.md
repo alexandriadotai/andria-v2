@@ -1,6 +1,6 @@
 # Components
 
-Web and Electron use shadcn/ui (style `base-nova`) on Base UI, vendored into
+Web uses shadcn/ui (style `base-nova`) on Base UI, vendored into
 `packages/ui-web/src/components/ui` from the official registry only:
 
 ```bash

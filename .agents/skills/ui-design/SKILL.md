@@ -1,6 +1,6 @@
 ---
 name: ui-design
-description: How Rakazo UI looks and how to check it. Use whenever you build or change UI on web, desktop or mobile, before calling it done, and whenever you look at a screenshot of your own UI.
+description: How Rakazo UI looks and how to check it. Use whenever you build or change UI on web, before calling it done, and whenever you look at a screenshot of your own UI.
 ---
 
 # Rakazo UI design
@@ -11,9 +11,7 @@ description: How Rakazo UI looks and how to check it. Use whenever you build or 
    explanation. Read first, edit second.
 2. **Monochrome.** Primary is ink. Colour means status (destructive, success, warning) or
    identity (a bot). Nothing else gets a hue.
-3. **One product, three surfaces.** Web and Electron share `packages/ui-web`. Mobile is
-   native-first and may diverge when the native pattern is better.
-4. **Tokens, not values.** Every colour is a semantic token, and controls take their height from
+3. **Tokens, not values.** Every colour is a semantic token, and controls take their height from
    the `size` prop.
 
 Before building, read what you need:
@@ -33,13 +31,6 @@ Observed in existing copy, not yet agreed with maintainers: sentence case, short
 states say what goes here and offer the one action that adds it; errors say what happened and
 what to do, without blame.
 
-## Mobile
-
-Native-first: Expo Router, Expo UI (SwiftUI, Liquid Glass), native sheets, menus, alerts,
-pickers and switches. Custom surfaces (thread, composer, avatars, cards) use `StyleSheet` with
-tokens from `apps/mobile/lib/appearance/appearance.ts`. System chrome uses `PlatformColor` via
-`lib/native/native.ts`.
-
 ## Declutter pass
 
 A screen that works can still be poor. The usual failure is noise: every capability visible at
@@ -49,7 +40,7 @@ the code.
 
 ### 1. Look at it
 
-Capture the screen in its common state (web E2E screenshot, simulator, emulator), in **both
+Capture the screen in its common state (web E2E screenshot), in **both
 themes**. Code review does not show noise; a screenshot does. Look at it as someone who opened
 it to do one thing.
 
@@ -89,9 +80,7 @@ in the screenshot: more than ink, gray, one accent and (rarely) one red is noise
 ### 5. Consistency of controls
 
 One kind of button per job. Do not mix floating pills, full-width filled buttons, tinted text
-rows and header buttons on one screen. On mobile, prefer the platform's places: header buttons
-for Save/Cancel/Edit and icons, list rows for navigation, native menus for choices, swipe or a
-menu for per-item actions.
+rows and header buttons on one screen.
 
 ### 6. Read it as a newcomer
 
