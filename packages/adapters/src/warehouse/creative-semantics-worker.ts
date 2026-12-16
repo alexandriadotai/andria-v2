@@ -180,14 +180,12 @@ export async function runBatchedCreativeClassification<TItem extends { assetKey:
       let batchMap = await classifyBatch(chunk, idx).catch(() => new Map<string, LlmCreativeClassification>());
       if (batchMap.size === 0 && retrySplitOnEmpty && chunk.length > 1) {
         const mid = Math.ceil(chunk.length / 2);
-        const [left, right] = await Promise.all([
-          classifyBatch(chunk.slice(0, mid), idx * 100 + 1).catch(
-            () => new Map<string, LlmCreativeClassification>(),
-          ),
-          classifyBatch(chunk.slice(mid), idx * 100 + 2).catch(
-            () => new Map<string, LlmCreativeClassification>(),
-          ),
-        ]);
+        const left = await classifyBatch(chunk.slice(0, mid), idx * 100 + 1).catch(
+          () => new Map<string, LlmCreativeClassification>(),
+        );
+        const right = await classifyBatch(chunk.slice(mid), idx * 100 + 2).catch(
+          () => new Map<string, LlmCreativeClassification>(),
+        );
         batchMap = new Map<string, LlmCreativeClassification>([...left, ...right]);
       } else if (batchMap.size < chunk.length && retrySplitOnEmpty) {
         const missing = chunk.filter((item) => !batchMap.has(item.assetKey));
