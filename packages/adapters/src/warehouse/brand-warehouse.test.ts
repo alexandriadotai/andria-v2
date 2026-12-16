@@ -15,8 +15,10 @@ import {
 } from "./brand-warehouse.js";
 import { evaluateCreativeEnrichment } from "@rakazo/core";
 import {
+  appendCreativeEnrichmentCheckpoint,
   buildZernioAsyncReportArgs,
   buildZernioInsightsQueryArgs,
+  loadCreativeEnrichmentCheckpoint,
   computeCoverageCompleteness,
   extractMetaActionBreakdown,
   extractNextCursor,
@@ -517,5 +519,125 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(png[1]).toBe(0x50);
     expect(png[2]).toBe(0x4e);
     expect(png[3]).toBe(0x47);
+  });
+
+  it("checkpoints completed enrichment batches durably and converges to 0 pending on resume after interruption", async () => {
+    const spaceId = "space-checkpoint-resume";
+    const items = Array.from({ length: 40 }, (_, i) => ({
+      assetKey: "ck_" + i,
+      adId: "ad_" + i,
+    }));
+
+    // Run 1: batch 0 succeeds and checkpoints; batch 1 aborts/fails
+    await runBatchedCreativeClassification(
+      items,
+      async (batch, batchIdx) => {
+        const out = new Map();
+        if (batchIdx === 0) {
+          for (const it of batch) {
+            out.set(it.assetKey, {
+              assetKey: it.assetKey,
+              angle: "Price & Value",
+              hook: "Save today",
+              format: "Video",
+              offer: "$199",
+              creator: "",
+              aspectRatio: "9x16",
+              confidence: 0.85,
+              evidenceQuote: "Save today",
+            });
+          }
+        }
+        return out;
+      },
+      {
+        batchSize: 20,
+        concurrency: 2,
+        retrySplitOnEmpty: false,
+        onBatchComplete: async (batchMap) => {
+          const recs = [...batchMap.entries()].map(([k, v]) => ({
+            assetKey: k,
+            adId: k,
+            creativeId: "",
+            angle: v.angle,
+            hook: v.hook,
+            format: "Video" as const,
+            offer: v.offer,
+            creator: "",
+            aspectRatio: "9x16" as const,
+            provenance: "multimodal_llm" as const,
+            confidence: v.confidence,
+            evidenceQuote: v.evidenceQuote,
+            contentFetched: false,
+            creativeTitle: "",
+            creativeBody: "",
+            enrichedAt: new Date().toISOString(),
+          }));
+          await appendCreativeEnrichmentCheckpoint(spaceId, recs, baseDir);
+        },
+      },
+    );
+
+    const afterInterrupt = await loadCreativeEnrichmentCheckpoint(spaceId, baseDir);
+    expect(afterInterrupt.size).toBe(20);
+
+    // Run 2 (resume): skip already-checkpointed keys and classify the remaining 20
+    const remaining = items.filter((it) => !afterInterrupt.has(it.assetKey));
+    expect(remaining).toHaveLength(20);
+    await runBatchedCreativeClassification(
+      remaining,
+      async (batch) => {
+        const out = new Map();
+        for (const it of batch) {
+          out.set(it.assetKey, {
+            assetKey: it.assetKey,
+            angle: "Preventive Testing",
+            hook: "Early detection",
+            format: "Static",
+            offer: "",
+            creator: "",
+            aspectRatio: "4x5",
+            confidence: 0.82,
+            evidenceQuote: "Early detection",
+          });
+        }
+        return out;
+      },
+      {
+        batchSize: 20,
+        concurrency: 2,
+        onBatchComplete: async (batchMap) => {
+          const recs = [...batchMap.entries()].map(([k, v]) => ({
+            assetKey: k,
+            adId: k,
+            creativeId: "",
+            angle: v.angle,
+            hook: v.hook,
+            format: "Static" as const,
+            offer: v.offer,
+            creator: "",
+            aspectRatio: "4x5" as const,
+            provenance: "multimodal_llm" as const,
+            confidence: v.confidence,
+            evidenceQuote: v.evidenceQuote,
+            contentFetched: false,
+            creativeTitle: "",
+            creativeBody: "",
+            enrichedAt: new Date().toISOString(),
+          }));
+          await appendCreativeEnrichmentCheckpoint(spaceId, recs, baseDir);
+        },
+      },
+    );
+
+    const converged = await loadCreativeEnrichmentCheckpoint(spaceId, baseDir);
+    expect(converged.size).toBe(40);
+    const evalC = evaluateCreativeEnrichment(
+      [...converged.values()].map((r) => ({ ...r, spend: 100 })),
+      { minEnrichedSpendPct: 0.95 },
+    );
+    expect(evalC.passed).toBe(true);
+    expect(evalC.pendingAdsCount).toBe(0);
+    expect(evalC.enrichedSpendPct).toBe(1);
   });
 });

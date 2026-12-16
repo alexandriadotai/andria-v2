@@ -189,7 +189,8 @@ export async function discoverBrandCanonicalAngles(
 export const DEFAULT_CREATIVE_ENRICH_BATCH_SIZE = 20;
 export const DEFAULT_CREATIVE_ENRICH_CONCURRENCY = 5;
 export const MAX_CREATIVE_ENRICH_SYNC_BATCH = 1050;
-export const DEFAULT_CREATIVE_ENRICH_BUDGET_MS = 120_000;
+export const DEFAULT_CREATIVE_ENRICH_SYNC_BUDGET_MS = 45_000;
+export const DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS = 600_000;
 
 export interface BatchedClassificationStats {
   totalItems: number;
@@ -217,6 +218,7 @@ export async function runBatchedCreativeClassification<TItem extends { assetKey:
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_CREATIVE_ENRICH_BATCH_SIZE);
   const concurrency = Math.max(1, options.concurrency ?? DEFAULT_CREATIVE_ENRICH_CONCURRENCY);
   const retrySplitOnEmpty = options.retrySplitOnEmpty ?? true;
+  const onBatchComplete = options.onBatchComplete;
 
   const chunks: TItem[][] = [];
   for (let i = 0; i < items.length; i += batchSize) {
@@ -249,8 +251,18 @@ export async function runBatchedCreativeClassification<TItem extends { assetKey:
           for (const [k, v] of retryMissing) batchMap.set(k, v);
         }
       }
-      if (batchMap.size === 0) failedBatches++;
-      for (const [k, v] of batchMap) results.set(k, v);
+      if (batchMap.size === 0) {
+        failedBatches++;
+      } else {
+        for (const [k, v] of batchMap) results.set(k, v);
+        if (onBatchComplete) {
+          try {
+            await onBatchComplete(batchMap, idx);
+          } catch {
+            // Checkpoint I/O failure must not abort in-flight classification
+          }
+        }
+      }
     }
   };
 
@@ -272,12 +284,20 @@ export async function classifyUniqueCreativesWithLlm(
   ctx: RunContext,
   items: Array<{ assetKey: string; asset: CreativeAssetInput }>,
   canonicalAngles: readonly BrandAngleOntologyEntry[] = [],
-  options: { batchSize?: number; concurrency?: number } = {},
+  options: {
+    batchSize?: number;
+    concurrency?: number;
+    budgetMs?: number;
+    onBatchComplete?: (
+      batchResults: Map<string, LlmCreativeClassification>,
+      batchIndex: number,
+    ) => Promise<void> | void;
+  } = {},
 ): Promise<Map<string, LlmCreativeClassification>> {
   if (items.length === 0) return new Map();
 
   const startedAt = Date.now();
-  const deadline = startedAt + DEFAULT_CREATIVE_ENRICH_BUDGET_MS;
+  const deadline = startedAt + (options.budgetMs ?? DEFAULT_CREATIVE_ENRICH_SYNC_BUDGET_MS);
   const [brandContext, preResolvedModel] = await Promise.all([
     loadBrandBrainContext(ctx),
     resolveFastBatchModel(ctx),

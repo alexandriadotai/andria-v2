@@ -23,8 +23,12 @@ import {
   saveCanonicalAngles,
   submitOntologyProposal,
 } from "./brand-ontology-store.js";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import {
   classifyUniqueCreativesWithLlm,
+  DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS,
+  DEFAULT_CREATIVE_ENRICH_SYNC_BUDGET_MS,
   discoverBrandCanonicalAngles,
   MAX_CREATIVE_ENRICH_SYNC_BATCH,
 } from "./creative-semantics-worker.js";
@@ -35,6 +39,7 @@ import {
   type BrandTableManifestEntry,
   getBrandWarehouseManifest,
   queryBrandWarehouseSql,
+  resolveBrandWarehouseDir,
   writeBrandParquetTable,
 } from "./brand-warehouse.js";
 
@@ -453,6 +458,52 @@ export function extractNextCursor(raw: unknown): string {
   return "";
 }
 
+const CREATIVE_CHECKPOINT_FILE = "creative_enrichments_checkpoint.jsonl";
+const activeCreativeBackfillSpaces = new Set<string>();
+
+export async function appendCreativeEnrichmentCheckpoint(
+  spaceId: string,
+  records: readonly CreativeEnrichmentRecord[],
+  baseDir?: string,
+): Promise<void> {
+  const nonPending = records.filter(
+    (r) => r.provenance === "multimodal_llm" || r.provenance === "brand_ontology_override",
+  );
+  if (nonPending.length === 0) return;
+  const dir = resolveBrandWarehouseDir(spaceId, baseDir);
+  await mkdir(dir, { recursive: true });
+  const lines = nonPending.map((r) => JSON.stringify(r)).join("\n") + "\n";
+  await appendFile(path.join(dir, CREATIVE_CHECKPOINT_FILE), lines, "utf8");
+}
+
+export async function loadCreativeEnrichmentCheckpoint(
+  spaceId: string,
+  baseDir?: string,
+): Promise<Map<string, CreativeEnrichmentRecord>> {
+  const out = new Map<string, CreativeEnrichmentRecord>();
+  try {
+    const raw = await readFile(
+      path.join(resolveBrandWarehouseDir(spaceId, baseDir), CREATIVE_CHECKPOINT_FILE),
+      "utf8",
+    );
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const rec = JSON.parse(trimmed) as CreativeEnrichmentRecord;
+        if (rec && typeof rec.assetKey === "string" && rec.assetKey.trim()) {
+          out.set(rec.assetKey.trim(), rec);
+        }
+      } catch {
+        // Ignore truncated trailing line after an abrupt crash
+      }
+    }
+  } catch {
+    // No checkpoint file yet
+  }
+  return out;
+}
+
 async function loadExistingCreativeEnrichmentCache(
   spaceId: string,
 ): Promise<Map<string, CreativeEnrichmentRecord>> {
@@ -492,6 +543,19 @@ async function loadExistingCreativeEnrichmentCache(
     }
   } catch {
     // Table does not exist yet on first cold sync
+  }
+  // Merge durable JSONL batch checkpoints written during any prior sync or interrupted backfill
+  const checkpoint = await loadCreativeEnrichmentCheckpoint(spaceId);
+  for (const [k, rec] of checkpoint.entries()) {
+    const existing = cache.get(k);
+    if (
+      !existing ||
+      existing.provenance === "pending_enrichment" ||
+      existing.provenance === "untagged" ||
+      rec.provenance === "brand_ontology_override"
+    ) {
+      cache.set(k, rec);
+    }
   }
   return cache;
 }
@@ -1837,18 +1901,39 @@ async function syncZernioMetaToWarehouse(
       batchPool = selectUnenrichedUniqueAssets(creativeInputs, classifiedKeys).uniqueAssets;
     }
   }
-  // Classify ALL unseen unique creative assets in parallel batches (up to MAX_CREATIVE_ENRICH_SYNC_BATCH per sync)
-  // strictly against the locked BrandOntology taxonomy (zero regex!), persisting every result durably.
+  const closedOntology = {
+    primaryConversionAction: governedMetaAction,
+    canonicalAngles: brandOntology.canonicalAngles,
+  };
+  const assetByKey = new Map<string, CreativeAssetInput>();
+  for (const item of batchPool) assetByKey.set(item.assetKey, item.asset);
+
+  // Bounded fast synchronous pass (checkpointing every completed batch to disk immediately)
+  // so Slack stays fast while durable background backfill drains any remaining unseen assets to 0 pending.
   const immediateBatch = batchPool.slice(0, MAX_CREATIVE_ENRICH_SYNC_BATCH);
   const llmResults = await classifyUniqueCreativesWithLlm(
     ctx,
     immediateBatch,
     brandOntology.canonicalAngles,
+    {
+      budgetMs: DEFAULT_CREATIVE_ENRICH_SYNC_BUDGET_MS,
+      onBatchComplete: async (batchMap) => {
+        const recs: CreativeEnrichmentRecord[] = [];
+        for (const [k, llm] of batchMap.entries()) {
+          const asset = assetByKey.get(k);
+          if (!asset) continue;
+          recs.push(
+            enrichCreativeAsset(asset, {
+              llmClassification: llm,
+              ontology: closedOntology,
+              nowIso,
+            }),
+          );
+        }
+        await appendCreativeEnrichmentCheckpoint(spaceId, recs);
+      },
+    },
   );
-  const closedOntology = {
-    primaryConversionAction: governedMetaAction,
-    canonicalAngles: brandOntology.canonicalAngles,
-  };
   for (const { assetKey, asset } of batchPool) {
     enrichmentCache.set(
       assetKey,
@@ -1859,6 +1944,13 @@ async function syncZernioMetaToWarehouse(
       }),
     );
   }
+  const remainingForBackground = batchPool.filter(({ assetKey }) => {
+    const rec = enrichmentCache.get(assetKey);
+    return (
+      !rec ||
+      (rec.provenance !== "multimodal_llm" && rec.provenance !== "brand_ontology_override")
+    );
+  });
 
   const evalCRecords: Array<CreativeEnrichmentRecord & { spend?: number }> = [];
   const adActionRows: Array<Record<string, unknown>> = [];
@@ -2205,7 +2297,124 @@ async function syncZernioMetaToWarehouse(
       }),
     );
   }
-  return Promise.all(writes);
+  const written = await Promise.all(writes);
+
+  // Durable background drain: if the bounded synchronous pass left pending assets, keep classifying
+  // in parallel batches with per-batch JSONL checkpointing and rewrite Parquet when done.
+  if (remainingForBackground.length > 0 && !activeCreativeBackfillSpaces.has(spaceId)) {
+    activeCreativeBackfillSpaces.add(spaceId);
+    const bgAssetByKey = new Map(assetByKey);
+    const bgCache = new Map(enrichmentCache);
+    const bgAdRows = adRows.map((row) => ({ ...row }));
+    const bgCanonicalAngles = [...brandOntology.canonicalAngles];
+    void (async () => {
+      try {
+        const bgResults = await classifyUniqueCreativesWithLlm(
+          ctx,
+          remainingForBackground,
+          bgCanonicalAngles,
+          {
+            budgetMs: DEFAULT_CREATIVE_ENRICH_BACKGROUND_BUDGET_MS,
+            onBatchComplete: async (batchMap) => {
+              const recs: CreativeEnrichmentRecord[] = [];
+              const batchIso = new Date().toISOString();
+              for (const [k, llm] of batchMap.entries()) {
+                const asset = bgAssetByKey.get(k);
+                if (!asset) continue;
+                const rec = enrichCreativeAsset(asset, {
+                  llmClassification: llm,
+                  ontology: closedOntology,
+                  nowIso: batchIso,
+                });
+                bgCache.set(k, rec);
+                recs.push(rec);
+              }
+              await appendCreativeEnrichmentCheckpoint(spaceId, recs);
+            },
+          },
+        );
+        if (bgResults.size > 0) {
+          const doneIso = new Date().toISOString();
+          for (const { assetKey, asset } of remainingForBackground) {
+            const llm = bgResults.get(assetKey);
+            if (!llm) continue;
+            bgCache.set(
+              assetKey,
+              enrichCreativeAsset(asset, {
+                llmClassification: llm,
+                ontology: closedOntology,
+                nowIso: doneIso,
+              }),
+            );
+          }
+          for (const row of bgAdRows) {
+            const rec = bgCache.get(String(row.asset_key ?? ""));
+            if (!rec) continue;
+            row.angle = rec.angle;
+            row.hook = rec.hook;
+            row.format = rec.format;
+            row.offer = rec.offer;
+            row.creator = rec.creator;
+            row.angle_source = rec.provenance;
+            row.angle_confidence = rec.confidence;
+            row.evidence_quote = rec.evidenceQuote;
+          }
+          const updatedEnrichRows = [...bgCache.values()].map((e) => ({
+            asset_key: e.assetKey,
+            ad_id: e.adId,
+            creative_id: e.creativeId,
+            angle: e.angle,
+            hook: e.hook,
+            format: e.format,
+            offer: e.offer,
+            creator: e.creator,
+            aspect_ratio: e.aspectRatio,
+            provenance: e.provenance,
+            confidence: e.confidence,
+            evidence_quote: e.evidenceQuote,
+            content_fetched: e.contentFetched,
+            creative_title: e.creativeTitle,
+            creative_body: e.creativeBody,
+            enriched_at: e.enrichedAt,
+          }));
+          await Promise.all([
+            writeBrandParquetTable({
+              spaceId,
+              source: "meta",
+              table: "creative_enrichments",
+              rows: updatedEnrichRows,
+              windowStart,
+              windowEnd,
+            }),
+            writeBrandParquetTable({
+              spaceId,
+              source: "meta",
+              table: "ad_insights",
+              rows: bgAdRows,
+              windowStart,
+              windowEnd,
+              ontologyMetricSignature: metaMetricSignature,
+            }),
+          ]);
+        }
+        getLogger().info("brand_warehouse.creative_backfill_completed", {
+          spaceId,
+          requested: remainingForBackground.length,
+          classified: bgResults.size,
+          remainingPending: Math.max(0, remainingForBackground.length - bgResults.size),
+        });
+      } catch (err) {
+        getLogger().warn("brand_warehouse.creative_backfill_failed", {
+          spaceId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        activeCreativeBackfillSpaces.delete(spaceId);
+      }
+    })();
+  }
+
+  return written;
 }
 
 export async function syncBrandWarehouse(
