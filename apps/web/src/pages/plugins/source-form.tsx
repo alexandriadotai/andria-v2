@@ -21,7 +21,7 @@ import { ViewTitle } from "./parts";
 export type SourceKind = "mcp" | "api" | "graphql";
 
 /** How a custom source authenticates. OAuth is a remote MCP server's browser sign-in. */
-export type SourceAuth = "none" | "bearer" | "header" | "oauth";
+type SourceAuth = "none" | "bearer" | "header" | "oauth";
 
 export type SourceForm = ReturnType<typeof useSourceForm>;
 

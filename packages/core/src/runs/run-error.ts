@@ -322,7 +322,7 @@ function isOutputLimitParam(value: unknown): boolean {
   return typeof value === "string" && /^max_(?:completion_|output_)?tokens$/.test(value);
 }
 
-export type RunErrorRecovery = "connection" | "model" | "plan";
+type RunErrorRecovery = "connection" | "model" | "plan";
 
 /**
  * Whether a failed reply the server allows to run again should offer that. A failure with a fix

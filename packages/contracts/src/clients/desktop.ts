@@ -41,14 +41,14 @@ export interface RakazoDesktopOAuthCallback {
 }
 
 /** A single sign-on attempt the desktop app started: the nonce names it, the challenge rides on its return link. */
-export interface RakazoDesktopSsoAttempt {
+interface RakazoDesktopSsoAttempt {
   nonce: string;
   /** Hash of the verifier the app keeps, which alone can swap the code the return carries. */
   challenge: string;
 }
 
 /** Where a single sign-in the app started in the browser ended: an app page, `error` included. */
-export interface RakazoDesktopSsoResult {
+interface RakazoDesktopSsoResult {
   nonce: string;
   /** Same origin as the page that started the sign-in. */
   url: string;
@@ -68,7 +68,7 @@ export interface RakazoDesktopMcpOAuthCallback {
   state: string;
 }
 
-export interface RakazoDesktopDevice {
+interface RakazoDesktopDevice {
   /** Null until paired. */
   deviceId: string | null;
   name: string;
@@ -294,16 +294,16 @@ export interface RakazoDesktop {
  * How the desktop app was pointed at a Rakazo server during first-run setup.
  * `new` is the Docker Compose stack this app installs and runs on the same computer.
  */
-export type DesktopInstanceMode = "new" | "existing";
+type DesktopInstanceMode = "new" | "existing";
 
-export interface DesktopSetup {
+interface DesktopSetup {
   mode: DesktopInstanceMode;
   serverUrl: string;
   /** Sent with every request to an existing server, such as an access proxy's credentials. */
   headers?: Record<string, string>;
 }
 
-export interface DesktopSetupState {
+interface DesktopSetupState {
   defaultLocalUrl: string;
   /** Hosted Rakazo origin, saved as an `existing` server when chosen. */
   cloudUrl: string;
@@ -312,7 +312,7 @@ export interface DesktopSetupState {
   error?: string;
 }
 
-export interface DesktopReachability {
+interface DesktopReachability {
   ok: boolean;
   /** HTTP status when the server answered, absent when it could not be reached. */
   status?: number;
@@ -331,7 +331,7 @@ export interface DesktopStackProbeResponse {
  * `docker-missing` and `docker-not-running` wait for the person to act; `ready` and
  * `failed` are terminal until the next start.
  */
-export type DesktopLocalStackPhase =
+type DesktopLocalStackPhase =
   | "idle"
   | "checking-docker"
   | "docker-missing"
@@ -343,7 +343,7 @@ export type DesktopLocalStackPhase =
   | "ready"
   | "failed";
 
-export interface DesktopLocalStackState {
+interface DesktopLocalStackState {
   phase: DesktopLocalStackPhase;
   /** One actionable sentence; null while the stack is progressing normally. */
   message: string | null;
@@ -358,13 +358,13 @@ export interface DesktopLocalStackState {
 }
 
 /** The official Docker download for this platform (an installer, or Linux install docs). */
-export type DesktopSetupLink = "docker-download";
+type DesktopSetupLink = "docker-download";
 
 /**
  * Bridge exposed only to the first-run setup window. The app window keeps the
  * narrower `rakazoDesktop` bridge so a connected server can never re-point the app.
  */
-export interface RakazoSetup {
+interface RakazoSetup {
   /** Used only to reserve space for native window controls in the local setup UI. */
   platform: string;
   /** False where the app cannot run its own server, so setup offers only a remote one. */

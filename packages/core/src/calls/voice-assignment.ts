@@ -44,6 +44,6 @@ function noveltyKey(voice: { identifier: string; name?: string }): string {
   return leaf.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-export function isNoveltyVoice(voice: { identifier: string; name?: string }): boolean {
+function isNoveltyVoice(voice: { identifier: string; name?: string }): boolean {
   return NOVELTY_VOICE_NAMES.has(noveltyKey(voice));
 }

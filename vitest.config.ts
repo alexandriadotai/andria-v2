@@ -92,13 +92,6 @@ export default defineConfig({
         ),
       },
       {
-        // A native keychain; tests get an in-memory one.
-        find: /^expo-secure-store$/,
-        replacement: fileURLToPath(
-          new URL("./packages/testkit/src/expo-secure-store.ts", import.meta.url),
-        ),
-      },
-      {
         // Native navigation; tests get a focused screen with fake router calls.
         find: /^expo-router$/,
         replacement: fileURLToPath(

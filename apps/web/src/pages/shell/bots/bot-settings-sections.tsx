@@ -23,7 +23,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { ChatModelPicker } from "../chat/chat-model-picker";
 
-export function ComputerModePicker({
+function ComputerModePicker({
   value,
   onChange,
 }: {

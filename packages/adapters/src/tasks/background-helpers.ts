@@ -390,7 +390,11 @@ export async function returnHelperOutcome(
           })
         : null;
     const parentRunId = currentHelperMeta?.delegatedFromRunId ?? null;
-    if (parentRunId && typeof tx.run.count === "function" && typeof tx.run.findMany === "function") {
+    if (
+      parentRunId &&
+      typeof tx.run.count === "function" &&
+      typeof tx.run.findMany === "function"
+    ) {
       const pendingSiblings = await tx.run.count({
         where: {
           delegatedFromRunId: parentRunId,
@@ -426,9 +430,7 @@ export async function returnHelperOutcome(
         for (const sCard of siblingCards) {
           const sBlock = storedMessageBlocks(sCard).find(
             (b): b is HelperBlock =>
-              b.kind === "subagent" &&
-              b.status !== "running" &&
-              sBlockResultValid(b),
+              b.kind === "subagent" && b.status !== "running" && sBlockResultValid(b),
           );
           if (sBlock) {
             const sibRunId = siblingRunByMsgId.get(sCard.id);
@@ -448,7 +450,9 @@ export async function returnHelperOutcome(
         if (combinedPrompt) parts.push(combinedPrompt);
         if (parts.length > 1) {
           combinedPrompt = [
-            "All " + parts.length + " parallel subagents finished. Combine their results into ONE complete, structured final answer (with [CHART:{...}], Markdown table, and [ACTION_BUTTONS:{...}] where applicable):",
+            "All " +
+              parts.length +
+              " parallel subagents finished. Combine their results into ONE complete, structured final answer (with [CHART:{...}], Markdown table, and [ACTION_BUTTONS:{...}] where applicable):",
             ...parts,
           ].join("\n\n");
         } else if (parts.length === 1) {

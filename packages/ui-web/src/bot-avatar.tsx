@@ -79,7 +79,7 @@ export function defaultBotAvatarValue(rawColor: string): string {
   return DEFAULT_BOT_AVATAR_COLOR;
 }
 
-export interface BotAvatarProps {
+interface BotAvatarProps {
   color: string;
   avatarSet?: BotAvatarSet;
   activity?: LogoAvatarActivity;

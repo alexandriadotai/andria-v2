@@ -10,7 +10,7 @@
  * 4. Grades dimensional answers via deterministic Eval-E and Eval-A gates.
  */
 
-export type EnrichmentProvenance = "named" | "inferred" | "unclassified";
+type EnrichmentProvenance = "named" | "inferred" | "unclassified";
 
 export interface BrandDimensionRule {
   dimension: string;
@@ -19,7 +19,7 @@ export interface BrandDimensionRule {
   contentPatterns: RegExp[];
 }
 
-export interface EntityContentPayload {
+interface EntityContentPayload {
   title?: string;
   body?: string;
   cta?: string;
@@ -38,7 +38,7 @@ export interface RawConnectorEntity {
   content?: EntityContentPayload;
 }
 
-export interface ParsedNamingTokens {
+interface ParsedNamingTokens {
   tokens: string[];
   format: string;
   subDimension: string;
@@ -46,7 +46,7 @@ export interface ParsedNamingTokens {
   matchedPrimary?: string;
 }
 
-export interface EnrichedEntityRecord extends RawConnectorEntity {
+interface EnrichedEntityRecord extends RawConnectorEntity {
   primaryValue: string;
   subDimension: string;
   format: string;
@@ -55,7 +55,7 @@ export interface EnrichedEntityRecord extends RawConnectorEntity {
   evidence: string;
 }
 
-export interface DimensionalBucketSummary {
+interface DimensionalBucketSummary {
   value: string;
   spend: number;
   spendSharePct: number;
@@ -74,7 +74,7 @@ export interface DimensionalBucketSummary {
   sampleConfidence: "high" | "medium" | "low";
 }
 
-export interface DimensionalRollup {
+interface DimensionalRollup {
   totalSpend: number;
   coveredSpend: number;
   coveragePct: number;
@@ -85,7 +85,7 @@ export interface DimensionalRollup {
   buckets: DimensionalBucketSummary[];
 }
 
-export interface EvalEResult {
+interface EvalEResult {
   score: number;
   maxScore: 10;
   passed: boolean;
@@ -99,19 +99,31 @@ export interface EvalEResult {
   };
 }
 
-export interface EvalAResult {
+interface EvalAResult {
   passed: boolean;
   violations: string[];
 }
 
 const FORMAT_PATTERNS: Array<{ format: string; re: RegExp }> = [
-  { format: "Static", re: /(?:^|[\s_|/\-–—·:])(static|img|image|graphic|carousel|banner|meme)(?=$|[\s_|/\-–—·:])/i },
-  { format: "Whitelist / Creator", re: /(?:^|[\s_|/\-–—·:])(whitelist|wl|creator|ugc|influencer|trybe|spark)(?=$|[\s_|/\-–—·:])/i },
-  { format: "Founder / Authority", re: /(?:^|[\s_|/\-–—·:])(founder|ceo|md|doctor|clinician|doc|expert|podcast)(?=$|[\s_|/\-–—·:])/i },
-  { format: "Video", re: /(?:^|[\s_|/\-–—·:])(video|vid|reel|tiktok|vsl|motion|hook)(?=$|[\s_|/\-–—·:])/i },
+  {
+    format: "Static",
+    re: /(?:^|[\s_|/\-–—·:])(static|img|image|graphic|carousel|banner|meme)(?=$|[\s_|/\-–—·:])/i,
+  },
+  {
+    format: "Whitelist / Creator",
+    re: /(?:^|[\s_|/\-–—·:])(whitelist|wl|creator|ugc|influencer|trybe|spark)(?=$|[\s_|/\-–—·:])/i,
+  },
+  {
+    format: "Founder / Authority",
+    re: /(?:^|[\s_|/\-–—·:])(founder|ceo|md|doctor|clinician|doc|expert|podcast)(?=$|[\s_|/\-–—·:])/i,
+  },
+  {
+    format: "Video",
+    re: /(?:^|[\s_|/\-–—·:])(video|vid|reel|tiktok|vsl|motion|hook)(?=$|[\s_|/\-–—·:])/i,
+  },
 ];
 
-export function splitNamingTokens(name: string): string[] {
+function splitNamingTokens(name: string): string[] {
   return name
     .split(/[\s_|/\-–—·:]+/)
     .map((t) => t.trim())
@@ -121,10 +133,7 @@ export function splitNamingTokens(name: string): string[] {
 /**
  * Parse structured tokens from any 3rd-party entity name (ad_name, utm_campaign, page_path).
  */
-export function parseEntityNamingTokens(
-  name: string,
-  rules: BrandDimensionRule[],
-): ParsedNamingTokens {
+function parseEntityNamingTokens(name: string, rules: BrandDimensionRule[]): ParsedNamingTokens {
   const tokens = splitNamingTokens(name);
   let format = "Mixed";
   for (const fp of FORMAT_PATTERNS) {
@@ -321,7 +330,8 @@ export function computeDimensionalRollup(
       subSpend.set(e.subDimension, (subSpend.get(e.subDimension) ?? 0) + e.spend);
       fmtSpend.set(e.format, (fmtSpend.get(e.format) ?? 0) + e.spend);
     }
-    const topSubDimension = [...subSpend.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "General";
+    const topSubDimension =
+      [...subSpend.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "General";
     const topFormat = [...fmtSpend.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Mixed";
 
     const namedCount = items.filter((e) => e.provenance === "named").length;
@@ -375,13 +385,17 @@ export function evaluateEnrichedRollup(
   // 1. Population coverage (>= 95%)
   const populationCoverage = rollup.coveragePct >= 0.95 ? 2 : rollup.coveragePct >= 0.8 ? 1 : 0;
   if (rollup.coveragePct < 0.8) {
-    hardFails.push(`Silent sample truncation: only ${Math.round(rollup.coveragePct * 100)}% of active spend covered.`);
+    hardFails.push(
+      `Silent sample truncation: only ${Math.round(rollup.coveragePct * 100)}% of active spend covered.`,
+    );
   }
 
   // 2. Enrichment honesty: Untagged is a valid spend category once available naming + content
   // have been inspected. Only penalize/hard-fail when content exists but was never inspected.
   const skippedContentInspection =
-    options.contentEndpointAvailable && options.contentInspected === false && rollup.untaggedSpendPct > 0.15;
+    options.contentEndpointAvailable &&
+    options.contentInspected === false &&
+    rollup.untaggedSpendPct > 0.15;
   const enrichmentResolution = skippedContentInspection ? 0 : 2;
   if (skippedContentInspection) {
     hardFails.push(
@@ -396,7 +410,9 @@ export function evaluateEnrichedRollup(
   const subDimensionNuance = hasNuance ? 2 : rollup.buckets.length > 0 ? 1 : 0;
 
   // 4. Hit rate & sample-size rigor
-  const hasHitRate = rollup.buckets.every((b) => b.testedCount > 0 && b.sampleConfidence !== undefined);
+  const hasHitRate = rollup.buckets.every(
+    (b) => b.testedCount > 0 && b.sampleConfidence !== undefined,
+  );
   const hitRateAndSampleRigor = hasHitRate ? 2 : 0;
 
   // 5. Prior-period baseline & $0-conv waste visibility

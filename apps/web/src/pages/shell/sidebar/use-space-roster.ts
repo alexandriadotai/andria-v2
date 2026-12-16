@@ -370,7 +370,7 @@ export function useSpaceRoster({
   };
 }
 
-export type SpaceRoster = ReturnType<typeof useSpaceRoster>;
+type SpaceRoster = ReturnType<typeof useSpaceRoster>;
 
 /**
  * Loads the space's bootstrap, keeps the roster current, and saves what the shell showed so a

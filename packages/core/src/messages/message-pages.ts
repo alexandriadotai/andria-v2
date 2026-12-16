@@ -84,7 +84,7 @@ export function prependThreadHistoryPage<
   };
 }
 
-export interface ThreadWindow<TSnapshot> {
+interface ThreadWindow<TSnapshot> {
   snapshot: TSnapshot;
   /**
    * Newest seq read contiguously from the opened page. Newer messages in the snapshot come from

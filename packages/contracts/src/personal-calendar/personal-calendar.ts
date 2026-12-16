@@ -23,7 +23,7 @@ export const CalendarRef = z.strictObject({
   accountId: key,
   calendarId: key,
 });
-export const CalendarInfo = CalendarRef.extend({
+const CalendarInfo = CalendarRef.extend({
   name: label,
   accountName: label,
   writable: z.boolean(),
@@ -147,8 +147,8 @@ export const CalendarResults = {
   complete_reminder: z.object({ id: key, list: ReminderList }),
 };
 export type CalendarRef = z.infer<typeof CalendarRef>;
-export type CalendarInfo = z.infer<typeof CalendarInfo>;
-export type CalendarEvent = z.infer<typeof Occurrence>;
+type CalendarInfo = z.infer<typeof CalendarInfo>;
+type CalendarEvent = z.infer<typeof Occurrence>;
 
 export const CalendarFailure = z.object({
   status: z.enum(["denied", "cancelled", "unavailable", "unsupported", "expired", "uncertain"]),

@@ -8,7 +8,7 @@ import {
 import { sliceWellFormed } from "./slice-well-formed.js";
 
 /** The exact query the server receives after trimming and safely cutting the raw input. */
-export function normalizeSpaceSearchQuery(query: string): string {
+function normalizeSpaceSearchQuery(query: string): string {
   return sliceWellFormed(query.trim(), SEARCH_QUERY_MAX_LENGTH);
 }
 

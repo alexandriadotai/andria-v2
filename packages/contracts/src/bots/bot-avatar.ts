@@ -110,7 +110,7 @@ export function isBotAvatarFileUrl(value: string): boolean {
   return AVATAR_FILE_URL.test(value);
 }
 
-export type ParsedBotAvatar =
+type ParsedBotAvatar =
   | { kind: "image"; imageUrl: string }
   | { kind: "shape"; color: string; shapeIndex: number }
   | { kind: "color"; color: string }

@@ -36,7 +36,7 @@ function readNavigatorLanguage(
   return typeof first === "string" && first ? first : null;
 }
 
-export type ResolveUiLocaleOptions = {
+type ResolveUiLocaleOptions = {
   stored?: string | null;
   envDefault?: string | null;
   navigatorLanguage?: string | null;

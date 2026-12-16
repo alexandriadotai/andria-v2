@@ -7,10 +7,10 @@ import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.
 import { teamChatTools } from "../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
 import { routineItemsTool } from "../routines/items/routine-items.tool-definition.js";
+import { brandWarehouseTools } from "../warehouse/brand-warehouse.tool-definition.js";
 import { collectionToolDefinitions } from "./builtin-collections.tool-definition.js";
 import { computerTools } from "./builtin-computer.tool-definition.js";
 import { conversationTools } from "./builtin-conversation.tool-definition.js";
-import { brandWarehouseTools } from "../warehouse/brand-warehouse.tool-definition.js";
 import { fleetTools } from "./builtin-fleet.tool-definition.js";
 import { memoryTools } from "./builtin-memory.tool-definition.js";
 import { serviceTools } from "./builtin-services.tool-definition.js";

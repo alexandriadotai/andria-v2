@@ -35,7 +35,7 @@ const BUSY_MESSAGE = "Local computer is busy. Try again shortly.";
 const NOT_ALLOWED_MESSAGE =
   'Not allowed on this computer. In the desktop app, open Settings → Computers and turn on "Let bots use this computer".';
 
-export interface UserDeviceClientOptions {
+interface UserDeviceClientOptions {
   serverUrl: string;
   /** Configured access-proxy authentication for this destination, refreshed on reconnect. */
   serverHeaders?: (url: string) => Record<string, string>;

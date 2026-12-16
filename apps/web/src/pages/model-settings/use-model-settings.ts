@@ -35,7 +35,7 @@ import { useModelConnectionForm } from "./use-model-connection-form";
 const NO_CATALOG: ModelCatalogEntry[] = [];
 const NO_CREDENTIALS: never[] = [];
 
-export type ModelConnectIntent = {
+type ModelConnectIntent = {
   /** False keeps the current main model; the connection is for a fallback or another role. */
   makeDefault: boolean;
   onConnected?: (choice: {

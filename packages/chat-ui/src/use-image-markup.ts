@@ -10,7 +10,7 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { useEffect, useRef, useState } from "react";
 
 /** The picture being marked up and where it is shown. */
-export type ImageMarkupSource = {
+type ImageMarkupSource = {
   target: { botId: string } | { groupId: string };
   artifactId: string;
   /** The chat the picture is shown in. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enrichCreativeAsset } from "../enrichment/creative-enrichment.js";
+import type { MultiConnectorBrandOntology } from "./brand-ontology.js";
 import {
   computeOntologyMetricSignature,
   createEmptyBrandOntology,
@@ -7,7 +8,6 @@ import {
   reconcileBrandOntology,
   resolveGovernedActionValue,
   setGovernedMetricDefinition,
-  type MultiConnectorBrandOntology,
 } from "./brand-ontology.js";
 
 describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
@@ -32,7 +32,11 @@ describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
           role: "ad_channel",
           proposedAt: "2026-12-16T00:00:00.000Z",
           conversionCandidates: [
-            { rawAction: "offsite_conversion.fb_pixel_custom", totalCount: 5200, isCatchAllBucket: true },
+            {
+              rawAction: "offsite_conversion.fb_pixel_custom",
+              totalCount: 5200,
+              isCatchAllBucket: true,
+            },
             { rawAction: "offsite_conversion.custom.222222222222222", totalCount: 3000 },
             { rawAction: "offsite_conversion.custom.111111111111111", totalCount: 650 },
           ],

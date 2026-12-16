@@ -34,14 +34,14 @@ export const SCREEN_RECONNECT_PROBE_MS = 1_000;
 export const SCREEN_RECONNECT_WAIT_MS = 15_000;
 
 /** The states a framed screen page reports about its connection. */
-export const SCREEN_PAGE_STATES = [
+const SCREEN_PAGE_STATES = [
   "loading",
   "connecting",
   "connected",
   "failed",
   "disconnected",
 ] as const;
-export type ScreenPageState = (typeof SCREEN_PAGE_STATES)[number];
+type ScreenPageState = (typeof SCREEN_PAGE_STATES)[number];
 
 export type ScreenReconnect = {
   /** A new page load: only a drop after this load connected can reconnect by itself. */

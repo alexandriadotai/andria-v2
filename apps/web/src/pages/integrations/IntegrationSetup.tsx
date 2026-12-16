@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
-import { Button, OptionSelect, Spinner } from "@rakazo/ui-web";
+import { Button, OptionSelect, Spinner, toast } from "@rakazo/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { IntegrationSetup } from "../../components/integrations/IntegrationSetup";
@@ -51,34 +51,37 @@ export function IntegrationSetupPage() {
         ) : null}
         {ready ? (
           <>
-          <IntegrationSetup
-            botId={botId || undefined}
-            onDone={() => navigate(bots.length ? "/app" : "/onboarding")}
-          />
-          {botId ? (
-            <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
-              <div className="text-sm text-muted-foreground">
-                {t`Finished connecting apps? Run the parallel Onboarding Swarm to enrich your brand ontology.`}
+            <IntegrationSetup
+              botId={botId || undefined}
+              onDone={() => navigate(bots.length ? "/app" : "/onboarding")}
+            />
+            {botId ? (
+              <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
+                <div className="text-body-sm text-muted-foreground">
+                  {t`Finished connecting apps? Run the parallel Onboarding Swarm to enrich your brand ontology.`}
+                </div>
+                <Button
+                  variant="secondary"
+                  disabled={startingSwarm}
+                  onClick={() => {
+                    setStartingSwarm(true);
+                    void rpc.threads
+                      .send({
+                        botId,
+                        clientNonce: crypto.randomUUID(),
+                        text: "Run the parallel Day-0 Onboarding Agent Swarm across all connected read-only tools (Gmail, Google Drive, PostHog, Notion) using run_subagent, enrich our brand ontology page with concrete citations, and summarize what changed.",
+                      })
+                      .then(() => navigate(`/app/${botId}`))
+                      .catch(() => {
+                        setStartingSwarm(false);
+                        toast.error(t`Could not send`);
+                      });
+                  }}
+                >
+                  {startingSwarm ? t`Starting…` : t`Run Onboarding Swarm`}
+                </Button>
               </div>
-              <Button
-                variant="secondary"
-                disabled={startingSwarm}
-                onClick={() => {
-                  setStartingSwarm(true);
-                  void rpc.messages
-                    .send({
-                      botId,
-                      content:
-                        "Run the parallel Day-0 Onboarding Agent Swarm across all connected read-only tools (Gmail, Google Drive, PostHog, Notion) using run_subagent, enrich our brand ontology page with concrete citations, and summarize what changed.",
-                    })
-                    .catch(() => undefined)
-                    .finally(() => navigate(`/app/${botId}`));
-                }}
-              >
-                {startingSwarm ? t`Starting…` : t`Run Onboarding Swarm`}
-              </Button>
-            </div>
-          ) : null}
+            ) : null}
           </>
         ) : (
           <p>

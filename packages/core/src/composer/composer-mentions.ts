@@ -45,7 +45,7 @@ export type MentionPickerRoutine = {
   botId: string;
   botName?: string;
 };
-export type MentionPickerConnector = {
+type MentionPickerConnector = {
   id: string;
   name: string;
   authStatus: "connected" | "needs_auth";
@@ -198,7 +198,7 @@ export function filterComposerMentionTargets<
 }
 
 /** A sent message's text cut into plain runs and the `@Name` runs that name a known target. */
-export type MentionTextPart<T> = { text: string; target?: T };
+type MentionTextPart<T> = { text: string; target?: T };
 
 export function splitMentionText<T extends MentionName>(
   text: string,

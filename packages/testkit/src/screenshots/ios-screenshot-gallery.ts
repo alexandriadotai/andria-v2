@@ -3,7 +3,7 @@ export interface IosGalleryShot {
   src: string;
 }
 
-export interface IosGallerySection {
+interface IosGallerySection {
   id: string;
   title: string;
   shots: IosGalleryShot[];

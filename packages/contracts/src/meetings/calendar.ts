@@ -11,7 +11,7 @@ export const DESKTOP_MEETING_CALENDAR_FAILED = "rakazo-calendar-failed";
 export const MOBILE_MEETING_CALENDAR_CALLBACK_URL = "rakazo://meeting-calendar-oauth";
 export const EXACT_MEETING_CALENDAR_CALLBACK_URL = "rakazo-exact://meeting-calendar-oauth";
 
-export const MeetingCalendarOAuthErrorSchema = z.enum(["denied", "unavailable", "failed"]);
+const MeetingCalendarOAuthErrorSchema = z.enum(["denied", "unavailable", "failed"]);
 export type MeetingCalendarOAuthError = z.infer<typeof MeetingCalendarOAuthErrorSchema>;
 
 const bot = z.object({ botId: z.string().min(1).max(128) });

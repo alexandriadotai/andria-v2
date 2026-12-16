@@ -23,7 +23,7 @@ export const AUTOMATED_SENDER_MODES = [
   "user",
 ] as const satisfies readonly AutomatedSenderPolicyMode[];
 
-export const DEFAULT_ROLLUP_HOURS = 6;
+const DEFAULT_ROLLUP_HOURS = 6;
 const MIN_ROLLUP_HOURS = 1;
 const MAX_ROLLUP_HOURS = 720;
 

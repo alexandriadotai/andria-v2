@@ -1,11 +1,9 @@
-import {
-  DEFAULT_CANONICAL_DELIVERY_IDENTITIES,
-  type BrandAngleOntologyEntry,
-} from "../enrichment/creative-enrichment.js";
+import type { BrandAngleOntologyEntry } from "../enrichment/creative-enrichment.js";
+import { DEFAULT_CANONICAL_DELIVERY_IDENTITIES } from "../enrichment/creative-enrichment.js";
 
-export type ConnectorRole = "ad_channel" | "anchor_truth" | "crm" | "ecommerce";
+type ConnectorRole = "ad_channel" | "anchor_truth" | "crm" | "ecommerce";
 
-export type AttributionWindow =
+type AttributionWindow =
   | "7d_click"
   | "1d_click"
   | "28d_click"
@@ -15,13 +13,13 @@ export type AttributionWindow =
   | "default"
   | (string & {});
 
-export interface MetricScope {
+interface MetricScope {
   spaceId: string;
   connector: string;
   accountId?: string | null;
 }
 
-export interface OntologyConversionCandidate {
+interface OntologyConversionCandidate {
   rawAction: string;
   totalCount: number;
   /** Observed per-window counts for this raw action (e.g. { "7d_click": 42, "1d_view": 53 }). */
@@ -67,7 +65,7 @@ export interface ConnectorMetricMapping {
   reason?: string;
 }
 
-export interface AnchorTruthConfig {
+interface AnchorTruthConfig {
   connector: string;
   rawEvent: string;
   lastObservedCount: number;
@@ -170,7 +168,11 @@ export function setGovernedMetricDefinition(
     throw new Error("attributionWindow is required for a governed metric definition.");
   }
   if (isCatchAllConversionBucket(rawAction)) {
-    throw new Error('Forbidden catch-all bucket "' + rawAction + '" cannot be saved as a governed acquisition metric.');
+    throw new Error(
+      'Forbidden catch-all bucket "' +
+        rawAction +
+        '" cannot be saved as a governed acquisition metric.',
+    );
   }
 
   const accountId = input.accountId?.trim() || null;
@@ -189,7 +191,15 @@ export function setGovernedMetricDefinition(
     definedAt: nowIso,
     reason:
       input.reason?.trim() ||
-      "Governed " + metricName + " (" + rawAction + ", " + attributionWindow + ") saved for " + connector + ".",
+      "Governed " +
+        metricName +
+        " (" +
+        rawAction +
+        ", " +
+        attributionWindow +
+        ") saved for " +
+        connector +
+        ".",
   };
   const next: MultiConnectorBrandOntology = {
     ...existing,
@@ -219,7 +229,8 @@ export function normalizeAcquisitionMapping(
       rawAction: null,
       attributionWindow: null,
       status: "uncalibrated",
-      reason: "No governed metric definition (rawAction + attributionWindow) persisted for this connector.",
+      reason:
+        "No governed metric definition (rawAction + attributionWindow) persisted for this connector.",
     };
   }
   if (
@@ -316,7 +327,7 @@ export type GovernedCacStatus =
   | "unsupported_uncalibrated"
   | "unsupported_missing_attribution_window";
 
-export interface GovernedActionResolution {
+interface GovernedActionResolution {
   supported: boolean;
   cacAllowed: boolean;
   conversions: number | null;
@@ -352,7 +363,8 @@ export function resolveGovernedActionValue(
       metricName: mapping?.metricName ?? null,
       rawAction: mapping?.rawAction ?? null,
       attributionWindow: mapping?.attributionWindow ?? null,
-      reason: "Connector has no governed acquisition metric definition (rawAction + attributionWindow).",
+      reason:
+        "Connector has no governed acquisition metric definition (rawAction + attributionWindow).",
     };
   }
   const scopedAcct = mapping.scope?.accountId?.trim();
@@ -366,7 +378,8 @@ export function resolveGovernedActionValue(
       metricName: mapping.metricName ?? null,
       rawAction: mapping.rawAction,
       attributionWindow: mapping.attributionWindow,
-      reason: 'Governed definition is scoped to account "' + scopedAcct + '", not "' + actualAcct + '".',
+      reason:
+        'Governed definition is scoped to account "' + scopedAcct + '", not "' + actualAcct + '".',
     };
   }
 
@@ -404,7 +417,11 @@ export function resolveGovernedActionValue(
         attributionWindow: targetWindow,
       };
     }
-    if (targetWindowLower === "7d_click_1d_view" && winMap.has("7d_click") && winMap.has("1d_view")) {
+    if (
+      targetWindowLower === "7d_click_1d_view" &&
+      winMap.has("7d_click") &&
+      winMap.has("1d_view")
+    ) {
       return {
         supported: true,
         cacAllowed: true,
@@ -421,8 +438,7 @@ export function resolveGovernedActionValue(
   // block CAC instead of silently falling back to default attribution.
   const anyRowHasWindow = rawActions.some(
     (a) =>
-      a.windows &&
-      Object.keys(a.windows).some((k) => k.trim().toLowerCase() === targetWindowLower),
+      a.windows && Object.keys(a.windows).some((k) => k.trim().toLowerCase() === targetWindowLower),
   );
   const windowConfirmedAvailable = Boolean(options.payloadHasRequestedWindow) || anyRowHasWindow;
 
@@ -435,7 +451,10 @@ export function resolveGovernedActionValue(
       metricName: mapping.metricName ?? null,
       rawAction: mapping.rawAction,
       attributionWindow: targetWindow,
-      reason: 'Required attribution window "' + targetWindow + '" is absent from raw connector payload; refusing default-attribution fallback.',
+      reason:
+        'Required attribution window "' +
+        targetWindow +
+        '" is absent from raw connector payload; refusing default-attribution fallback.',
     };
   }
 
@@ -451,7 +470,7 @@ export function resolveGovernedActionValue(
   };
 }
 
-export interface EvalOInput {
+interface EvalOInput {
   ontology: MultiConnectorBrandOntology;
   /** Observed conversions published into ad-channel warehouse tables per connector. */
   publishedChannelConversions: Record<string, number>;
@@ -465,7 +484,7 @@ export interface EvalOInput {
   assignedAngles: readonly string[];
 }
 
-export interface EvalOReport {
+interface EvalOReport {
   passed: boolean;
   governedConnectors: number;
   uncalibratedConnectors: number;
@@ -491,26 +510,49 @@ export function evaluateBrandOntology(input: EvalOInput): EvalOReport {
   for (const [connector, mapping] of Object.entries(input.ontology.acquisitionMappings)) {
     const publishedConv = input.publishedChannelConversions[connector] ?? 0;
     const publishedCacRows = input.publishedChannelCacRows?.[connector] ?? 0;
-    if (mapping.status !== "operator_confirmed" || !mapping.rawAction || !mapping.attributionWindow) {
+    if (
+      mapping.status !== "operator_confirmed" ||
+      !mapping.rawAction ||
+      !mapping.attributionWindow
+    ) {
       uncalibratedConnectors += 1;
       if (publishedConv > 0 || publishedCacRows > 0) {
         hardFails.push(
-          "Connector " + connector + " is uncalibrated/ungoverned but published " + publishedConv + " conversions (" + publishedCacRows + " CAC rows).",
+          "Connector " +
+            connector +
+            " is uncalibrated/ungoverned but published " +
+            publishedConv +
+            " conversions (" +
+            publishedCacRows +
+            " CAC rows).",
         );
       }
     } else {
       governedConnectors += 1;
       if (isCatchAllConversionBucket(mapping.rawAction)) {
-        hardFails.push("Connector " + connector + " mapped to forbidden catch-all bucket " + mapping.rawAction + ".");
+        hardFails.push(
+          "Connector " +
+            connector +
+            " mapped to forbidden catch-all bucket " +
+            mapping.rawAction +
+            ".",
+        );
       }
       if (input.publishedAttributionWindows && connector in input.publishedAttributionWindows) {
         const pubWin = input.publishedAttributionWindows[connector];
         if (
           (publishedConv > 0 || publishedCacRows > 0) &&
-          (!pubWin || pubWin.trim().toLowerCase() !== mapping.attributionWindow.trim().toLowerCase())
+          (!pubWin ||
+            pubWin.trim().toLowerCase() !== mapping.attributionWindow.trim().toLowerCase())
         ) {
           hardFails.push(
-            'Connector ' + connector + ' requires attribution window "' + mapping.attributionWindow + '" but published "' + (pubWin ?? "none") + '".',
+            "Connector " +
+              connector +
+              ' requires attribution window "' +
+              mapping.attributionWindow +
+              '" but published "' +
+              (pubWin ?? "none") +
+              '".',
           );
         }
       }
@@ -519,7 +561,13 @@ export function evaluateBrandOntology(input: EvalOInput): EvalOReport {
         const actualSig = input.manifestSignatures[connector];
         if (!actualSig || actualSig !== expectedSig) {
           hardFails.push(
-            'Connector ' + connector + ' warehouse table signature is stale (found "' + (actualSig ?? "none") + '", expected "' + expectedSig + '").',
+            "Connector " +
+              connector +
+              ' warehouse table signature is stale (found "' +
+              (actualSig ?? "none") +
+              '", expected "' +
+              expectedSig +
+              '").',
           );
         }
       }
@@ -540,7 +588,10 @@ export function evaluateBrandOntology(input: EvalOInput): EvalOReport {
       }
     }
     if (outOfTaxonomyAngles.length > 0) {
-      hardFails.push("Assigned angles outside closed brand taxonomy: " + outOfTaxonomyAngles.slice(0, 5).join(", "));
+      hardFails.push(
+        "Assigned angles outside closed brand taxonomy: " +
+          outOfTaxonomyAngles.slice(0, 5).join(", "),
+      );
     }
   }
 

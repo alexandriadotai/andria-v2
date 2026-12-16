@@ -5,7 +5,7 @@
  * and compiles a locked, high-DPI SVG (ready for sharp -> 2x retina PNG and native Slack upload).
  */
 
-export type ExecutiveChartFamily = "ranked_bar" | "line" | "scatter";
+type ExecutiveChartFamily = "ranked_bar" | "line" | "scatter";
 
 export interface ExecutiveChartDatum {
   label: string;
@@ -62,7 +62,8 @@ export function compileExecutiveChartSvg(spec: ExecutiveVisualSpec): string {
   const prefix = spec.valuePrefix ?? "";
   const suffix = spec.valueSuffix ?? "";
 
-  const items = spec.chartFamily === "ranked_bar" ? spec.items.slice(0, 7) : spec.items.slice(0, 30);
+  const items =
+    spec.chartFamily === "ranked_bar" ? spec.items.slice(0, 7) : spec.items.slice(0, 30);
   const maxData = Math.max(1, ...items.map((d) => d.value), spec.targetValue ?? 0);
   const maxVal = maxData * 1.15;
 
@@ -120,7 +121,9 @@ export function compileExecutiveChartSvg(spec: ExecutiveVisualSpec): string {
       const y = padT + plotH - ((d.value - minY) / spanY) * plotH;
       return { x, y, d };
     });
-    const pathD = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+    const pathD = pts
+      .map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1))
+      .join(" ");
     if (minY < 0) {
       const zeroY = padT + plotH - ((0 - minY) / spanY) * plotH;
       parts.push(
@@ -133,7 +136,11 @@ export function compileExecutiveChartSvg(spec: ExecutiveVisualSpec): string {
     );
     pts.forEach((p, idx) => {
       parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="#0F766E"/>`);
-      if (idx === 0 || idx === pts.length - 1 || idx % Math.max(1, Math.ceil(pts.length / 6)) === 0) {
+      if (
+        idx === 0 ||
+        idx === pts.length - 1 ||
+        idx % Math.max(1, Math.ceil(pts.length / 6)) === 0
+      ) {
         parts.push(
           `<text x="${p.x.toFixed(1)}" y="${padT + plotH + 24}" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="13" fill="#64748B">${escXml(p.d.label.slice(0, 12))}</text>`,
         );

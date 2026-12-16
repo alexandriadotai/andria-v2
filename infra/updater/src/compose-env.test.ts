@@ -45,6 +45,8 @@ const LOCAL_VM = "Mac VM computers, which only the desktop app's native stack ru
 const PROTECTED_BROWSER_HOST =
   "the protected sign-in launcher uses host paths and runs on the container engine host";
 const NOT_PASSED: Record<string, string> = {
+  RAILWAY_PUBLIC_DOMAIN: "Provided by Railway, not Compose",
+  RAILWAY_VOLUME_MOUNT_PATH: "Provided by Railway, not Compose",
   VITEST: "set by the test runner",
   OWNER_EMAIL: "bootstrap-owner CLI input, passed on its own command line",
   OWNER_PASSWORD: "bootstrap-owner CLI input, passed on its own command line",

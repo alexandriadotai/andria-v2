@@ -13,7 +13,7 @@ import { MCP_SOURCE_PRESETS } from "./mcp-source-presets.js";
 /** Synthetic connector id for inline `app_connect` cards backed by a built-in MCP preset. */
 export const MCP_PRESET_CONNECTOR_ID = "mcp_preset";
 
-export type AppConnectBlock = Extract<MessageBlock, { kind: "app_connect" }>;
+type AppConnectBlock = Extract<MessageBlock, { kind: "app_connect" }>;
 
 /** Built-in MCP preset for an `app_connect` block, when the card is preset-backed. */
 export function mcpPresetForBlock(

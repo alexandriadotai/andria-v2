@@ -41,7 +41,7 @@ export function vaultPolicyLabels(): Record<VaultPolicy, string> {
   };
 }
 
-export function vaultOwnSpaceNote(): string {
+function vaultOwnSpaceNote(): string {
   return i18n._({
     id: "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault.",
     message:

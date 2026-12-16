@@ -36,7 +36,7 @@ const SPEECH_LOCALE_TAGS = {
  */
 const LATIN_AMERICAN_SPANISH = "es-MX";
 
-export type SpeechLocale = keyof typeof SPEECH_LOCALE_TAGS;
+type SpeechLocale = keyof typeof SPEECH_LOCALE_TAGS;
 
 export function speechLocaleTag(locale: SpeechLocale): string {
   return SPEECH_LOCALE_TAGS[locale];

@@ -25,7 +25,7 @@ export async function listPairedDevicesWith(
   }
 }
 
-export async function listUserDevicesWith(
+async function listUserDevicesWith(
   request: UserDeviceRequest,
   failureMessage: string,
 ): Promise<UserDeviceSummary[]> {

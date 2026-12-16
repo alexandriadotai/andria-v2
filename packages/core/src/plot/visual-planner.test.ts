@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { VisualChartSpec } from "./visual-planner.js";
 import { planVisual } from "./visual-planner.js";
 import {
   clearThreadVisualsForTest,
@@ -11,7 +12,7 @@ import {
 
 describe("planVisual — systems-level chart intent & data-shape compiler", () => {
   it("upgrades lazy horizontalBar on chronological time series to line", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "December pacing vs plan",
@@ -27,7 +28,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("infers trend intent for multi-day 'over last N days' performance questions and renders time-series line", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Superpower Angle Daily CAC (Dec 8-14)",
@@ -47,7 +48,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar on time-indexed dual-scale metrics to dual-axis combo", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Daily spend and CAC",
@@ -69,7 +70,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy horizontalBar with embedded spend labels on scale-vs-cut tradeoff to scatter", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Retargeting beats prospecting by 2x on CAC",
@@ -81,7 +82,10 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
         values: [158, 366, 1029],
         unit: "$",
       },
-      { question: "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?" },
+      {
+        question:
+          "Which campaigns should we scale vs. cut based on spend and CAC over the last 7 days?",
+      },
     );
     expect(res.chosenType).toBe("scatter");
     expect(res.upgraded).toBe(true);
@@ -93,7 +97,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar with signed deltas to waterfall", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Sep to Oct conversion bridge",
@@ -107,7 +111,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar with monotonic funnel stages to funnel", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Checkout drop-off",
@@ -121,7 +125,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("upgrades lazy bar on time-indexed mix to stackedBar", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Spend mix over time",
@@ -139,7 +143,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("keeps horizontalBar for genuine single-metric ranked comparisons", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Top creative angles by conversions",
@@ -153,7 +157,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("always respects explicit user chart-type steering", () => {
-    const res = planVisual(
+    const res = planVisual<VisualChartSpec>(
       {
         type: "line",
         title: "Daily spend",
@@ -168,7 +172,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
   });
 
   it("handles numeric labels without throwing, preserves signed time-series as line, avoids empty scatter, and infers ROAS axis meta", () => {
-    const numLabels = planVisual(
+    const numLabels = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Annual totals",
@@ -179,7 +183,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     );
     expect(numLabels.chosenType).toBe("horizontalBar");
 
-    const signedTrend = planVisual(
+    const signedTrend = planVisual<VisualChartSpec>(
       {
         type: "bar",
         title: "Daily net margin",
@@ -191,7 +195,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     );
     expect(signedTrend.chosenType).toBe("line");
 
-    const emptyScatter = planVisual(
+    const emptyScatter = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Top angles",
@@ -202,7 +206,7 @@ describe("planVisual — systems-level chart intent & data-shape compiler", () =
     );
     expect(emptyScatter.chosenType).toBe("horizontalBar");
 
-    const roasScatter = planVisual(
+    const roasScatter = planVisual<VisualChartSpec>(
       {
         type: "horizontalBar",
         title: "Campaign spend vs ROAS",
@@ -222,7 +226,10 @@ describe("visual-thread-state — Grok-style in-place revision without re-fetchi
 
   it("persists question + chart per thread and revises in place", () => {
     const threadId = "slack:D123:1700000000.000100";
-    recordThreadQuestion(threadId, "Which campaigns should we scale vs cut based on spend and CAC?");
+    recordThreadQuestion(
+      threadId,
+      "Which campaigns should we scale vs cut based on spend and CAC?",
+    );
     expect(getLastThreadQuestion(threadId)).toContain("scale vs cut");
 
     recordThreadVisual(threadId, {

@@ -1,5 +1,5 @@
 export const REMOTE_IMAGES_STORAGE_KEY = "rakazo.loadRemoteImages";
-export type RemoteImagesPreference = "on" | "off";
+type RemoteImagesPreference = "on" | "off";
 
 /**
  * Missing and unknown values stay off: a markdown image from the web waits for the reader's tap

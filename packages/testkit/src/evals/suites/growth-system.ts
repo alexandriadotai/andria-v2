@@ -413,7 +413,7 @@ export function evaluateAnswerQuality(
   };
 }
 
-export interface VisualSystemProbe {
+interface VisualSystemProbe {
   id: string;
   question: string;
   expectedType: string;
@@ -438,11 +438,7 @@ export function evaluateVisualSystem(probes: readonly VisualSystemProbe[]) {
     explicit.length === 0
       ? 1
       : explicit.filter((p) => p.chosenType === p.expectedType).length / explicit.length;
-  const renderIntegrityRate = rate(
-    probes.filter((p) => p.renderOk).length,
-    probes.length,
-    0,
-  );
+  const renderIntegrityRate = rate(probes.filter((p) => p.renderOk).length, probes.length, 0);
   const inPlaceRevisionReuseRate =
     revisions.length === 0
       ? 1
