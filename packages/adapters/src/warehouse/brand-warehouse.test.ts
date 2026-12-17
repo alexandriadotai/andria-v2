@@ -34,6 +34,7 @@ import {
 } from "./brand-warehouse-sync.js";
 import { runBatchedCreativeClassification } from "./creative-semantics-worker.js";
 import { posthogDefinition, posthogSchemas } from "./posthog-aggregates.js";
+import { metaAdManagerUrl } from "./warehouse-meta-publication.js";
 
 describe("per-brand DuckDB + Parquet warehouse", () => {
   let baseDir: string;
@@ -849,5 +850,16 @@ describe("per-brand DuckDB + Parquet warehouse", () => {
     expect(evalC.passed).toBe(true);
     expect(evalC.pendingAdsCount).toBe(0);
     expect(evalC.enrichedSpendPct).toBe(1);
+  });
+
+  it("builds deterministic Meta Ads Manager deep links for ad rows", () => {
+    expect(metaAdManagerUrl("act_999888777", "111222333")).toBe(
+      "https://adsmanager.facebook.com/adsmanager/manage/ads?act=999888777&selected_ad_ids=111222333",
+    );
+    expect(metaAdManagerUrl("999888777", "111222333")).toBe(
+      "https://adsmanager.facebook.com/adsmanager/manage/ads?act=999888777&selected_ad_ids=111222333",
+    );
+    expect(metaAdManagerUrl("", "111222333")).toBe("");
+    expect(metaAdManagerUrl("act_999888777", "")).toBe("");
   });
 });

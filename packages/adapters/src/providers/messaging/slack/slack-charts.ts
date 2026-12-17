@@ -88,9 +88,40 @@ function stripInlineMarkdown(cell: string): string {
     .trim();
 }
 
+const MARKDOWN_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
 function buildTableCell(raw: string, boldHeader: boolean): Record<string, unknown> {
   const isBold = boldHeader || /^\*\*.*\*\*$/.test(raw.trim());
   const clean = stripInlineMarkdown(raw) || "—";
+  const style = isBold ? { bold: true } : undefined;
+  const linkElements: Array<Record<string, unknown>> = [];
+  let cursor = 0;
+  for (const match of clean.matchAll(MARKDOWN_LINK_RE)) {
+    const start = match.index ?? 0;
+    if (start > cursor) {
+      linkElements.push({
+        type: "text",
+        text: clean.slice(cursor, start),
+        ...(style ? { style } : {}),
+      });
+    }
+    linkElements.push({
+      type: "link",
+      url: match[2]!,
+      text: match[1]!,
+      ...(style ? { style } : {}),
+    });
+    cursor = start + match[0].length;
+  }
+  if (linkElements.length > 0) {
+    if (cursor < clean.length) {
+      linkElements.push({ type: "text", text: clean.slice(cursor), ...(style ? { style } : {}) });
+    }
+    return {
+      type: "rich_text",
+      elements: [{ type: "rich_text_section", elements: linkElements }],
+    };
+  }
   if (isBold) {
     return {
       type: "rich_text",
