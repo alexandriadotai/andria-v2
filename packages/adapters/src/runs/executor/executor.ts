@@ -65,7 +65,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         await bestEffort(
           "record outcome scoreboard event",
           (async () => {
-            const [usageRows, humanInteraction] = await Promise.all([
+            const [usageRows, humanInteractionCount] = await Promise.all([
               executorDeps.prisma.usageRecord?.findMany?.({
                 where: { runId: input.runId, spaceId: input.spaceId },
                 select: {
@@ -76,14 +76,13 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
                   costUsd: true,
                 },
               }) ?? Promise.resolve([]),
-              executorDeps.prisma.externalEffect?.findFirst?.({
+              executorDeps.prisma.externalEffect?.count?.({
                 where: {
                   runId: input.runId,
                   spaceId: input.spaceId,
                   OR: [{ status: { in: ["approved", "denied"] } }, { kind: "request_secret" }],
                 },
-                select: { id: true },
-              }) ?? Promise.resolve(null),
+              }) ?? Promise.resolve(0),
             ]);
             let inputTokens = 0;
             let outputTokens = 0;
@@ -98,7 +97,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
               id: `run:${input.runId}`,
               responsibility: input.botId,
               status: input.outcome === "completed" ? "completed" : "failed",
-              autonomous: !humanInteraction,
+              autonomous: humanInteractionCount === 0,
               summary:
                 input.outcome === "completed"
                   ? `Run ${input.runId} completed`
