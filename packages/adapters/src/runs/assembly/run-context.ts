@@ -212,6 +212,7 @@ export interface ScreenState {
 /** What one attempt changes while it runs. Every piece shares these objects by reference. */
 export interface RunState {
   presentation?: ReplyPresentation;
+  routineScript?: string;
   routineItemNotes?: RoutineItemNote[];
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
