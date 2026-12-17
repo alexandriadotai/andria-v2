@@ -90,8 +90,11 @@ export function classifySourceError(error: unknown): SourceErrorClassification {
   return { code: "unknown", retryable: false, requiresUserReconnect: false };
 }
 
-export async function readSpaceMetricSources(spaceId: string): Promise<SpaceMetricSourceSummary[]> {
-  const { anchorTruth, acquisitionMappings } = await readBrandOntology(spaceId);
+export async function readSpaceMetricSources(
+  spaceId: string,
+  baseDir?: string,
+): Promise<SpaceMetricSourceSummary[]> {
+  const { anchorTruth, acquisitionMappings } = await readBrandOntology(spaceId, baseDir);
   const connectors = new Set(Object.keys(acquisitionMappings));
   if (anchorTruth) connectors.add(anchorTruth.connector);
   return Array.from(connectors, (connector) => {
