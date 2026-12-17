@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { link, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { bestEffort } from "@rakazo/logging";
 import { resolveBrandWarehouseDir } from "../warehouse/brand-warehouse.js";
 
 type InboxItemKind = "approval" | "blocker" | "question" | "draft" | "reconnect";
@@ -197,6 +198,25 @@ export async function enqueueInboxItem(
     executedAt: null,
     appliedKeys: [],
   };
+  if (input.id) {
+    const dir = inboxItemsDirPath(spaceId, baseDir);
+    await mkdir(dir, { recursive: true });
+    const target = inboxItemPath(spaceId, item.id, baseDir);
+    const tempPath = join(dir, `.${randomUUID()}.tmp`);
+    await writeFile(tempPath, `${JSON.stringify(item, null, 2)}\n`, "utf-8");
+    try {
+      await link(tempPath, target);
+      return item;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        const existing = await readInboxItemFile(target);
+        if (existing) return existing;
+      }
+      throw error;
+    } finally {
+      await bestEffort("remove temp inbox item file", unlink(tempPath));
+    }
+  }
   await writeInboxItemFile(spaceId, item, baseDir);
   return item;
 }
