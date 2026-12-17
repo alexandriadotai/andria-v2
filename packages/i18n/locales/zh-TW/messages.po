@@ -17173,3 +17173,196 @@ msgstr "零資料保留"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "郵遞區號"
+
+#: apps/mobile/app/paywall.tsx
+msgid "A subscription is required to use Rakazo."
+msgstr "使用 Rakazo 需要訂閱。"
+
+#: apps/web/src/pages/onboarding/use-onboarding-model.ts
+msgid "AI included with Rakazo"
+msgstr "Rakazo 已含 AI"
+
+#: apps/web/src/lib/calls/dictation.ts
+msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
+msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
+
+#: apps/web/src/components/billing/CreditChoice.tsx
+#: apps/web/src/components/billing/SubscriptionGate.tsx
+msgid "Choose how to use Rakazo"
+msgstr "選擇 Rakazo 的使用方式"
+
+#: apps/mobile/lib/api/client-update.ts
+msgid "Choose where you installed Rakazo."
+msgstr "請選擇你安裝 Rakazo 的來源。"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
+msgstr "請在「模型」中連接你自己的 API 金鑰，或在「帳務」中選擇 Rakazo 點數。"
+
+#: apps/web/src/pages/shell/composer/github-star-prompt.tsx
+msgid "Enjoying Rakazo?"
+msgstr "喜歡 Rakazo 嗎？"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "How will you use Rakazo?"
+msgstr "你會如何使用 Rakazo？"
+
+#: apps/mobile/app/pair.tsx
+msgid "In the Rakazo desktop app, open Settings → Computers → Phone access to scan the QR code or paste a pairing link below."
+msgstr "在 Rakazo 桌面應用程式中，開啟「設定 → 電腦 → 手機存取」掃描 QR 碼，或在下方貼上配對連結。"
+
+#: apps/mobile/app/(settings)/model-connection.tsx
+msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
+msgstr "在瀏覽器中登入，並在出現提示時貼上此代碼。然後返回 Rakazo。"
+
+#: apps/web/src/pages/shell/bots/import-status.ts
+msgid "Not in Rakazo's catalog"
+msgstr "不在 Rakazo 目錄中"
+
+#: apps/web/src/pages/plugins/source-form.tsx
+msgid "Not reviewed by Rakazo. Only add it if you trust this address."
+msgstr "未經 Rakazo 審核。僅在你信任此網址時新增。"
+
+#: apps/mobile/app/(settings)/skills.tsx
+#: apps/web/src/components/integrations/skills-dialog.tsx
+msgid "Not reviewed by Rakazo. Review the source before adding."
+msgstr "未經 Rakazo 審查。新增前請先檢查原始碼。"
+
+#: apps/mobile/app/(settings)/agent-import.tsx
+#: apps/web/src/pages/shell/bots/agent-import-plan.tsx
+#: apps/web/src/pages/shell/bots/import-status.ts
+msgid "Not supported in Rakazo"
+msgstr "Rakazo 不支援"
+
+#: apps/web/src/pages/shell/bots/agent-import-plan.tsx
+msgid "Not used by Rakazo"
+msgstr "Rakazo 不使用"
+
+#: apps/mobile/app/pair.tsx
+msgid "Only for Rakazo running locally on your computer. If you use a server, enter its address on the previous screen instead."
+msgstr "僅適用於在你的電腦上本機執行的 Rakazo。如果你使用伺服器，請改在上一個畫面輸入其位址。"
+
+#: apps/web/src/components/pages/PublicPageShell.tsx
+#: apps/web/src/pages/auth/Invite.tsx
+#: apps/web/src/pages/auth/JoinOrganization.tsx
+#: apps/web/src/pages/auth/Redeem.tsx
+#: apps/web/src/pages/SharedPage.tsx
+msgid "Open Rakazo"
+msgstr "開啟 Rakazo"
+
+#: apps/mobile/app/(settings)/ai-data-sharing.tsx
+#: apps/mobile/app/(settings)/general.tsx
+#: apps/mobile/app/bot-settings.tsx
+#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/shell/bots/agent-import.tsx
+#: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
+msgid "Rakazo"
+msgstr "Rakazo"
+
+#: apps/mobile/app/(settings)/billing.tsx
+msgid "Rakazo credits"
+msgstr "Rakazo 額度"
+
+#: apps/mobile/lib/billing/self-hosted-support.ts
+msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
+msgstr "Rakazo 可免費自行託管。如果你想支持 Rakazo，訂閱者可寄信至 support@rakazo.com 取得協助。"
+
+#: apps/web/src/components/models/ProviderSettingsForm.tsx
+msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
+msgstr "rakazo-shared 與以 bot- 開頭的 ID 保留給 Rakazo 使用。"
+
+#: apps/mobile/app/(settings)/account.tsx
+msgid "Rate Rakazo"
+msgstr "為 Rakazo 評分"
+
+#: apps/web/src/components/models/ProviderSettingsForm.tsx
+msgid "Recall from this peer; save to Rakazo’s own peers."
+msgstr "從此 peer 讀取；儲存至 Rakazo 自己的 peer。"
+
+#: apps/web/src/pages/integrations/ConnectionCallback.tsx
+#: apps/web/src/pages/integrations/McpOAuthCallback.tsx
+msgid "Return to Rakazo"
+msgstr "返回 Rakazo"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Set up Rakazo"
+msgstr "設定 Rakazo"
+
+#: apps/mobile/app/sign-in.tsx
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Sign in to Rakazo"
+msgstr "登入 Rakazo"
+
+#: apps/mobile/app/sign-in.tsx
+msgid "Sign up for Rakazo"
+msgstr "註冊 Rakazo"
+
+#: apps/mobile/app/paywall.tsx
+msgid "Start using Rakazo"
+msgstr "開始使用 Rakazo"
+
+#: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/lib/billing/self-hosted-support.ts
+msgid "Support Rakazo"
+msgstr "支持 Rakazo"
+
+#: apps/web/src/components/billing/CreditChoice.tsx
+msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
+msgstr "感謝你成為早期使用者。在雲端執行 Rakazo 有實際成本，因此現在需要付費。如果你<0>自架</0>，仍然免費。"
+
+#: apps/mobile/app/paywall.tsx
+msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
+msgstr "感謝你成為早期使用者。在雲端執行 Rakazo 有實際成本，因此現在需要付費。如果你自架，仍然免費。"
+
+#: apps/mobile/app/pair.tsx
+msgid "That doesn’t look like a Rakazo pairing link."
+msgstr "這看起來不是 Rakazo 的配對連結。"
+
+#: apps/web/src/lib/bots/agent-import-errors.ts
+msgid "That isn't a bot export from Rakazo."
+msgstr "這不是 Rakazo 的機器人匯出檔。"
+
+#: apps/mobile/lib/api/endpoint.ts
+msgid "That URL did not look like a Rakazo server"
+msgstr "該地址看起來不是 Rakazo 伺服器"
+
+#: apps/mobile/app/meeting-transcript.tsx
+#: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
+msgid "The transcript will be removed from Rakazo."
+msgstr "文字紀錄將從 Rakazo 中移除。"
+
+#: apps/mobile/lib/bots/grok-bot-import.ts
+#: apps/web/src/lib/bots/agent-import-errors.ts
+msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
+msgstr "此匯出內容的版本比 Rakazo 能讀取的更新。請更新 Rakazo 後再試一次。"
+
+#: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
+msgid "This server has no events Rakazo can watch"
+msgstr "此伺服器沒有 Rakazo 可監看的事件"
+
+#: apps/mobile/app/(settings)/model-connection.tsx
+#: apps/web/src/pages/model-settings/connection-controls.tsx
+msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
+msgstr "此訂閱登入在 Rakazo 中尚不可用。請使用部署憑證或選擇其他供應商。"
+
+#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
+msgid "Update Rakazo to connect your calendar from the desktop app."
+msgstr "請更新 Rakazo，以便從桌面應用程式連線日曆。"
+
+#: apps/mobile/app/(settings)/billing.tsx
+#: apps/web/src/components/billing/ModelCredits.tsx
+msgid "Use Rakazo credits"
+msgstr "使用 Rakazo 額度"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/mobile/app/sign-in.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "Welcome to Rakazo"
+msgstr "歡迎使用 Rakazo"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "What do you most want Rakazo to help with?"
+msgstr "你最希望 Rakazo 幫你做什麼？"

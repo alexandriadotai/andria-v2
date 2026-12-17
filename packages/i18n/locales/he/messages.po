@@ -17172,3 +17172,196 @@ msgstr "ללא שמירת נתונים"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "מיקוד"
+
+#: apps/mobile/app/paywall.tsx
+msgid "A subscription is required to use Rakazo."
+msgstr "נדרש מנוי כדי להשתמש ב-Rakazo."
+
+#: apps/web/src/pages/onboarding/use-onboarding-model.ts
+msgid "AI included with Rakazo"
+msgstr "AI כלול ב-Rakazo"
+
+#: apps/web/src/lib/calls/dictation.ts
+msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
+msgstr "יש לאפשר ל-Rakazo להשתמש בזיהוי דיבור ובמיקרופון בהגדרות המערכת."
+
+#: apps/web/src/components/billing/CreditChoice.tsx
+#: apps/web/src/components/billing/SubscriptionGate.tsx
+msgid "Choose how to use Rakazo"
+msgstr "בחירת אופן השימוש ב-Rakazo"
+
+#: apps/mobile/lib/api/client-update.ts
+msgid "Choose where you installed Rakazo."
+msgstr "יש לבחור מאיפה התקנת את Rakazo."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
+msgstr "חבר מפתח API משלך במודלים או בחר בקרדיטים של Rakazo בחיוב."
+
+#: apps/web/src/pages/shell/composer/github-star-prompt.tsx
+msgid "Enjoying Rakazo?"
+msgstr "נהנים מ-Rakazo?"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "How will you use Rakazo?"
+msgstr "איך Rakazo ישמש אותך?"
+
+#: apps/mobile/app/pair.tsx
+msgid "In the Rakazo desktop app, open Settings → Computers → Phone access to scan the QR code or paste a pairing link below."
+msgstr "באפליקציית הדסקטופ של Rakazo, יש לפתוח הגדרות ← מחשבים ← גישה מהטלפון כדי לסרוק את קוד ה-QR או להדביק קישור צימוד למטה."
+
+#: apps/mobile/app/(settings)/model-connection.tsx
+msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
+msgstr "בדפדפן, יש להתחבר ולהדביק את הקוד הזה כשתתבקש. לאחר מכן לחזור אל Rakazo."
+
+#: apps/web/src/pages/shell/bots/import-status.ts
+msgid "Not in Rakazo's catalog"
+msgstr "לא בקטלוג של Rakazo"
+
+#: apps/web/src/pages/plugins/source-form.tsx
+msgid "Not reviewed by Rakazo. Only add it if you trust this address."
+msgstr "לא נבדק על ידי Rakazo. יש להוסיף רק אם הכתובת הזו מהימנה."
+
+#: apps/mobile/app/(settings)/skills.tsx
+#: apps/web/src/components/integrations/skills-dialog.tsx
+msgid "Not reviewed by Rakazo. Review the source before adding."
+msgstr "לא נבדק על ידי Rakazo. כדאי לבדוק את המקור לפני ההוספה."
+
+#: apps/mobile/app/(settings)/agent-import.tsx
+#: apps/web/src/pages/shell/bots/agent-import-plan.tsx
+#: apps/web/src/pages/shell/bots/import-status.ts
+msgid "Not supported in Rakazo"
+msgstr "לא נתמך ב-Rakazo"
+
+#: apps/web/src/pages/shell/bots/agent-import-plan.tsx
+msgid "Not used by Rakazo"
+msgstr "לא בשימוש ב-Rakazo"
+
+#: apps/mobile/app/pair.tsx
+msgid "Only for Rakazo running locally on your computer. If you use a server, enter its address on the previous screen instead."
+msgstr "רק עבור Rakazo שפועל באופן מקומי במחשב שלך. אם משתמשים בשרת, יש להזין את הכתובת שלו במסך הקודם."
+
+#: apps/web/src/components/pages/PublicPageShell.tsx
+#: apps/web/src/pages/auth/Invite.tsx
+#: apps/web/src/pages/auth/JoinOrganization.tsx
+#: apps/web/src/pages/auth/Redeem.tsx
+#: apps/web/src/pages/SharedPage.tsx
+msgid "Open Rakazo"
+msgstr "פתיחת Rakazo"
+
+#: apps/mobile/app/(settings)/ai-data-sharing.tsx
+#: apps/mobile/app/(settings)/general.tsx
+#: apps/mobile/app/bot-settings.tsx
+#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/shell/bots/agent-import.tsx
+#: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
+msgid "Rakazo"
+msgstr "Rakazo"
+
+#: apps/mobile/app/(settings)/billing.tsx
+msgid "Rakazo credits"
+msgstr "קרדיטים של Rakazo"
+
+#: apps/mobile/lib/billing/self-hosted-support.ts
+msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
+msgstr "Rakazo זמין לאירוח עצמי בחינם. אם ברצונך לתמוך בו, מנויים יכולים לפנות לעזרה בכתובת support@rakazo.com."
+
+#: apps/web/src/components/models/ProviderSettingsForm.tsx
+msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
+msgstr "rakazo-shared ומזהים שמתחילים ב-bot- שמורים ל-Rakazo."
+
+#: apps/mobile/app/(settings)/account.tsx
+msgid "Rate Rakazo"
+msgstr "דירוג Rakazo"
+
+#: apps/web/src/components/models/ProviderSettingsForm.tsx
+msgid "Recall from this peer; save to Rakazo’s own peers."
+msgstr "שליפה מהעמית הזה; שמירה בעמיתים של Rakazo."
+
+#: apps/web/src/pages/integrations/ConnectionCallback.tsx
+#: apps/web/src/pages/integrations/McpOAuthCallback.tsx
+msgid "Return to Rakazo"
+msgstr "חזרה ל-Rakazo"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Set up Rakazo"
+msgstr "הגדרת Rakazo"
+
+#: apps/mobile/app/sign-in.tsx
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Sign in to Rakazo"
+msgstr "התחברות ל-Rakazo"
+
+#: apps/mobile/app/sign-in.tsx
+msgid "Sign up for Rakazo"
+msgstr "הרשמה ל-Rakazo"
+
+#: apps/mobile/app/paywall.tsx
+msgid "Start using Rakazo"
+msgstr "התחלת שימוש ב-Rakazo"
+
+#: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/lib/billing/self-hosted-support.ts
+msgid "Support Rakazo"
+msgstr "תמיכה ב-Rakazo"
+
+#: apps/web/src/components/billing/CreditChoice.tsx
+msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
+msgstr "תודה שהצטרפת מוקדם. להפעלת Rakazo בענן יש עלויות אמיתיות, ולכן השירות הפך לבתשלום. הוא עדיין חינמי ב<0>אירוח עצמי</0>."
+
+#: apps/mobile/app/paywall.tsx
+msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
+msgstr "תודה שהצטרפת מוקדם. להפעלת Rakazo בענן יש עלויות אמיתיות, ולכן השירות הפך לבתשלום. הוא עדיין חינמי באירוח עצמי."
+
+#: apps/mobile/app/pair.tsx
+msgid "That doesn’t look like a Rakazo pairing link."
+msgstr "זה לא נראה כמו קישור צימוד של Rakazo."
+
+#: apps/web/src/lib/bots/agent-import-errors.ts
+msgid "That isn't a bot export from Rakazo."
+msgstr "זה לא ייצוא בוט מ-Rakazo."
+
+#: apps/mobile/lib/api/endpoint.ts
+msgid "That URL did not look like a Rakazo server"
+msgstr "הכתובת הזו לא נראית כמו שרת Rakazo"
+
+#: apps/mobile/app/meeting-transcript.tsx
+#: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
+msgid "The transcript will be removed from Rakazo."
+msgstr "התמליל יוסר מ-Rakazo."
+
+#: apps/mobile/lib/bots/grok-bot-import.ts
+#: apps/web/src/lib/bots/agent-import-errors.ts
+msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
+msgstr "הייצוא הזה חדש מדי בשביל Rakazo. יש לעדכן את Rakazo ולנסות שוב."
+
+#: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
+msgid "This server has no events Rakazo can watch"
+msgstr "לשרת הזה אין אירועים ש-Rakazo יכול לעקוב אחריהם"
+
+#: apps/mobile/app/(settings)/model-connection.tsx
+#: apps/web/src/pages/model-settings/connection-controls.tsx
+msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
+msgstr "התחברות עם המנוי הזה עדיין לא זמינה ב-Rakazo. אפשר להשתמש בפרטי גישה של ההתקנה או לבחור ספק אחר."
+
+#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
+msgid "Update Rakazo to connect your calendar from the desktop app."
+msgstr "יש לעדכן את Rakazo כדי לחבר את היומן מאפליקציית שולחן העבודה."
+
+#: apps/mobile/app/(settings)/billing.tsx
+#: apps/web/src/components/billing/ModelCredits.tsx
+msgid "Use Rakazo credits"
+msgstr "שימוש בקרדיטים של Rakazo"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/mobile/app/sign-in.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "Welcome to Rakazo"
+msgstr "ברוכים הבאים ל-Rakazo"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "What do you most want Rakazo to help with?"
+msgstr "במה הכי חשוב לך ש-Rakazo יעזור?"
