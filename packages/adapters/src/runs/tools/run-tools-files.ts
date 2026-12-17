@@ -67,6 +67,7 @@ import {
 import { EXPORT_WORKBOOK } from "../../warehouse/brand-warehouse.tool-definition.js";
 import type { SpaceMetricSourceSummary } from "../../warehouse/source-diagnostics.js";
 import { readSpaceMetricSources } from "../../warehouse/source-diagnostics.js";
+import { computeKnownUnknowns } from "../../warehouse/space-ontology.js";
 import type { WorkbookVerification } from "../../warehouse/workbook-xlsx.js";
 import { buildVerifiedXlsxWorkbook } from "../../warehouse/workbook-xlsx.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -535,15 +536,20 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
         return fail("Choose a simple .xlsx filename.");
       const built = await buildVerifiedXlsxWorkbook(run.spaceId, call.args.sheets, ctx.secrets);
       bytes = built.bytes;
+      const knownUnknowns = await computeKnownUnknowns(run.spaceId);
       workbookMeta =
         built.verification.blankColumns.length > 0
           ? {
               verification: built.verification,
               metricSources: await readSpaceMetricSources(run.spaceId),
+              ...(knownUnknowns.length > 0 ? { knownUnknowns } : {}),
               coverageWarning:
                 "One or more exported columns are blank. Verify every relevant connected source was checked and state the exact blocker for each blank column.",
             }
-          : { verification: built.verification };
+          : {
+              verification: built.verification,
+              ...(knownUnknowns.length > 0 ? { knownUnknowns } : {}),
+            };
     } else if (screenshot) {
       filePath = "screenshot";
       const observation = await captureBotScreen(ctx, call.name);

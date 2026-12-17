@@ -4,6 +4,7 @@ import { retryWhileDatabaseUnavailable } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { createBrowserProvider } from "../../browser/browser-provider-factory.js";
 import { createCredentialProxyProvider } from "../../credential-proxy/credential-proxy-factory.js";
+import { recordOutcomeEvent } from "../../engine/outcome-scoreboard.js";
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
@@ -59,8 +60,26 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         endRunConnectorState(input.runId);
       }
       // A caller waiting on this task hears now rather than at its callback's next check.
-      if (result)
+      if (result) {
         await bestEffort("prompt task callback", promptTaskCallback(executorDeps, input.taskId));
+        await bestEffort(
+          "record outcome scoreboard event",
+          recordOutcomeEvent(input.spaceId, {
+            id: `run:${input.runId}`,
+            responsibility: input.botId,
+            status: input.outcome === "completed" ? "completed" : "failed",
+            autonomous: true,
+            summary:
+              input.outcome === "completed"
+                ? `Run ${input.runId} completed`
+                : `Run ${input.runId} ${input.outcome}`,
+            inputTokens: 0,
+            outputTokens: 0,
+            modelTurns: 1,
+            costUsd: 0,
+          }),
+        );
+      }
       return result;
     },
   };

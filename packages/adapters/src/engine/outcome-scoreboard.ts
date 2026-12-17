@@ -29,6 +29,7 @@ interface OutcomeLedgerStore {
 }
 
 interface RecordOutcomeEventInput {
+  id?: string;
   responsibility: string;
   status: OutcomeStatus;
   autonomous: boolean;
@@ -140,9 +141,12 @@ export async function recordOutcomeEvent(
   const filePath = ledgerPath(spaceId, baseDir);
   return withLedgerLock(filePath, async () => {
     const ledger = await readLedger(spaceId, baseDir);
+    const recordId = input.id?.trim() || `outcome_${randomUUID()}`;
+    const existing = ledger.events.find((entry) => entry.id === recordId);
+    if (existing) return existing;
     const now = new Date().toISOString();
     const record: OutcomeEventRecord = {
-      id: `outcome_${randomUUID()}`,
+      id: recordId,
       spaceId,
       responsibility: input.responsibility,
       status: input.status,
