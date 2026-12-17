@@ -22,6 +22,12 @@ describe("generalized space ontology (2-brand transfer & isolation)", () => {
         rawAction: "order_paid",
         attributionWindow: "default",
       });
+      await saveGovernedMetricDefinition("brand-alpha", {
+        connector: "ad_network",
+        metricName: "Signup",
+        rawAction: "Subscription_Created",
+        attributionWindow: "7d_click",
+      });
 
       await upsertSpaceEntity("brand-alpha", {
         id: "offer-annual",

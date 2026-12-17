@@ -255,7 +255,10 @@ export async function computeKnownUnknowns(
         subject: source.connector,
         question: `Confirm the authoritative conversion event for ${source.connector}${source.observedEvent ? ` (observed: ${source.observedEvent})` : ""}.`,
       });
-    } else if (source.status === "missing_revenue_mapping") {
+    } else if (
+      source.status === "missing_revenue_mapping" &&
+      (source.observedEvent !== null || source.attributionWindow === "default")
+    ) {
       unknowns.push({
         code: "missing_revenue_mapping",
         subject: source.connector,
