@@ -137,39 +137,47 @@ export async function processSpaceEvent(
     return { duplicate: false, matchedRuleId: matched?.id ?? null, action: "ignore" };
   }
 
-  if (matched.action === "enqueue_inbox") {
-    const payloadOwner =
-      typeof event.payload.ownerId === "string" && event.payload.ownerId.trim()
-        ? event.payload.ownerId.trim()
-        : undefined;
-    const item = await enqueueInboxItem(
-      event.spaceId,
-      {
-        threadId: event.threadId ?? `event-${event.eventId}`,
-        kind: matched.inboxKind ?? "blocker",
-        ownerId: matched.ownerId ?? payloadOwner ?? "unassigned",
-        title: matched.title ? matched.title(event) : `Event: ${event.eventType}`,
-        summary: matched.summary ? matched.summary(event) : `Triggered by ${event.source}`,
-        payload: event.payload,
-      },
-      baseDir,
-    );
+  try {
+    if (matched.action === "enqueue_inbox") {
+      const payloadOwner =
+        typeof event.payload.ownerId === "string" && event.payload.ownerId.trim()
+          ? event.payload.ownerId.trim()
+          : undefined;
+      const item = await enqueueInboxItem(
+        event.spaceId,
+        {
+          threadId: event.threadId ?? `event-${event.eventId}`,
+          kind: matched.inboxKind ?? "blocker",
+          ownerId: matched.ownerId ?? payloadOwner ?? "unassigned",
+          title: matched.title ? matched.title(event) : `Event: ${event.eventType}`,
+          summary: matched.summary ? matched.summary(event) : `Triggered by ${event.source}`,
+          payload: event.payload,
+        },
+        baseDir,
+      );
+      return {
+        duplicate: false,
+        matchedRuleId: matched.id,
+        action: "enqueue_inbox",
+        inboxItemId: item.id,
+      };
+    }
+
+    const routineId = matched.routineId ?? matched.id;
+    if (callbacks?.onTriggerRoutine) {
+      await callbacks.onTriggerRoutine(routineId, event);
+    }
     return {
       duplicate: false,
       matchedRuleId: matched.id,
-      action: "enqueue_inbox",
-      inboxItemId: item.id,
+      action: "trigger_routine",
+      routineId,
     };
+  } catch (error) {
+    await bestEffort(
+      "release failed event marker",
+      unlink(eventMarkerPath(event.spaceId, event.eventId, baseDir)),
+    );
+    throw error;
   }
-
-  const routineId = matched.routineId ?? matched.id;
-  if (callbacks?.onTriggerRoutine) {
-    await callbacks.onTriggerRoutine(routineId, event);
-  }
-  return {
-    duplicate: false,
-    matchedRuleId: matched.id,
-    action: "trigger_routine",
-    routineId,
-  };
 }
