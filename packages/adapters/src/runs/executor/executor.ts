@@ -4,6 +4,7 @@ import { retryWhileDatabaseUnavailable } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { createBrowserProvider } from "../../browser/browser-provider-factory.js";
 import { createCredentialProxyProvider } from "../../credential-proxy/credential-proxy-factory.js";
+import { recordOutcomeEvent } from "../../engine/outcome-scoreboard.js";
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
@@ -59,8 +60,56 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         endRunConnectorState(input.runId);
       }
       // A caller waiting on this task hears now rather than at its callback's next check.
-      if (result)
+      if (result) {
         await bestEffort("prompt task callback", promptTaskCallback(executorDeps, input.taskId));
+        await bestEffort(
+          "record outcome scoreboard event",
+          (async () => {
+            const [usageRows, humanInteractionCount] = await Promise.all([
+              executorDeps.prisma.usageRecord?.findMany?.({
+                where: { runId: input.runId, spaceId: input.spaceId },
+                select: {
+                  inputTokens: true,
+                  cacheReadTokens: true,
+                  cacheWriteTokens: true,
+                  outputTokens: true,
+                  costUsd: true,
+                },
+              }) ?? Promise.resolve([]),
+              executorDeps.prisma.externalEffect?.count?.({
+                where: {
+                  runId: input.runId,
+                  spaceId: input.spaceId,
+                  OR: [{ status: { in: ["approved", "denied"] } }, { kind: "request_secret" }],
+                },
+              }) ?? Promise.resolve(0),
+            ]);
+            let inputTokens = 0;
+            let outputTokens = 0;
+            let costUsd = 0;
+            for (const row of usageRows) {
+              inputTokens +=
+                (row.inputTokens ?? 0) + (row.cacheReadTokens ?? 0) + (row.cacheWriteTokens ?? 0);
+              outputTokens += row.outputTokens ?? 0;
+              costUsd += Number(row.costUsd ?? 0);
+            }
+            await recordOutcomeEvent(input.spaceId, {
+              id: `run:${input.runId}`,
+              responsibility: input.botId,
+              status: input.outcome === "completed" ? "completed" : "failed",
+              autonomous: humanInteractionCount === 0,
+              summary:
+                input.outcome === "completed"
+                  ? `Run ${input.runId} completed`
+                  : `Run ${input.runId} ${input.outcome}`,
+              inputTokens,
+              outputTokens,
+              modelTurns: usageRows.length,
+              costUsd,
+            });
+          })(),
+        );
+      }
       return result;
     },
   };
