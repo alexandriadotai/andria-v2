@@ -83,6 +83,23 @@ export const DEFAULT_SPACE_EVENT_RULES: readonly EventReducerRule[] = [
         ? event.payload.summary.trim()
         : "Approval requested by inbound webhook.",
   },
+  {
+    id: "schedule-routine-paused-blocker",
+    source: "schedule",
+    eventType: "routine.paused_after_failures",
+    action: "enqueue_inbox",
+    inboxKind: "blocker",
+    title: (event) =>
+      `Paused routine: ${
+        typeof event.payload.routineName === "string" && event.payload.routineName.trim()
+          ? event.payload.routineName.trim()
+          : "scheduled routine"
+      }`,
+    summary: (event) =>
+      typeof event.payload.summary === "string" && event.payload.summary.trim()
+        ? event.payload.summary.trim()
+        : "Scheduled routine paused after repeated failures.",
+  },
 ];
 
 function legacyDedupePath(spaceId: string, baseDir?: string): string {
