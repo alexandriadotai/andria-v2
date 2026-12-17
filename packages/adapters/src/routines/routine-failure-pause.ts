@@ -1,5 +1,6 @@
 import { isServerRunError, normalizeRunError } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+import { isPrivateBot } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { DEFAULT_SPACE_EVENT_RULES, processSpaceEvent } from "../engine/event-reducer.js";
 import type { RoutineRunRef } from "./routine-backoff.js";
@@ -114,9 +115,13 @@ export async function pauseRoutineAfterRepeatedFailures(
     "routine failure pause change",
     deps.events.publishSpaceChange?.(run.spaceId, "routines"),
   );
+  const bot = await deps.prisma.bot.findFirst({
+    where: { id: run.botId, spaceId: run.spaceId },
+    select: { id: true, conversationMode: true, thread: { select: { id: true } } },
+  });
   // The chat its next run would use, as a scheduled tick picks it.
-  const threadId = await routineHomeThreadId(deps.prisma, paused.routine, run.botId);
-  if (!paused.routine.memberUserId) {
+  const threadId = bot ? await routineHomeThreadId(deps.prisma, paused.routine, bot) : null;
+  if (!paused.routine.memberUserId && bot && !isPrivateBot(bot)) {
     await bestEffort(
       "process routine failure pause event",
       processSpaceEvent(
