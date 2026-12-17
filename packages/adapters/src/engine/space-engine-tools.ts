@@ -91,14 +91,11 @@ export const spaceEngineToolHandlers: ToolHandlers = {
       const incomingAliases = Array.isArray(args.aliases)
         ? args.aliases.filter((a): a is string => typeof a === "string")
         : undefined;
-      const mergedAliases = incomingAliases
-        ? Array.from(new Set([...(existing?.aliases ?? []), ...incomingAliases]))
-        : existing?.aliases;
       const entityInput = {
         id,
         kind,
         name,
-        aliases: mergedAliases,
+        aliases: incomingAliases ?? existing?.aliases,
         owner: typeof args.owner === "string" ? args.owner : (existing?.owner ?? undefined),
         sourceOfTruth:
           typeof args.source_of_truth === "string"
