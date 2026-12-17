@@ -53,6 +53,36 @@ export const DEFAULT_SPACE_EVENT_RULES: readonly EventReducerRule[] = [
         ? event.payload.reason
         : "MCP authorization expired. Reconnect this server in MCP settings.",
   },
+  {
+    id: "webhook-space-blocker",
+    source: "webhook",
+    eventType: "space.blocker",
+    action: "enqueue_inbox",
+    inboxKind: "blocker",
+    title: (event) =>
+      typeof event.payload.title === "string" && event.payload.title.trim()
+        ? event.payload.title.trim()
+        : "Inbound webhook blocker",
+    summary: (event) =>
+      typeof event.payload.summary === "string" && event.payload.summary.trim()
+        ? event.payload.summary.trim()
+        : "Blocker reported by inbound webhook.",
+  },
+  {
+    id: "webhook-space-approval",
+    source: "webhook",
+    eventType: "space.approval",
+    action: "enqueue_inbox",
+    inboxKind: "approval",
+    title: (event) =>
+      typeof event.payload.title === "string" && event.payload.title.trim()
+        ? event.payload.title.trim()
+        : "Inbound webhook approval request",
+    summary: (event) =>
+      typeof event.payload.summary === "string" && event.payload.summary.trim()
+        ? event.payload.summary.trim()
+        : "Approval requested by inbound webhook.",
+  },
 ];
 
 function legacyDedupePath(spaceId: string, baseDir?: string): string {
