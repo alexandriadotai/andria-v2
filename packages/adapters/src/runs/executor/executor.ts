@@ -68,7 +68,14 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             const [usageRows, humanInteraction] = await Promise.all([
               executorDeps.prisma.usageRecord?.findMany?.({
                 where: { runId: input.runId, spaceId: input.spaceId },
-                select: { inputTokens: true, outputTokens: true, costUsd: true },
+                select: {
+                  inputTokens: true,
+                  cacheReadTokens: true,
+                  cacheWriteTokens: true,
+                  cacheWrite1hTokens: true,
+                  outputTokens: true,
+                  costUsd: true,
+                },
               }) ?? Promise.resolve([]),
               executorDeps.prisma.externalEffect?.findFirst?.({
                 where: {
@@ -83,7 +90,11 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             let outputTokens = 0;
             let costUsd = 0;
             for (const row of usageRows) {
-              inputTokens += row.inputTokens ?? 0;
+              inputTokens +=
+                (row.inputTokens ?? 0) +
+                (row.cacheReadTokens ?? 0) +
+                (row.cacheWriteTokens ?? 0) +
+                (row.cacheWrite1hTokens ?? 0);
               outputTokens += row.outputTokens ?? 0;
               costUsd += Number(row.costUsd ?? 0);
             }
