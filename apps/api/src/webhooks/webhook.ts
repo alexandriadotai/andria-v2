@@ -141,8 +141,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
             "process webhook space event",
             processSpaceEvent(
               {
-                eventId:
-                  idempotencyKey ?? `webhook:${createHash("sha256").update(raw).digest("hex")}`,
+                eventId: `webhook:${target.bot.id}:${idempotencyKey ?? createHash("sha256").update(raw).digest("hex")}`,
                 spaceId: target.bot.spaceId,
                 source: "webhook",
                 eventType: declaredEventType,
