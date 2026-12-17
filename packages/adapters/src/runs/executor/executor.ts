@@ -90,9 +90,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             let costUsd = 0;
             for (const row of usageRows) {
               inputTokens +=
-                (row.inputTokens ?? 0) +
-                (row.cacheReadTokens ?? 0) +
-                (row.cacheWriteTokens ?? 0);
+                (row.inputTokens ?? 0) + (row.cacheReadTokens ?? 0) + (row.cacheWriteTokens ?? 0);
               outputTokens += row.outputTokens ?? 0;
               costUsd += Number(row.costUsd ?? 0);
             }
