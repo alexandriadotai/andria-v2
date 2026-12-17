@@ -34,6 +34,7 @@ export async function buildVerifiedXlsxWorkbook(
   let cells = 0;
   let totalRows = 0;
   const blankColumns: Array<{ sheet: string; column: string }> = [];
+  const constantNumericColumns: Array<{ sheet: string; column: string; value: number }> = [];
   for (const spec of sheets) {
     const result = spec.sql
       ? await queryBrandWarehouseSql({ spaceId, sql: spec.sql, limit: 1000 })
