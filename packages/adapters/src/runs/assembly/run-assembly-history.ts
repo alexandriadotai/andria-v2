@@ -187,8 +187,12 @@ export async function loadTurnContext(
     ticketBoardEnabled,
   } = parts.records;
   // Memory, the scratchpad and tickets hold text other runs and members wrote, which a routine
-  // with its owner's computer never reads.
-  const savedContextHidden = nonOwnerChatRun || ownerComputerRoutine;
+  // with its owner's computer never reads. Shared team-chat channels also hide owner-private
+  // memory and scratchpad context even when the bot owner posts in the channel.
+  const savedContextHidden =
+    nonOwnerChatRun ||
+    ownerComputerRoutine ||
+    Boolean(parts.records.conversationThread.externalConversationId);
   const { context, discoveredPromise, memoryScope, semanticMemory } = parts.connected;
   const { compactedHistory, threadContext } = parts.thread;
   let history = compactedHistory.history.map(

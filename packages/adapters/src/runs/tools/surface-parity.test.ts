@@ -1,5 +1,6 @@
 import { SPACE_SCOPED_TOOLS_CAPABILITY, spaceScopedToolsEnabled } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
+import { isSharedChannelToolSurface } from "../assembly/run-tool-selection.js";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 
 const PRIVATE_OWNER_TOOLS = [
@@ -37,6 +38,12 @@ describe("Slack <-> Rakazo surface parity & private context isolation", () => {
     expect(spaceScopedToolsEnabled({ allowedTools: null })).toBe(false);
     expect(spaceScopedToolsEnabled({ allowedTools: ["mcp:srv-1"] })).toBe(false);
     expect(spaceScopedToolsEnabled({ allowedTools: [SPACE_SCOPED_TOOLS_CAPABILITY] })).toBe(true);
+  });
+
+  it("treats shared team-chat external conversations as shared channel surfaces even for the bot owner", () => {
+    expect(isSharedChannelToolSurface(false, null)).toBe(false);
+    expect(isSharedChannelToolSurface(false, "ext-conv-1")).toBe(true);
+    expect(isSharedChannelToolSurface(true, null)).toBe(true);
   });
 
   it("exposes shared Space tools across native chat, Slack DM, and space-scoped Slack channel while blocking all private owner tools in shared channels", () => {

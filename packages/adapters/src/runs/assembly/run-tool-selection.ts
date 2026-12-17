@@ -30,6 +30,14 @@ import type { TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import { BOT_DIRECTORY_LIMIT } from "./run-instructions.prompt.js";
 import { createRunTrustLoaders } from "./run-trust.js";
+/** Shared team-chat channels post to a shared audience even when the bot owner writes there. */
+export function isSharedChannelToolSurface(
+  nonOwnerChatRun: boolean,
+  externalConversationId: string | null | undefined,
+): boolean {
+  return nonOwnerChatRun || Boolean(externalConversationId);
+}
+
 export async function selectRunTools(
   services: RunExecutorServices,
   hold: RunHold,
@@ -155,7 +163,10 @@ export async function selectRunTools(
       cloudAgentEnabled: Boolean(cloudAgent),
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,
-      messagingChannelRun: nonOwnerChatRun,
+      messagingChannelRun: isSharedChannelToolSurface(
+        nonOwnerChatRun,
+        conversationThread.externalConversationId,
+      ),
       spaceScopedToolsAllowed:
         typeof deps.prisma.spacePolicy?.findUnique === "function"
           ? spaceScopedToolsEnabled(await readSpacePolicy(deps.prisma, run.spaceId))
