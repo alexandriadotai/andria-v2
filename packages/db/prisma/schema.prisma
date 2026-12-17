@@ -1650,6 +1650,7 @@ model Task {
   thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
   userId    String
   prompt    String
+  routineScript String?
   status    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

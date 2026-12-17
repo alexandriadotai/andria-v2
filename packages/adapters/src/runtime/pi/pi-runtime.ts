@@ -82,7 +82,9 @@ import {
   MAX_SELF_RECOVERIES_PER_RUN,
 } from "./pi-runtime-fallback.js";
 import {
+  HISTORY_ASSISTANT,
   isHistoryReply,
+  NO_USAGE,
   speakerText,
   toHistory,
   toPiImages,
@@ -103,6 +105,7 @@ import type { PiSessionHandle, PiSessionRecorder } from "./pi-session.js";
 import { PiJsonlSessionRecorder } from "./pi-session.js";
 import { conversationSessionId, reliableModelStream } from "./stream/pi-runtime-stream.js";
 import { withPiThinkingActivity } from "./stream/pi-thinking-activity.js";
+import { savedScriptFailure } from "./tools/code-mode/code-mode.tool-definition.js";
 import {
   COMPUTER_MODE_TOOLS,
   computerTarget,
@@ -886,6 +889,7 @@ export class PiAgentRuntime implements AgentRuntime {
           return buildTurnCheckpoint({
             sentContext,
             stateMessages: agent.state.messages,
+            routineReplay: host.routineReplay,
             restoringCalls,
             tools,
             pendingToolCallId,
@@ -1343,18 +1347,79 @@ export class PiAgentRuntime implements AgentRuntime {
             }
           } else {
             // Only the person's messages go under their label; anyone else's is framed by origin.
-            await agent.prompt(
-              promptWithSteering(
-                (item) =>
-                  item.origin === "user"
-                    ? steeringText(item)
-                    : midTaskMessageFromPrompt(steeringText(item), item.origin),
-                request.promptSpeaker
-                  ? speakerText(request.promptSpeaker, request.prompt)
-                  : request.prompt,
-              ),
-              images?.length ? images : undefined,
+            const prompt = promptWithSteering(
+              (item) =>
+                item.origin === "user"
+                  ? steeringText(item)
+                  : midTaskMessageFromPrompt(steeringText(item), item.origin),
+              request.promptSpeaker
+                ? speakerText(request.promptSpeaker, request.prompt)
+                : request.prompt,
             );
+            if (initialSteering.length || images?.length) request.routineScript = undefined;
+            const script = request.routineScript;
+            const tool = script?.code && tools.find((t) => t.name === "code_mode");
+            if (!tool || !script?.code) {
+              await agent.prompt(prompt, images?.length ? images : undefined);
+            } else {
+              const args = { code: script.code, save: true };
+              script.code = undefined;
+              const id = `routine_${request.runId}`;
+              toolCallIds.used.add(id);
+              const timestamp = Date.now();
+              const messages: Message[] = [
+                { role: "user", content: prompt, timestamp },
+                {
+                  role: "assistant",
+                  content: [{ type: "toolCall", id, name: tool.name, arguments: args }],
+                  ...HISTORY_ASSISTANT,
+                  usage: NO_USAGE,
+                  stopReason: "toolUse",
+                  timestamp,
+                },
+              ];
+              host.routineReplay = {
+                id,
+                start: messages,
+                offered: offeredToolNames,
+                completed: [],
+              };
+              let result: AgentToolResult<unknown>;
+              let failed = false;
+              try {
+                result = await tool.execute(id, args, signal);
+              } catch {
+                signal.throwIfAborted();
+                failed = true;
+                result = {
+                  content: [{ type: "text", text: savedScriptFailure }],
+                  details: undefined,
+                };
+              } finally {
+                host.routineReplay = undefined;
+              }
+              if (!host.pausePending) {
+                signal.throwIfAborted();
+                if (isTerminatingReplyResult(result)) {
+                  terminatedReply = terminatingReplyText(result);
+                } else {
+                  messages.push({
+                    role: "toolResult",
+                    toolCallId: id,
+                    toolName: tool.name,
+                    content: result.content,
+                    isError: failed,
+                    timestamp: Date.now(),
+                  });
+                  for (const message of messages) {
+                    agent.state.messages.push(message);
+                    await piSession?.appendMessage(withoutSavedToolEvidence(message));
+                  }
+                  toolWorkPendingFinal = true;
+                  await agent.continue();
+                }
+              }
+            }
           }
         } finally {
           try {
