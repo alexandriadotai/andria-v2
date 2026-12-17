@@ -6,4 +6,6 @@ Alexandria เป็นผู้ช่วย AI สำหรับทีมท�
 
 > ช่วยคัดเลือกครีเอเตอร์ 5 คนสำหรับแคมเปญถัดไป พร้อมหลักฐานประกอบและข้อมูลที่ยังขาด รอให้ทีมตรวจสอบก่อนติดต่อ
 
-[ติดตั้งในเครื่อง](README.md#local-development-source-checkout) · [CONTRIBUTING](CONTRIBUTING.md) · [LICENSE](LICENSE) · [NOTICE](NOTICE)
+[เริ่มต้นใช้งาน](docs/th-TH/getting-started.md) · [เชื่อมต่อ Slack](docs/messaging-apps.md#slack) · [ติดตั้งในเครื่อง](README.md#local-development-source-checkout) · [โฮสต์ด้วยตนเอง](docs/th-TH/self-host.md) · [แก้ไขปัญหา](docs/th-TH/troubleshooting.md)
+
+[คู่มือการมีส่วนร่วม](CONTRIBUTING.md) · [ความปลอดภัย](SECURITY.md) · [สัญญาอนุญาต](LICENSE) · [ประกาศลิขสิทธิ์](NOTICE)

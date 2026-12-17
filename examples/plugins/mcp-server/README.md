@@ -1,4 +1,4 @@
-# MCP server plugin
+# MCP server plugin for Alexandria
 
 A manifest, a hosted MCP connection, and an optional skill teaching bots to use it.
 
@@ -14,5 +14,5 @@ Keep credentials out of the repository. OAuth uses server discovery and per-user
 For a token or custom header, edit the installed server under **Manage MCP servers** → **Advanced**.
 `mcp.json` accepts optional static, non-secret `headers`; `${VAR}` placeholders are rejected.
 
-Follow [Build a plugin](https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/build-a-plugin.md) for configuration and marketplace submission.
+Follow [Build a plugin](../../../docs/build-a-plugin.md) for configuration and marketplace submission.
 For a plugin without tools, see [Hello world](../hello-world/README.md).

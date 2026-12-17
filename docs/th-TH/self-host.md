@@ -169,7 +169,7 @@ node dist/cli/admin.js billing refund person@example.test EXAMPLE-0001 --confirm
 
 ## รายงานปัญหา
 
-แนบรายงาน diagnostics ไปกับ [issue ของ self-host](https://github.com/anvil-studios-mvp/andria-v2/issues/new?template=self-host.yml):
+ส่งรายงาน diagnostics ให้ผู้ดูแลระบบตาม[คู่มือแก้ไขปัญหา](./troubleshooting.md) โดยใช้คำสั่งนี้
 
 ```bash
 docker compose -f docker-compose.images.yml exec api node dist/cli/diagnostics.js

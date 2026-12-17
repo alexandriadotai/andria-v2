@@ -4,7 +4,7 @@ The Blueprint in [`render.yaml`](../../render.yaml) runs Alexandria on one Rende
 
 ## Deploy
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/anvil-studios-mvp/andria-v2)
+Before you [deploy Alexandria to Render](https://render.com/deploy?repo=https://github.com/anvil-studios-mvp/andria-v2), verify that Render can pull the configured app image. For a source build, use the [Railway guide](../railway/README.md).
 
 1. Open the Blueprint. Enter your email in `OWNER_EMAIL`.
 2. Wait for the first build and deploy to finish. Open the service's `onrender.com` address.

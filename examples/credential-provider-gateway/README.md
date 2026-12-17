@@ -1,4 +1,4 @@
-# Example credential provider
+# Example credential provider for Alexandria
 
 A small gateway for trying [external credential providers](../../docs/external-credentials.md)
 end to end without a password manager. It serves logins from a JSON file in plain text, so use it

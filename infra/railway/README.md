@@ -1,6 +1,6 @@
 # Deploy and Host Alexandria on Railway
 
-Deploy the repository from source with the root Railway configuration. The image starts the
+Deploy the repository from source with the [root Railway configuration](../../railway.json). The image starts the
 API, worker and web app together. Provision PostgreSQL and persistent storage at `/data`.
 Configure [database roles and application secrets](../../README.md#local-development-source-checkout)
 using the database service address. Set the public origin and connect a model in the web app.
