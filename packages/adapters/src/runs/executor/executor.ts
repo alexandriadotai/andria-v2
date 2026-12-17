@@ -64,20 +64,44 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         await bestEffort("prompt task callback", promptTaskCallback(executorDeps, input.taskId));
         await bestEffort(
           "record outcome scoreboard event",
-          recordOutcomeEvent(input.spaceId, {
-            id: `run:${input.runId}`,
-            responsibility: input.botId,
-            status: input.outcome === "completed" ? "completed" : "failed",
-            autonomous: true,
-            summary:
-              input.outcome === "completed"
-                ? `Run ${input.runId} completed`
-                : `Run ${input.runId} ${input.outcome}`,
-            inputTokens: 0,
-            outputTokens: 0,
-            modelTurns: 1,
-            costUsd: 0,
-          }),
+          (async () => {
+            const [usageRows, humanInteraction] = await Promise.all([
+              executorDeps.prisma.usageRecord?.findMany?.({
+                where: { runId: input.runId, spaceId: input.spaceId },
+                select: { inputTokens: true, outputTokens: true, costUsd: true },
+              }) ?? Promise.resolve([]),
+              executorDeps.prisma.externalEffect?.findFirst?.({
+                where: {
+                  runId: input.runId,
+                  spaceId: input.spaceId,
+                  OR: [{ status: { in: ["approved", "denied"] } }, { kind: "request_secret" }],
+                },
+                select: { id: true },
+              }) ?? Promise.resolve(null),
+            ]);
+            let inputTokens = 0;
+            let outputTokens = 0;
+            let costUsd = 0;
+            for (const row of usageRows) {
+              inputTokens += row.inputTokens ?? 0;
+              outputTokens += row.outputTokens ?? 0;
+              costUsd += Number(row.costUsd ?? 0);
+            }
+            await recordOutcomeEvent(input.spaceId, {
+              id: `run:${input.runId}`,
+              responsibility: input.botId,
+              status: input.outcome === "completed" ? "completed" : "failed",
+              autonomous: !humanInteraction,
+              summary:
+                input.outcome === "completed"
+                  ? `Run ${input.runId} completed`
+                  : `Run ${input.runId} ${input.outcome}`,
+              inputTokens,
+              outputTokens,
+              modelTurns: usageRows.length,
+              costUsd,
+            });
+          })(),
         );
       }
       return result;
