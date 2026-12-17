@@ -54,9 +54,10 @@ describe("P5 engine primitives: outcome scoreboard, event reducers, and meta-loo
         },
         dir,
       );
-      await recordOutcomeEvent(
+      const firstOutcome = await recordOutcomeEvent(
         "brand-alpha",
         {
+          id: "run:weekly-growth-1",
           responsibility: "weekly-growth-report",
           status: "completed",
           autonomous: true,
@@ -68,6 +69,22 @@ describe("P5 engine primitives: outcome scoreboard, event reducers, and meta-loo
         },
         dir,
       );
+      const duplicateOutcome = await recordOutcomeEvent(
+        "brand-alpha",
+        {
+          id: "run:weekly-growth-1",
+          responsibility: "weekly-growth-report",
+          status: "completed",
+          autonomous: true,
+          summary: "Duplicate finalization must not double-count",
+          inputTokens: 12000,
+          outputTokens: 1500,
+          modelTurns: 6,
+          costUsd: 0.09,
+        },
+        dir,
+      );
+      expect(duplicateOutcome.id).toBe(firstOutcome.id);
       await recordOutcomeEvent(
         "brand-alpha",
         {
