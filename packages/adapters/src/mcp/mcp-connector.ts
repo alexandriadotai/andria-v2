@@ -627,7 +627,12 @@ export class McpConnector implements ConnectorProvider {
             getLogger().warn(`mcp discovery failed for server ${assignment.server.slug}`, {
               reason,
             });
-            if (expected === "reconnect" && context.spaceId) {
+            if (
+              expected === "reconnect" &&
+              context.spaceId &&
+              assignment.server.organizationId &&
+              !assignment.server.userId
+            ) {
               await bestEffort(
                 "process mcp reconnect event",
                 processSpaceEvent(
