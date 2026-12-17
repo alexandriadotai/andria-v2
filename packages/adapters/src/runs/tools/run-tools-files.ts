@@ -537,18 +537,24 @@ async function attachOutput(ctx: RunContext, call: ToolCall) {
       const built = await buildVerifiedXlsxWorkbook(run.spaceId, call.args.sheets, ctx.secrets);
       bytes = built.bytes;
       const knownUnknowns = await computeKnownUnknowns(run.spaceId);
+      const benchmarkWarning =
+        built.verification.constantNumericColumns.length > 0
+          ? "One or more numeric columns repeat the exact same non-zero value on every row. Verify this is true per-row data rather than an account-wide benchmark applied to rows lacking per-row data; leave unsupported per-row cells blank instead."
+          : undefined;
       workbookMeta =
         built.verification.blankColumns.length > 0
           ? {
               verification: built.verification,
               metricSources: await readSpaceMetricSources(run.spaceId),
               ...(knownUnknowns.length > 0 ? { knownUnknowns } : {}),
+              ...(benchmarkWarning ? { benchmarkWarning } : {}),
               coverageWarning:
                 "One or more exported columns are blank. Verify every relevant connected source was checked and state the exact blocker for each blank column.",
             }
           : {
               verification: built.verification,
               ...(knownUnknowns.length > 0 ? { knownUnknowns } : {}),
+              ...(benchmarkWarning ? { benchmarkWarning } : {}),
             };
     } else if (screenshot) {
       filePath = "screenshot";
