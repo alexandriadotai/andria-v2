@@ -72,7 +72,6 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
                   inputTokens: true,
                   cacheReadTokens: true,
                   cacheWriteTokens: true,
-                  cacheWrite1hTokens: true,
                   outputTokens: true,
                   costUsd: true,
                 },
@@ -93,8 +92,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
               inputTokens +=
                 (row.inputTokens ?? 0) +
                 (row.cacheReadTokens ?? 0) +
-                (row.cacheWriteTokens ?? 0) +
-                (row.cacheWrite1hTokens ?? 0);
+                (row.cacheWriteTokens ?? 0);
               outputTokens += row.outputTokens ?? 0;
               costUsd += Number(row.costUsd ?? 0);
             }
