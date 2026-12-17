@@ -74,10 +74,9 @@ jobs:
           path: .turbo/cache
           key: turbo-build-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
-  # A deploy needs these jobs, so like Postgres journeys they check their own changed areas to reach
-  # their main locks in push order. Pull requests typecheck and test only the packages their files
-  # touch and the packages that depend on them, unless a change sits outside the package graph;
-  # main always runs everything.
+  # A deploy needs these jobs, so they take their own main locks and reach them in push order. Pull
+  # requests typecheck and test only the packages their files touch and the packages that depend on
+  # them, unless a change sits outside the package graph; main always runs everything.
   static-checks:
     name: Lint and typecheck
     runs-on: ${{ inputs.runner }}
@@ -271,12 +270,12 @@ jobs:
           test "${{ needs.unit-tests-shard.result }}" = success &&
           test "${{ needs.unit-tests-processes.result }}" = success
 
-  # Main only: pull requests skip these, and every push to main runs them before the deploy, which
-  # needs this job. It needs nothing itself, so on main it reaches its lock in push order and an
-  # older revision cannot replace a newer waiting one.
+  # Runs on pull requests and on main: a pull request that skipped these let a broken Postgres test
+  # reach main. Every push to main also runs them before the deploy, which needs this job. It needs
+  # nothing itself, so on main it reaches its lock in push order and an older revision cannot replace
+  # a newer waiting one.
   test-integration-shard:
     name: Postgres journeys (${{ matrix.shard }}/4)
-    if: github.event_name != 'pull_request'
     runs-on: ${{ inputs.runner }}
     strategy:
       fail-fast: false
@@ -303,9 +302,7 @@ jobs:
     if: always()
     runs-on: ${{ inputs.runner }}
     steps:
-      - run: >-
-          test "${{ needs.test-integration-shard.result }}" = success ||
-          test "${{ github.event_name }}/${{ needs.test-integration-shard.result }}" = pull_request/skipped
+      - run: test "${{ needs.test-integration-shard.result }}" = success
 
   test-postgres-upgrade:
     name: Postgres upgrade
