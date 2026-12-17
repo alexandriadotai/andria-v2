@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { bestEffort } from "@rakazo/logging";
 import { listSpaceInbox } from "../inbox/space-inbox.js";
 import { resolveBrandWarehouseDir } from "../warehouse/brand-warehouse.js";
 import { computeKnownUnknowns, readSpaceOntology } from "../warehouse/space-ontology.js";
@@ -179,7 +180,7 @@ export async function recordOutcomeEvent(
     }
     throw error;
   } finally {
-    await unlink(tempPath).catch(() => {});
+    await bestEffort("remove temp outcome file", unlink(tempPath));
   }
 }
 
