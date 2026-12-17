@@ -86,17 +86,32 @@ export const spaceEngineToolHandlers: ToolHandlers = {
       if (!id || !name || !kind) {
         return call.finish({ error: "id, name, and valid kind are required" });
       }
+      const current = await readSpaceOntology(spaceId);
+      const existing = current.entities.find((entry) => entry.id === id);
+      const incomingAliases = Array.isArray(args.aliases)
+        ? args.aliases.filter((a): a is string => typeof a === "string")
+        : undefined;
+      const mergedAliases = incomingAliases
+        ? Array.from(new Set([...(existing?.aliases ?? []), ...incomingAliases]))
+        : existing?.aliases;
       const entityInput = {
         id,
         kind,
         name,
-        aliases: Array.isArray(args.aliases)
-          ? args.aliases.filter((a): a is string => typeof a === "string")
-          : undefined,
-        owner: typeof args.owner === "string" ? args.owner : undefined,
-        sourceOfTruth: typeof args.source_of_truth === "string" ? args.source_of_truth : undefined,
-        freshnessHours: typeof args.freshness_hours === "number" ? args.freshness_hours : undefined,
-        attributes: asPrimitives(args.attributes),
+        aliases: mergedAliases,
+        owner: typeof args.owner === "string" ? args.owner : (existing?.owner ?? undefined),
+        sourceOfTruth:
+          typeof args.source_of_truth === "string"
+            ? args.source_of_truth
+            : (existing?.sourceOfTruth ?? undefined),
+        freshnessHours:
+          typeof args.freshness_hours === "number"
+            ? args.freshness_hours
+            : (existing?.freshnessHours ?? undefined),
+        attributes: {
+          ...(existing?.attributes ?? {}),
+          ...asPrimitives(args.attributes),
+        },
         updatedBy: ctx.run.userId,
       };
 

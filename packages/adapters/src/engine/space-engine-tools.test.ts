@@ -53,12 +53,34 @@ describe("spaceEngineToolHandlers runtime wiring", () => {
       );
       expect(correction.ok).toBe(true);
 
+      // Partial update preserves existing aliases, owner, sourceOfTruth, and unchanged attributes
+      await invokeTool(
+        SPACE_ONTOLOGY_MANAGE_TOOL,
+        {
+          action: "upsert",
+          id: "offer:annual",
+          kind: "offer",
+          name: "Annual Membership",
+          attributes: { discountPct: 20 },
+        },
+        "space-alpha",
+      );
+
       const resolved = await invokeTool(
         SPACE_ONTOLOGY_MANAGE_TOOL,
         { action: "resolve", query: "yearly", kind: "offer" },
         "space-alpha",
       );
-      expect((resolved.entity as { id: string } | null)?.id).toBe("offer:annual");
+      const resolvedEntity = resolved.entity as {
+        id: string;
+        owner: string | null;
+        sourceOfTruth: string | null;
+        attributes: Record<string, unknown>;
+      } | null;
+      expect(resolvedEntity?.id).toBe("offer:annual");
+      expect(resolvedEntity?.owner).toBe("owner-growth");
+      expect(resolvedEntity?.sourceOfTruth).toBe("stripe");
+      expect(resolvedEntity?.attributes).toEqual({ priceUsd: 199, discountPct: 20 });
 
       const enqueued = await invokeTool(
         SPACE_INBOX_MANAGE_TOOL,
