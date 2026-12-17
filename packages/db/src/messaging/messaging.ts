@@ -467,20 +467,23 @@ export async function teamChatRunFromOwner(
         providerEventId: input.sourceClientNonce.slice(prefix.length),
       },
     },
-    select: { id: true, senderId: true, senderIsBot: true, batchContext: true },
+    select: { id: true, kind: true, senderId: true, senderIsBot: true, batchContext: true },
   });
   if (!waking) return false;
+  // Shared channels (mention/ambient) post replies to everyone in the channel, never just the owner.
+  if (waking.kind && waking.kind !== "direct") return false;
   const batchIds = teamChatBatchMessageIds(waking.batchContext)?.filter((id) => id !== waking.id);
   if (!batchIds) return false;
   const batch = batchIds.length
     ? await prisma.externalMessage.findMany({
         where: { id: { in: batchIds }, externalConversationId: input.externalConversationId },
-        select: { senderId: true, senderIsBot: true },
+        select: { kind: true, senderId: true, senderIsBot: true },
       })
     : [];
   if (batch.length !== batchIds.length) return false;
   const senders = [waking, ...batch];
-  if (senders.some((sender) => sender.senderIsBot)) return false;
+  if (senders.some((sender) => sender.senderIsBot || (sender.kind && sender.kind !== "direct")))
+    return false;
   const addresses = [...new Set(senders.map((sender) => sender.senderId))];
   const [installation, identities] = await Promise.all([
     prisma.messagingInstallation.findUnique({

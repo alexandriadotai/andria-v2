@@ -48,7 +48,7 @@ function inHistory(
   );
 }
 
-type Sender = { senderId: string; senderIsBot?: boolean };
+type Sender = { senderId: string; senderIsBot?: boolean; kind?: "direct" | "mention" | "ambient" };
 
 /** One team-chat run through the executor, returning what the model was given. */
 async function teamChatRun(input: {
@@ -65,6 +65,7 @@ async function teamChatRun(input: {
     id: `external-${index}`,
     externalConversationId: "conversation-1",
     providerEventId: `event-${index}`,
+    kind: sender.kind ?? "direct",
     senderId: sender.senderId,
     senderIsBot: sender.senderIsBot ?? false,
     batchContext: null as string | null,
@@ -421,6 +422,14 @@ describe("team chat runs from people other than the owner", () => {
     ["a coworker", [{ senderId: "T1:U-COWORKER" }]],
     ["a guest from another organization", [{ senderId: "T-OTHER:U-GUEST" }]],
     ["another app", [{ senderId: "T1:U-OWNER", senderIsBot: true }]],
+    [
+      "the owner mentioning the bot in a shared channel",
+      [{ senderId: "T1:U-OWNER", kind: "mention" as const }],
+    ],
+    [
+      "the owner posting ambiently in a shared channel",
+      [{ senderId: "T1:U-OWNER", kind: "ambient" as const }],
+    ],
     ["a batch that mixes in a coworker", [{ senderId: "T1:U-OWNER" }, { senderId: "T1:U-PAT" }]],
   ])("keep the owner's memory and notes from %s", async (_who, senders) => {
     const result = await teamChatRun({ senders, ownerAddress: "T1:U-OWNER" });
