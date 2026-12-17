@@ -170,7 +170,7 @@ it("shows the page a claim is for", async () => {
   await vi.waitFor(() => {
     if (
       !container.querySelector(
-        'a[href="https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md#notes/"]',
+        'a[href="https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md?integration=notes#connect-from-integrations"]',
       )
     )
       throw new Error("Loading");
@@ -178,7 +178,7 @@ it("shows the page a claim is for", async () => {
   const row = container.querySelector('[data-testid="plugin-submission"]');
   const links = [...(row?.querySelectorAll("a") ?? [])].map((link) => link.getAttribute("href"));
   expect(links).toEqual([
-    "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md#notes/",
+    "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md?integration=notes#connect-from-integrations",
     submission.website,
     "mailto:owner@notes.example.test",
   ]);
