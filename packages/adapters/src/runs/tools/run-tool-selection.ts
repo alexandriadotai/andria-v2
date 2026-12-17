@@ -328,6 +328,7 @@ export function selectBuiltinToolsForRun(options: {
           "set_brand_metric_definition",
           "space_ontology_manage",
           "space_inbox_manage",
+          "space_scoreboard_read",
         ].includes(tool.name)) &&
       (options.computerAvailable !== false || !COMPUTER_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&

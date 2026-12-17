@@ -81,6 +81,7 @@ describe("Slack <-> Rakazo surface parity & private context isolation", () => {
 
     // Default shared channel stays locked down unless spaceScopedToolsAllowed is enabled
     expect(sharedChannelDefault).not.toContain("correct_brand_classification");
+    expect(sharedChannelDefault).not.toContain("space_scoreboard_read");
     expect(sharedChannelDefault).not.toContain("board_tickets");
     expect(sharedChannelDefault).not.toContain("schedule_list");
 
