@@ -12,6 +12,7 @@ import {
 } from "./brand-warehouse.tool-definition.js";
 import { syncBrandWarehouse } from "./brand-warehouse-sync.js";
 import { readSpaceMetricSources } from "./source-diagnostics.js";
+import { computeKnownUnknowns } from "./space-ontology.js";
 
 // The materialized ontology may predate a correction, or the requested view may not exist.
 // Read definitions from the current space even on a failed warehouse lookup.
@@ -19,8 +20,15 @@ async function withMetricSources(spaceId: string, read: () => Promise<object>) {
   const result = await read().catch((error: unknown) => ({
     error: error instanceof Error ? error.message : String(error),
   }));
-  const metricSources = await readSpaceMetricSources(spaceId);
-  return { metricSources, ...result };
+  const [metricSources, knownUnknowns] = await Promise.all([
+    readSpaceMetricSources(spaceId),
+    computeKnownUnknowns(spaceId),
+  ]);
+  return {
+    metricSources,
+    ...(knownUnknowns.length > 0 ? { knownUnknowns } : {}),
+    ...result,
+  };
 }
 
 async function canCorrectBrand(ctx: RunContext) {
