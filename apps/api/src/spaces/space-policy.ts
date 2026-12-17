@@ -5,7 +5,11 @@ import type {
   SpacePolicyView,
   SpaceToolKind,
 } from "@rakazo/contracts";
-import { canonicalPiProviderId, spaceToolKey } from "@rakazo/contracts";
+import {
+  canonicalPiProviderId,
+  SPACE_SCOPED_TOOLS_CAPABILITY,
+  spaceToolKey,
+} from "@rakazo/contracts";
 import { ClientError, installedPluginParts } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { isSpaceOwner, readSpacePolicy, runAsSystem, sharingOrganizationId } from "@rakazo/db";
@@ -95,7 +99,9 @@ export async function spacePolicyOwnTools(
 ): Promise<SpacePolicy> {
   const ids = (kind: string) =>
     (policy.allowedTools ?? []).flatMap((key) =>
-      key.startsWith(`${kind}:`) ? [key.slice(kind.length + 1)] : [],
+      key !== SPACE_SCOPED_TOOLS_CAPABILITY && key.startsWith(`${kind}:`)
+        ? [key.slice(kind.length + 1)]
+        : [],
     );
   if (!ids("mcp").length && !ids("capability").length) return policy;
   const organizationId = await sharingOrganizationId(prisma, actor);
@@ -119,7 +125,9 @@ export async function spacePolicyOwnTools(
   return {
     ...policy,
     allowedTools:
-      policy.allowedTools?.filter((key) => key.startsWith("app:") || usable.has(key)) ?? null,
+      policy.allowedTools?.filter(
+        (key) => key.startsWith("app:") || key === SPACE_SCOPED_TOOLS_CAPABILITY || usable.has(key),
+      ) ?? null,
   };
 }
 

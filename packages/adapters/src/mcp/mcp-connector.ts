@@ -30,9 +30,10 @@ import {
 } from "@rakazo/contracts";
 import type { McpServer, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { personalOrOrganizationItemIn, serverSecretIn, usableMcpServerIn } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import { bestEffort, getLogger } from "@rakazo/logging";
 import { sanitizedError } from "@rakazo/logging/monitoring";
 import { catalogToolPrefix } from "../approvals/approval-effect.js";
+import { DEFAULT_SPACE_EVENT_RULES, processSpaceEvent } from "../engine/event-reducer.js";
 import {
   combineSignals,
   redactConnectorPayload,
@@ -622,11 +623,37 @@ export class McpConnector implements ConnectorProvider {
           // A single unavailable server must not hide tools from other connectors.
           // A cancelled run says nothing about the server.
           const expected = context.signal.aborted ? "unreachable" : expectedFailure(error);
-          if (expected)
+          if (expected) {
             getLogger().warn(`mcp discovery failed for server ${assignment.server.slug}`, {
               reason,
             });
-          else
+            if (
+              expected === "reconnect" &&
+              context.spaceId &&
+              assignment.server.organizationId &&
+              !assignment.server.userId
+            ) {
+              await bestEffort(
+                "process mcp reconnect event",
+                processSpaceEvent(
+                  {
+                    eventId: `mcp-reconnect:${assignment.server.id}:${assignment.server.revision}`,
+                    spaceId: context.spaceId,
+                    source: "mcp",
+                    eventType: "mcp.auth_expired",
+                    payload: {
+                      serverId: assignment.server.id,
+                      serverSlug: assignment.server.slug,
+                      ownerId: context.userId,
+                      reason,
+                    },
+                    occurredAt: new Date().toISOString(),
+                  },
+                  DEFAULT_SPACE_EVENT_RULES,
+                ),
+              );
+            }
+          } else
             getLogger().error(
               "mcp.discovery.failed",
               sanitizedError(error, (text) => sanitizeConnectorError(new Error(text), secrets)),
