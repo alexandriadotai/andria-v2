@@ -21,6 +21,9 @@ const SPACE_SHARED_TOOLS = [
   "export_workbook",
   "correct_brand_classification",
   "set_brand_metric_definition",
+  "space_ontology_manage",
+  "space_inbox_manage",
+  "space_scoreboard_read",
   "board_tickets",
   "schedule_list",
   "skill_read",
@@ -78,6 +81,7 @@ describe("Slack <-> Rakazo surface parity & private context isolation", () => {
 
     // Default shared channel stays locked down unless spaceScopedToolsAllowed is enabled
     expect(sharedChannelDefault).not.toContain("correct_brand_classification");
+    expect(sharedChannelDefault).not.toContain("space_scoreboard_read");
     expect(sharedChannelDefault).not.toContain("board_tickets");
     expect(sharedChannelDefault).not.toContain("schedule_list");
 
