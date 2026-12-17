@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { APP_USAGE_TODAY } from "@rakazo/contracts";
+import { APP_USAGE_TODAY } from "@alexandria/contracts";
 import {
   asSystem,
   createDb,
@@ -7,7 +7,7 @@ import {
   LocalKeyProvider,
   provisionMessagingIdentity,
   runAsTenant,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { hashUserDeviceToken } from "../../computers/host/user-device-gateway.js";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";

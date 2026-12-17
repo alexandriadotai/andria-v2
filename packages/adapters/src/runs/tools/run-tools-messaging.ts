@@ -1,13 +1,13 @@
 import { posix } from "node:path";
-import { ATTACHMENT_MAX_COUNT } from "@rakazo/contracts";
+import { ATTACHMENT_MAX_COUNT } from "@alexandria/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
   isBackgroundRunTrigger,
   redactSecrets,
   resolveBotAddress,
-} from "@rakazo/core";
-import { isPrivateBot } from "@rakazo/db";
+} from "@alexandria/core";
+import { isPrivateBot } from "@alexandria/db";
 import {
   connectAgent,
   messageConnectedAgent,

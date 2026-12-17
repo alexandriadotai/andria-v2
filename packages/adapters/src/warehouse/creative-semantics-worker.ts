@@ -2,8 +2,8 @@ import type {
   BrandAngleOntologyEntry,
   CreativeAssetInput,
   LlmCreativeClassification,
-} from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import { z } from "zod";
 import { parseModelJson } from "../models/model-json.js";
 import type { RunContext } from "../runs/assembly/run-context.js";

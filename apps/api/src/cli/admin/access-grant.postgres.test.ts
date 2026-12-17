@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { asSystem, bootstrapUserSpace, createDb, runAsSystem } from "@rakazo/db";
+import { asSystem, bootstrapUserSpace, createDb, runAsSystem } from "@alexandria/db";
 import { describe, expect, it } from "vitest";
 import type { AdminContext } from "./admin-command.js";
 import { parseAdminArgs } from "./commands.js";

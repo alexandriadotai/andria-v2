@@ -27,10 +27,6 @@ models separately and runs the bot on the connection you pick.
 Have a ChatGPT, Claude, OpenCode, or other plan? See [Model subscriptions](./model-subscriptions.md)
 for connection options, separate API billing, and provider restrictions.
 
-> [!NOTE]
-> On rakazo.com you can skip this and choose **Use Rakazo credits**, which includes monthly model
-> credits. See [Account and billing](./account.md).
-
 ## Main model and fallbacks
 
 **Main model** is what every bot uses unless you choose otherwise. Choose **Add fallback** to list

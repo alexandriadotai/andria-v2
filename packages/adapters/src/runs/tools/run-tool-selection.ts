@@ -1,16 +1,16 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 import {
   disabledBuiltinToolSet,
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
   isBackgroundRunTrigger,
   isOwnerStartedRun,
   PERSON_RUN_TRIGGERS,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import { READ_USAGE } from "../../billing/read-usage.tool-definition.js";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import {

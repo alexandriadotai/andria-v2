@@ -2,9 +2,8 @@ import { randomUUID } from "node:crypto";
 import { access, lstat, open, readFile, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { serve } from "@hono/node-server";
-import type { ServerUpdateRun } from "@rakazo/contracts";
-import type { ComposeUpdateStep, UpdateRequest } from "@rakazo/core";
+import type { ServerUpdateRun } from "@alexandria/contracts";
+import type { ComposeUpdateStep, UpdateRequest } from "@alexandria/core";
 import {
   chooseUpdateStrategy,
   commitImageTag,
@@ -32,12 +31,13 @@ import {
   selectLatestRelease,
   upsertEnvAssignments,
   validateUpdateRequest,
-} from "@rakazo/core";
-import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
-import type { Logger } from "@rakazo/logging";
-import { bestEffort, SERVICE_NAMES } from "@rakazo/logging";
-import { createRootLogger } from "@rakazo/logging/axiom";
-import { requestLogging } from "@rakazo/logging/hono";
+} from "@alexandria/core";
+import { hasValidBearerToken } from "@alexandria/core/node/secrets-guard";
+import type { Logger } from "@alexandria/logging";
+import { bestEffort, SERVICE_NAMES } from "@alexandria/logging";
+import { createRootLogger } from "@alexandria/logging/axiom";
+import { requestLogging } from "@alexandria/logging/hono";
+import { serve } from "@hono/node-server";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { CommandResult, UpdaterCommandRunner } from "./host-command.js";
@@ -309,7 +309,7 @@ export function createUpdaterApp(
       throw new UpdateRefused("The deployment environment must be a regular, non-symlink file.");
     }
     const contents = upsertEnvAssignments(current, assignments);
-    const temporary = `${config.envFile}.rakazo-update-${randomUUID()}`;
+    const temporary = `${config.envFile}.alexandria-update-${randomUUID()}`;
     let temporaryFile: Awaited<ReturnType<typeof open>> | null = null;
     try {
       temporaryFile = await open(temporary, "wx", 0o600);
@@ -464,7 +464,7 @@ export function createUpdaterApp(
     if (decision.strategy === "build") {
       if (!checkout.present) {
         throw new UpdateRefused(
-          "Building a fork needs the deployment's git checkout, and RAKAZO_DEPLOY_DIR has no .git directory. Clone the fork to the deployment directory, or switch back to the official repository to use published images.",
+          "Building a fork needs the deployment's git checkout, and ALEXANDRIA_DEPLOY_DIR has no .git directory. Clone the fork to the deployment directory, or switch back to the official repository to use published images.",
         );
       }
       if (checkout.remoteUrl === null) {

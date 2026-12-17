@@ -1,13 +1,12 @@
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type {
   CapabilityInstall,
   ConnectionCatalogItem,
   IntegrationCatalogResult,
   IntegrationCatalogSurface,
   McpSourcePreset,
-} from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@rakazo/contracts";
-import type { connectedAppMarks } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@alexandria/contracts";
+import type { connectedAppMarks } from "@alexandria/core";
 import {
   addedMcpEndpoints,
   CONNECTION_CATALOG_PAGE_SIZE,
@@ -19,7 +18,7 @@ import {
   managedAppFor,
   organizationOfSpace,
   presetsOutsideCatalog,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   Button,
   Dialog,
@@ -33,7 +32,8 @@ import {
   DropdownMenuTrigger,
   Input,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";

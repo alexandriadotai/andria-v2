@@ -1,4 +1,4 @@
-import type { AdapterContext, ConnectorCall, ConnectorTool } from "@rakazo/adapter-kit";
+import type { AdapterContext, ConnectorCall, ConnectorTool } from "@alexandria/adapter-kit";
 import {
   callUsesToolkit,
   personalComposioConnections,

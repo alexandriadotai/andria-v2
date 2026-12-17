@@ -1,6 +1,6 @@
+import type { Bot, Group, ThreadSnapshot } from "@alexandria/contracts";
+import { Button } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
 import { X } from "lucide-react";
 import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 import { memo, Suspense } from "react";

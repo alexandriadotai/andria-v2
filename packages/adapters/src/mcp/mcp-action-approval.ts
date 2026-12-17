@@ -1,7 +1,7 @@
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import type { McpServer, PrismaClient } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import type { McpServer, PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
 import { currentMcpAssignment, mcpToolAllowed } from "./mcp-tool-permissions.js";
 
 export type McpToolOutcome =

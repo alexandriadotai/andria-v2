@@ -6,15 +6,15 @@ import type {
   MultiConnectorBrandOntology,
   OntologyProposal,
   SetGovernedMetricInput,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   createEmptyBrandOntology,
   normalizeAcquisitionMapping,
   normalizeCanonicalFormat,
   reconcileBrandOntology,
   setGovernedMetricDefinition,
-} from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import {
   invalidateBrandWarehouseTablesBySource,
   resolveBrandWarehouseDir,

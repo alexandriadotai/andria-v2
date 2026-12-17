@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import type { Actor } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+import type { Actor } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import {
   asSystem,
   createDb,
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinPage } from "./pages.js";
 import {
@@ -92,7 +92,7 @@ describe.skipIf(!enabled)("sidebar pins (PostgreSQL)", () => {
   }
 
   it("pins, reorders, unpins, dual-writes Page.pinnedAt, and signals pins changes", async () => {
-    const actor = actorFor(owner, "owner@rakazo.test");
+    const actor = actorFor(owner, "owner@alexandria.test");
     const pageA = await createPage(owner, "Roadmap");
     const pageB = await createPage(owner, "Metrics");
     const publishSpaceChange = vi.fn(async () => {});
@@ -144,8 +144,8 @@ describe.skipIf(!enabled)("sidebar pins (PostgreSQL)", () => {
   });
 
   it("enforces space and user isolation via RLS and access checks", async () => {
-    const ownerActor = actorFor(owner, "owner@rakazo.test");
-    const outsiderActor = actorFor(outsider, "outsider@rakazo.test");
+    const ownerActor = actorFor(owner, "owner@alexandria.test");
+    const outsiderActor = actorFor(outsider, "outsider@alexandria.test");
     const ownerPage = await createPage(owner, "Private plan");
 
     const pin = await runAsTenant({ spaceId: owner.spaceId, userId: owner.userId }, () =>

@@ -1,4 +1,3 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   Bot,
   BotAvatarSet,
@@ -7,10 +6,10 @@ import type {
   ModelCatalogEntry,
   ReplyMode,
   ThinkingLevel,
-} from "@rakazo/contracts";
-import { BOT_NAME_MAX_LENGTH, isBuiltinToolName, resolveBotAvatarSet } from "@rakazo/contracts";
-import { botModelKey, botModelState, composerDraftKey } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+} from "@alexandria/contracts";
+import { BOT_NAME_MAX_LENGTH, isBuiltinToolName, resolveBotAvatarSet } from "@alexandria/contracts";
+import { botModelKey, botModelState, composerDraftKey } from "@alexandria/core";
+import { localizeModelEntry } from "@alexandria/i18n/model-provider";
 import {
   Button,
   DropdownMenu,
@@ -19,7 +18,8 @@ import {
   DropdownMenuTrigger,
   Input,
   SectionHeading,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";

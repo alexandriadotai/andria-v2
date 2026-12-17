@@ -1,6 +1,6 @@
-import { isRecord } from "@rakazo/core";
-import { registrableDomain } from "@rakazo/core/egress";
-import { bestEffort } from "@rakazo/logging";
+import { isRecord } from "@alexandria/core";
+import { registrableDomain } from "@alexandria/core/egress";
+import { bestEffort } from "@alexandria/logging";
 import type { ResolveHostname } from "../network/network-address.js";
 import { fetchSafeHttpRequest, fetchSafeWebText } from "../web/web-ssrf.js";
 
@@ -99,7 +99,7 @@ async function readServer(
         params: {
           protocolVersion: "2025-06-18",
           capabilities: {},
-          clientInfo: { name: "Rakazo", version: "1" },
+          clientInfo: { name: "Alexandria", version: "1" },
         },
       }),
     },

@@ -3,11 +3,11 @@ import type {
   MediaModelRole,
   MediaModelRoleView,
   MediaModelsView,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { ModelRoleTarget, ModelRoleWriteTarget, PrismaClient } from "@rakazo/db";
-import { getModelRole, updateModelRole } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { ModelRoleTarget, ModelRoleWriteTarget, PrismaClient } from "@alexandria/db";
+import { getModelRole, updateModelRole } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { isMediaModelId } from "./images-api.js";
 import type { MediaModelOption } from "./media-models.js";
 import type { MediaConnection } from "./media-sources.js";

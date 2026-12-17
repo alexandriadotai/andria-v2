@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { JobPublisher, MeetingJoinRequest } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import { createDb, leaveSpace, runAsSystem, runAsTenant } from "@rakazo/db";
+import type { JobPublisher, MeetingJoinRequest } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
+import { createDb, leaveSpace, runAsSystem, runAsTenant } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { RecallCalendarEmulator } from "../../providers/meeting/recall/calendar-emulator.js";
 import { countSpaceMeetingsForDay, countSpaceMeetingsInPastDay } from "../meeting-service.js";
@@ -36,7 +36,7 @@ postgres("meeting calendar reconciliation (PostgreSQL)", () => {
       prisma,
       provider: emulator.provider,
       jobs,
-      webOrigin: "https://rakazo.example.test",
+      webOrigin: "https://alexandria.example.test",
       oauthStateKey: "offline-fixture-key",
       enabled: (space) => space === spaceId,
       buildJoin,
@@ -53,7 +53,7 @@ postgres("meeting calendar reconciliation (PostgreSQL)", () => {
         });
         for (const { userId } of [first, second]) {
           await prisma.user.create({
-            data: { id: userId, name: "Calendar fixture", email: `${userId}@rakazo.test` },
+            data: { id: userId, name: "Calendar fixture", email: `${userId}@alexandria.test` },
           });
           await prisma.member.create({
             data: { id: randomUUID(), organizationId: org, userId, role: "member", createdAt: now },

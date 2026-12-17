@@ -1,7 +1,7 @@
-import type { McpTransport, MessageBlock } from "@rakazo/contracts";
-import { McpRemoteEndpointSchema, McpTransportSchema, spaceToolKey } from "@rakazo/contracts";
-import { deriveMcpSlug } from "@rakazo/core";
-import type { McpServer } from "@rakazo/db";
+import type { McpTransport, MessageBlock } from "@alexandria/contracts";
+import { McpRemoteEndpointSchema, McpTransportSchema, spaceToolKey } from "@alexandria/contracts";
+import { deriveMcpSlug } from "@alexandria/core";
+import type { McpServer } from "@alexandria/db";
 import {
   allowConnectedTool,
   assertToolAllowed,
@@ -9,15 +9,15 @@ import {
   isUniqueViolation,
   organizationServerAt,
   ToolNotAllowedError,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { toStringRecord } from "../memory/memory-provider-factory.js";
 import { persistMessageInTransaction, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { removeMcpServerInTransaction } from "./mcp-server-removal.js";
 import { assertNoMcpEndpointCredential, assertSafeRemoteUrl } from "./remote-mcp.js";
 
-export { deriveMcpSlug } from "@rakazo/core";
+export { deriveMcpSlug } from "@alexandria/core";
 
 const MAX_HEADERS = 32;
 

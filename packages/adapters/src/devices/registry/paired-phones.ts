@@ -1,11 +1,11 @@
-import type { DeviceActionId, DevicePhone, UserPhoneSummary } from "@rakazo/contracts";
+import type { DeviceActionId, DevicePhone, UserPhoneSummary } from "@alexandria/contracts";
 import {
   DeviceActionId as DeviceActionIds,
   DeviceActions,
   PAIRED_DEVICE_KIND,
-} from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { recordSecurityEvent, runAsSystem } from "@rakazo/db";
+} from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { recordSecurityEvent, runAsSystem } from "@alexandria/db";
 import { hashUserDeviceToken } from "../../computers/host/user-device-gateway.js";
 
 export type PairedPhone = { id: string; userId: string; platform: string; sessionId: string };

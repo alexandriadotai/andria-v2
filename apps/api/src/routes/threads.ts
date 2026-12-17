@@ -1,5 +1,4 @@
-import { ORPCError } from "@orpc/server";
-import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
+import { createAdapterContext, runJobKey } from "@alexandria/adapter-kit";
 import {
   claimNativeCalendar,
   finishNativeCalendar,
@@ -7,9 +6,9 @@ import {
   pendingNativeCalendar,
   settleCallRequest,
   wakeRun,
-} from "@rakazo/adapters";
-import type { Actor, CardAnswer } from "@rakazo/contracts";
-import { FIRST_BOT_SPAWN_KEY, sendHasContent } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor, CardAnswer } from "@alexandria/contracts";
+import { FIRST_BOT_SPAWN_KEY, sendHasContent } from "@alexandria/contracts";
 import {
   CALL_CLIENT_NONCE_PREFIX,
   ClientError,
@@ -17,8 +16,8 @@ import {
   expandSkillReferencesInPrompt,
   QUEUE_HOLDING_RUN_STATUSES,
   resolveAskChoice,
-} from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@alexandria/core";
+import type { Prisma } from "@alexandria/db";
 import {
   AnswerTooLongError,
   answerToolQuestion,
@@ -33,8 +32,9 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
+import { ORPCError } from "@orpc/server";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import { assertTeachingSendAllowed, teachingHoldsChat } from "../bots/taught-skills.js";
 import {

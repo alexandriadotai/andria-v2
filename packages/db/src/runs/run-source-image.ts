@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isModelImageBlock, MessageBlock } from "@rakazo/contracts";
+import { isModelImageBlock, MessageBlock } from "@alexandria/contracts";
 import type { Prisma } from "../database/client.js";
 import { currentDbContext } from "../database/row-security.js";
 import { readMessageBlocks } from "../threads/message-blocks.js";

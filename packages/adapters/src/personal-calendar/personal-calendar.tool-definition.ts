@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { CalendarActions } from "@rakazo/contracts";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
+import { CalendarActions } from "@alexandria/contracts";
 import * as z from "zod";
 
 const descriptions: Record<keyof typeof CalendarActions, string> = {

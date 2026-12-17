@@ -1,9 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { KeyProvider } from "@alexandria/adapter-kit";
+import { LocalKeyProvider, withLocalMasterKeys } from "@alexandria/db";
 import { KMSClient } from "@aws-sdk/client-kms";
-import type { KeyProvider } from "@rakazo/adapter-kit";
-import { LocalKeyProvider, withLocalMasterKeys } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AwsKmsKeyProvider,
@@ -193,7 +193,7 @@ describe("AWS KMS key provider", () => {
       "AWS_KMS_PROFILE",
     );
     expect(() => awsKmsConfigFromEnv({ AWS_KMS_KEY_ARN: KEY_ARN })).toThrow("AWS_KMS_PROFILE");
-    const alias = "arn:aws:kms:eu-central-1:111122223333:alias/rakazo";
+    const alias = "arn:aws:kms:eu-central-1:111122223333:alias/alexandria";
     expect(() => new AwsKmsKeyProvider({ ...config, keyArn: alias })).toThrow("AWS_KMS_KEY_ARN");
   });
 });

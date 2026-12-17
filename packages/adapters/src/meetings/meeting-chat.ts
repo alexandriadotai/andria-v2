@@ -1,5 +1,5 @@
-import type { Message, Prisma, PrismaClient } from "@rakazo/db";
-import { mayBeChannelMessage } from "@rakazo/db";
+import type { Message, Prisma, PrismaClient } from "@alexandria/db";
+import { mayBeChannelMessage } from "@alexandria/db";
 import {
   meetingAttendeesForModel,
   meetingTranscriptText,

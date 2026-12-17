@@ -1,6 +1,6 @@
+import type { ProductItem } from "@alexandria/contracts";
+import { restockNotifyTarget } from "@alexandria/core";
 import { t } from "@lingui/core/macro";
-import type { ProductItem } from "@rakazo/contracts";
-import { restockNotifyTarget } from "@rakazo/core";
 
 /** What a member's composer offers to send to watch a sold-out item, or nothing without a link. */
 export function restockNotifyText(

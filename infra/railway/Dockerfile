@@ -8,14 +8,14 @@ RUN corepack enable
 RUN npm install --global --ignore-scripts npm@11.21.2 && npm cache clean --force
 WORKDIR /app
 COPY --chmod=755 . .
-RUN pnpm install --frozen-lockfile --filter . --filter @rakazo/api... --filter @rakazo/worker... --filter @rakazo/web...
-RUN pnpm --filter @rakazo/db generate
-RUN pnpm --filter @rakazo/api --filter @rakazo/worker build
-RUN RAKAZO_ALLOW_DEV_SECRETS=1 pnpm --filter @rakazo/web build
+RUN pnpm install --frozen-lockfile --filter . --filter @alexandria/api... --filter @alexandria/worker... --filter @alexandria/web...
+RUN pnpm --filter @alexandria/db generate
+RUN pnpm --filter @alexandria/api --filter @alexandria/worker build
+RUN ALEXANDRIA_ALLOW_DEV_SECRETS=1 pnpm --filter @alexandria/web build
 RUN install -d -m 750 -o node -g node /data /app/apps/web/node_modules/.vite-temp
 RUN /tmp/apt-security.sh --check && rm -f /tmp/apt-security.sh
 ENV NODE_ENV=production
-ENV RAKAZO_ALLOWED_HOSTS=healthcheck.railway.app
+ENV ALEXANDRIA_ALLOWED_HOSTS=healthcheck.railway.app
 EXPOSE 5173
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["bash", "infra/railway/start.sh"]

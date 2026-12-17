@@ -8,14 +8,14 @@ import type {
   VoiceSynthesizeRequest,
   VoiceTranscribeRequest,
   VoiceVerifyResult,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   ConnectionSetupError,
   DEFAULT_COMPATIBLE_STT_MODEL,
   DEFAULT_COMPATIBLE_TTS_MODEL,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@rakazo/contracts";
-import { deadlineSignal, isAbortError, isTimeoutError, redactSecrets } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { deadlineSignal, isAbortError, isTimeoutError, redactSecrets } from "@alexandria/core";
 import {
   assertAllowedOpenAiCompatibleUrl,
   assertHttpsForKeyedOpenAiCompatibleUrl,

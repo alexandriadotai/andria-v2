@@ -1,5 +1,5 @@
+import type { Me } from "@alexandria/contracts";
 import { useLingui } from "@lingui/react/macro";
-import type { Me } from "@rakazo/contracts";
 import {
   FolderPlus,
   Import,

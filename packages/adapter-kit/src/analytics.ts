@@ -1,4 +1,4 @@
-import type { AnalyticsEvent, AnalyticsPersonProperties } from "@rakazo/contracts";
+import type { AnalyticsEvent, AnalyticsPersonProperties } from "@alexandria/contracts";
 
 /** Optional, best-effort product measurement. Implementations must never throw or block work. */
 export interface ProductAnalytics {

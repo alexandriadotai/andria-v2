@@ -1,12 +1,12 @@
-import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import type { AgentRuntimeEvent } from "@alexandria/adapter-kit";
 import {
   createStreamingRedactor,
   isBackgroundRunTrigger,
   redactSecrets,
   redactSecretsAfter,
-} from "@rakazo/core";
-import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/core";
+import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { withRuntimeCleanup } from "../../runtime/runtime-stream.js";
 import { snapshotReply } from "../assembly/reply-snapshot.js";

@@ -1,7 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { BotMcpServer, McpServer } from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
+import type { BotMcpServer, McpServer } from "@alexandria/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@alexandria/contracts";
 import {
   connectionSharingOrganization,
   isRetryableError,
@@ -9,8 +7,8 @@ import {
   mcpServerTakesAccounts,
   organizationOfSpace,
   sameMcpServerAccess,
-} from "@rakazo/core";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
+} from "@alexandria/core";
+import { fetchFresh, writeSaved } from "@alexandria/core/query";
 import {
   Button,
   DropdownMenu,
@@ -22,7 +20,9 @@ import {
   EmptyDescription,
   Spinner,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { t } from "@lingui/core/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Ellipsis, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";

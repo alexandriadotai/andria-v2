@@ -8,9 +8,9 @@ import type {
   VoiceSynthesizeRequest,
   VoiceTranscribeRequest,
   VoiceVerifyResult,
-} from "@rakazo/adapter-kit";
-import { deadlineSignal, ResponseTooLargeError } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { deadlineSignal, ResponseTooLargeError } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import {
   isSpeechModelId,
   readVoiceAudio,
@@ -60,7 +60,7 @@ export class FishAudioVoiceProvider implements VoiceProvider {
     });
   }
 
-  /** Return user-owned then bounded public Fish Audio voices as Rakazo choices. */
+  /** Return user-owned then bounded public Fish Audio voices as Alexandria choices. */
   async listVoices(
     apiKey: string,
     context: AdapterContext,

@@ -23,11 +23,11 @@ if (command === "exec") {
   log(stdin);
   if (state.vms[name]?.status.state !== "running") { process.stderr.write("not running"); process.exit(1); }
   const uid = argv.includes("--uid") ? option("--uid") : "";
-  const workdir = argv.includes("--workdir") ? option("--workdir") : "/home/rakazo";
+  const workdir = argv.includes("--workdir") ? option("--workdir") : "/home/alexandria";
   // uid 0 has no DAC override, so a 0700 image home is not a cwd. Only "/" is.
   if (uid === "0" && state.homeMode === "0700" && workdir !== "/") {
     process.stderr.write(
-      "Error: failed to change directory to '/home/rakazo' " +
+      "Error: failed to change directory to '/home/alexandria' " +
         '... Code=13 "Permission denied"',
     );
     process.exit(13);
@@ -38,7 +38,7 @@ if (command === "exec") {
   }
   if (program === "nft") {
     if (state.nftMissing) { process.stderr.write("exec failed: nft: not found"); process.exit(127); }
-    if (rest[0] === "list") process.stdout.write("table inet rakazo {}\\n");
+    if (rest[0] === "list") process.stdout.write("table inet alexandria {}\\n");
     process.exit(0);
   }
   // The tool follows setpriv's "--" and the four words of the timeout wrapper.
@@ -47,23 +47,23 @@ if (command === "exec") {
   const file = state.files[tool.at(-1)];
   if (file !== undefined && tool[0] === "stat") { process.stdout.write(String(Buffer.from(file, "base64").length)); process.exit(0); }
   if (file !== undefined && tool[0] === "cat") { process.stdout.write(Buffer.from(file, "base64")); process.exit(0); }
-  const execAt = rest.indexOf("rakazo-exec");
+  const execAt = rest.indexOf("alexandria-exec");
   const requested = execAt >= 0 ? rest.slice(rest.indexOf("timeout", execAt) + 4) : [];
   if (requested[0] === "echo") { process.stdout.write(requested.slice(1).join(" ") + "\\n"); process.exit(0); }
   const script = rest.join(" ");
-  if (script.includes('printf "RAKAZO_DESKTOP=')) {
-    process.stdout.write("RAKAZO_DESKTOP=0:view-token\\n");
+  if (script.includes('printf "ALEXANDRIA_DESKTOP=')) {
+    process.stdout.write("ALEXANDRIA_DESKTOP=0:view-token\\n");
     process.exit(0);
   }
-  if (script.includes("/usr/local/bin/rakazo-page-browser")) {
+  if (script.includes("/usr/local/bin/alexandria-page-browser")) {
     const request = JSON.parse(stdin);
     process.stdout.write(JSON.stringify({
       ok: true, completed: request.actions.length, url: "https://example.test/login", title: "Sign in"
     }));
     process.exit(0);
   }
-  if (script.includes("mkdir -p -- '/home/rakazo'")) process.exit(0);
-  if (script.includes("/dev/tcp/127.0.0.1/6080") || script.includes("rakazo-write")) process.exit(0);
+  if (script.includes("mkdir -p -- '/home/alexandria'")) process.exit(0);
+  if (script.includes("/dev/tcp/127.0.0.1/6080") || script.includes("alexandria-write")) process.exit(0);
   if (script.includes("sleep")) setInterval(() => {}, 1000);
   else { process.stdout.write("out:" + script.slice(-5)); process.stderr.write("err"); process.exit(7); }
 } else {
@@ -72,12 +72,12 @@ if (command === "exec") {
   if (command === "run") {
     const name = option("--name");
     state.vms[name] = {
-      configuration: { id: name, labels: { "rakazo.bot-id": option("--label").split("=")[1] } },
+      configuration: { id: name, labels: { "alexandria.bot-id": option("--label").split("=")[1] } },
       status: { state: "running", networks: [{ ipv4Address: "192.168.70.2/24", ipv4Gateway: "192.168.70.1" }] },
     };
     save();
   } else if (command === "inspect") {
-    if (sub === "rakazo-unreadable") { process.stderr.write("Error: XPC connection interrupted"); process.exit(1); }
+    if (sub === "alexandria-unreadable") { process.stderr.write("Error: XPC connection interrupted"); process.exit(1); }
     if (!state.vms[sub]) { process.stderr.write("Error: container not found: " + sub); process.exit(1); }
     process.stdout.write(JSON.stringify([state.vms[sub]]));
   } else if (command === "ls") {
@@ -108,7 +108,7 @@ export function fakeCli(
   files: Record<string, Uint8Array> = {},
   options: FakeContainerOptions = {},
 ) {
-  const dir = mkdtempSync(path.join(tmpdir(), "rakazo-fake-container-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "alexandria-fake-container-"));
   fakes.push(dir);
   const cli = path.join(dir, "container");
   writeFileSync(cli, `#!/usr/bin/env node\n${FAKE_CLI}`);
@@ -117,7 +117,7 @@ export function fakeCli(
     Object.entries(vms).map(([name, vm]) => [
       name,
       {
-        configuration: { id: name, labels: { "rakazo.bot-id": vm.botId } },
+        configuration: { id: name, labels: { "alexandria.bot-id": vm.botId } },
         status: {
           state: vm.state ?? "running",
           networks: [{ ipv4Address: "192.168.70.2/24", ipv4Gateway: "192.168.70.1" }],

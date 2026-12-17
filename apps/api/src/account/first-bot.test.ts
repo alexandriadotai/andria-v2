@@ -1,6 +1,6 @@
-import type { Actor, Bot } from "@rakazo/contracts";
-import { FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
-import { BotCreationLockedError } from "@rakazo/db";
+import type { Actor, Bot } from "@alexandria/contracts";
+import { FIRST_BOT_SPAWN_KEY } from "@alexandria/contracts";
+import { BotCreationLockedError } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import type { FirstBotDeps } from "./first-bot.js";
 import { ensureFirstBot } from "./first-bot.js";
@@ -8,7 +8,7 @@ import { ensureFirstBot } from "./first-bot.js";
 const actor: Actor = {
   userId: "user-1",
   spaceId: "space-1",
-  email: "user@rakazo.test",
+  email: "user@alexandria.test",
   isDeploymentOwner: false,
 };
 

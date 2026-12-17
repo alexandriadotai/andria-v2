@@ -1,5 +1,5 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
+import { createLogger, createTestSink, getLogger, installLogger } from "@alexandria/logging";
 import { describe, expect, it, vi } from "vitest";
 import * as modelRoles from "../../models/model-roles.js";
 import { mainRole, withModelRoles } from "../../models/model-roles.test-support.js";
@@ -213,8 +213,8 @@ describe("team chat engagement judge", () => {
   }
 
   it("skips a bot pin the allowlist refuses and judges on the member main model", async () => {
-    const savedAllowlist = process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "google-vertex";
+    const savedAllowlist = process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST;
+    process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST = "google-vertex";
     try {
       const { decide, run } = allowlistJudge({
         memberProvider: "google-vertex",
@@ -224,13 +224,13 @@ describe("team chat engagement judge", () => {
       await expect(decide("anthropic")).resolves.toEqual({ act: true });
       expect(run).toHaveBeenCalledOnce();
     } finally {
-      if (savedAllowlist === undefined) delete process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-      else process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
+      if (savedAllowlist === undefined) delete process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST;
+      else process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
     }
   });
 
   it("skips a refused organization choice without spending on the deployment model", async () => {
-    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openai");
+    vi.stubEnv("ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST", "openai");
     try {
       const { decide, run, prisma } = allowlistJudge({
         memberProvider: "anthropic",
@@ -247,8 +247,8 @@ describe("team chat engagement judge", () => {
   });
 
   it("still uses the operator judge model when the allowlist leaves its provider out", async () => {
-    const savedAllowlist = process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "google-vertex";
+    const savedAllowlist = process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST;
+    process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST = "google-vertex";
     try {
       const { decide, run, prisma } = allowlistJudge({
         memberProvider: "google-vertex",
@@ -264,8 +264,8 @@ describe("team chat engagement judge", () => {
         "anthropic",
       );
     } finally {
-      if (savedAllowlist === undefined) delete process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-      else process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
+      if (savedAllowlist === undefined) delete process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST;
+      else process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
     }
   });
 

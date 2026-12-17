@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { parseRetryAfter } from "@rakazo/core";
+import { parseRetryAfter } from "@alexandria/core";
 import type {
   Adapter,
   AdapterPostableMessage,
@@ -115,7 +115,7 @@ interface LinqWhatsAppAdapterConfig {
  */
 export class LinqWhatsAppAdapter implements Adapter<LinqWhatsAppThreadId, unknown> {
   readonly name = "linq-whatsapp";
-  readonly userName = "rakazo";
+  readonly userName = "alexandria";
 
   private chat: ChatInstance | null = null;
   private readonly baseUrl: string;

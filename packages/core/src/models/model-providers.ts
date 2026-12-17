@@ -5,7 +5,7 @@ import type {
   ModelSettings,
   SpacePolicy,
   SpacePolicyView,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   canonicalPiProviderId,
   modelConnectionNames,
@@ -13,7 +13,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   selectCompatibleModelCredential,
   withConnectionName,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { listSearch } from "../primitives/list-search.js";
 
 /** Bots that pick their own model ignore the space default and its changes. */

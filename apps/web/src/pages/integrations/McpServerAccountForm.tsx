@@ -1,5 +1,4 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { McpServer } from "@rakazo/contracts";
+import type { McpServer } from "@alexandria/contracts";
 import {
   Button,
   Field,
@@ -8,7 +7,8 @@ import {
   FieldTitle,
   Input,
   SectionHeading,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowLeft } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import type { McpServerDraft } from "./McpServerForm";

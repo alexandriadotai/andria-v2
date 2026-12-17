@@ -1,4 +1,4 @@
-import type { ChatPreferences } from "@rakazo/contracts";
+import type { ChatPreferences } from "@alexandria/contracts";
 import { composerModelPickerPreference } from "../models/composer-model-picker-preference";
 import type { SpaceQueries } from "../query/query";
 import { responseStreamingPreference } from "./response-streaming";

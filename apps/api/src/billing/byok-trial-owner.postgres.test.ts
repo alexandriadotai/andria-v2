@@ -1,11 +1,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ArtifactStore, JobPublisher } from "@rakazo/adapter-kit";
-import { BillingEmulator, ConnectorRegistry } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
+import type { ArtifactStore, JobPublisher } from "@alexandria/adapter-kit";
+import { BillingEmulator, ConnectorRegistry } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
 import {
   asSystem,
   billingAccountForOrganization,
@@ -14,7 +14,7 @@ import {
   FREE_MONTH_DAYS,
   keepOrganizationTrialUse,
   ownerHadTrial,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteOrganization } from "../account/account-deletion.js";
 import { createBillingService, TRIAL_DAYS } from "./billing.js";
@@ -25,7 +25,7 @@ const dbTests = process.env.VERIFY_DATABASE && process.env.DATABASE_URL ? descri
 /** One owner and their first two organizations, each addressed through its own space. */
 async function ownerWithOrganizations(prisma: PrismaClient, stamp: string, name: string) {
   const userId = `trial-owner-${name}-${stamp}`;
-  const email = `trial-owner-${name}-${stamp}@rakazo.test`;
+  const email = `trial-owner-${name}-${stamp}@alexandria.test`;
   await prisma.user.create({
     data: { id: userId, name: `Trial owner ${name}`, email, emailVerified: false },
   });
@@ -347,7 +347,7 @@ dbTests("own-key trial hold lifecycle", () => {
   beforeAll(async () => {
     db = createDb(process.env.DATABASE_URL!);
     prisma = asSystem(db.prisma);
-    root = await mkdtemp(path.join(tmpdir(), "rakazo-trial-hold-"));
+    root = await mkdtemp(path.join(tmpdir(), "alexandria-trial-hold-"));
   });
 
   afterAll(async () => {

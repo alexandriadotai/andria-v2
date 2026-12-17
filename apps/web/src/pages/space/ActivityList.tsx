@@ -1,8 +1,11 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, RunActivityRow } from "@rakazo/contracts";
-import { activitySections } from "@rakazo/core";
-import { ACTIVITY_STATUSES } from "@rakazo/core/activity-filters";
-import { activityBrowserRouteLabel, activityPreview, runStatusLabel } from "@rakazo/i18n/activity";
+import type { Bot, Group, RunActivityRow } from "@alexandria/contracts";
+import { activitySections } from "@alexandria/core";
+import { ACTIVITY_STATUSES } from "@alexandria/core/activity-filters";
+import {
+  activityBrowserRouteLabel,
+  activityPreview,
+  runStatusLabel,
+} from "@alexandria/i18n/activity";
 import {
   BotAvatar,
   Button,
@@ -15,7 +18,8 @@ import {
   OptionSelect,
   SectionHeading,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";

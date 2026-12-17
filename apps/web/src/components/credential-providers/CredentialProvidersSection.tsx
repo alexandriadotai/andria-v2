@@ -1,15 +1,14 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   CredentialProviderConnection,
   CredentialProvidersStatus,
   SettingsScope,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   CREDENTIAL_PROVIDER_LIMIT,
   isIdentityConfirmationRequired,
   neverAnswered,
-} from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging/best-effort";
+} from "@alexandria/contracts";
+import { bestEffort } from "@alexandria/logging/best-effort";
 import {
   Button,
   DropdownMenu,
@@ -20,7 +19,8 @@ import {
   Input,
   OptionSelect,
   SectionHeading,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Copy, MoreHorizontal, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";

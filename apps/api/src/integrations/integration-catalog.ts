@@ -1,5 +1,5 @@
-import type { IntegrationCatalogResult, IntegrationCatalogSurface } from "@rakazo/contracts";
-import { ClientError, cancelResponseBody, isRecord } from "@rakazo/core";
+import type { IntegrationCatalogResult, IntegrationCatalogSurface } from "@alexandria/contracts";
+import { ClientError, cancelResponseBody, isRecord } from "@alexandria/core";
 
 const RESPONSE_LIMIT = 1_000_000;
 const SEARCH_LIMIT = 8;

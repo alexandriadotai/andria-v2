@@ -8,7 +8,7 @@ export interface MountedPlatform {
   chat: Chat<Record<string, Adapter>>;
 }
 
-/** Adapter-native thread id ("telegram:42") → Rakazo thread id ("telegram-work:42"). */
+/** Adapter-native thread id ("telegram:42") → Alexandria thread id ("telegram-work:42"). */
 export function toProviderThreadId(mounted: MountedPlatform, threadId: string): string {
   const { provider } = mounted.platform;
   if (mounted.adapterName === provider) return threadId;

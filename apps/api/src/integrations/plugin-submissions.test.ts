@@ -3,21 +3,21 @@ import {
   fetchAnonymousGitHubRepo,
   parsePluginDirectory,
   parsePluginSource,
-} from "@rakazo/adapters";
-import { writeEmailCopyDir } from "@rakazo/auth/test-email-copy";
+} from "@alexandria/adapters";
+import { writeEmailCopyDir } from "@alexandria/auth/test-email-copy";
 import {
   APPROVED_PLUGINS_PATH,
   INTEGRATION_CLAIMS_PATH,
   PLUGIN_SUBMISSION_PREVIEW_PATH,
   PLUGIN_SUBMISSIONS_PATH,
   PluginSubmissionSchema,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const preview = vi.hoisted(() => vi.fn());
 const remoteDetails = vi.hoisted(() => vi.fn());
-vi.mock("@rakazo/adapters", async (original) => ({
-  ...(await original<typeof import("@rakazo/adapters")>()),
+vi.mock("@alexandria/adapters", async (original) => ({
+  ...(await original<typeof import("@alexandria/adapters")>()),
   previewPluginInstall: preview,
   readRemoteMcpDetails: remoteDetails,
 }));
@@ -320,7 +320,7 @@ describe("public plugin submissions", () => {
     };
     const prisma = { pluginSubmission: { findFirst: async () => listing } };
     const fetch = withListedServers(prisma as never, fetchAnonymousGitHubRepo);
-    const repo = await fetch(parsePluginSource("https://rakazo.com/mcp/sub-1"));
+    const repo = await fetch(parsePluginSource("https://alexandria.invalid/mcp/sub-1"));
     const plugin = parsePluginDirectory({ ...repo, fallbackName: "sub-1" });
     expect(plugin.skills).toEqual([]);
     expect(plugin.mcpServers).toEqual([
@@ -472,7 +472,7 @@ describe("reviewing submissions", () => {
       expect.objectContaining({
         name: "acme-tickets",
         displayName: "Acme Tickets",
-        registry: "Rakazo",
+        registry: "Alexandria",
         source: `https://github.com/acme/plugins@${SHA}#tickets`,
         installedSource: "https://github.com/acme/plugins#tickets",
         hasConnector: false,
@@ -524,8 +524,11 @@ describe("reviewing submissions", () => {
   });
 
   it.each([
-    ["approved", "https://rakazo.com/integrations/acme-tickets/"],
-    ["pending", "https://rakazo.com/integrations/"],
+    [
+      "approved",
+      "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md?integration=acme-tickets#connect-from-integrations",
+    ],
+    ["pending", "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md"],
   ])(
     "links to the right integration destination when the linked claim is %s",
     async (status, url) => {
@@ -798,7 +801,7 @@ describe("integration page claims", () => {
     const opened = await open(confirmLink(confirm!));
     expect(opened.status).toBe(303);
     expect(opened.headers.get("location")).toBe(
-      "https://rakazo.com/integrations/acme-tickets/claim/?confirmed",
+      "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md#claim-confirmed",
     );
     expect(rows[0]).toMatchObject({ status: "pending", confirmToken: null });
     await vi.waitFor(() => expect(email.sent).toHaveLength(2));
@@ -813,7 +816,7 @@ describe("integration page claims", () => {
     expect((await open(confirmLink(confirm!))).status).toBe(404);
   });
 
-  it("sends an expired link back to the claim form", async () => {
+  it("explains how to renew an expired claim link", async () => {
     const { rows, prisma } = fakePrisma();
     const { submit, open, email } = routes(prisma);
     await submit(claim);
@@ -821,7 +824,7 @@ describe("integration page claims", () => {
     rows[0]!.confirmExpiresAt = new Date(Date.now() - 1);
     const opened = await open(confirmLink(email.sent[0]!));
     expect(opened.headers.get("location")).toBe(
-      "https://rakazo.com/integrations/acme-tickets/claim/?expired",
+      "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md#claim-expired",
     );
     expect(rows[0]!.status).toBe("unconfirmed");
   });

@@ -1,5 +1,5 @@
-import type { configuredMeetingMedia } from "@rakazo/adapters/meeting-media";
-import { memberHasModelAccess, runAsSystem, runAsTenant } from "@rakazo/db";
+import type { configuredMeetingMedia } from "@alexandria/adapters/meeting-media";
+import { memberHasModelAccess, runAsSystem, runAsTenant } from "@alexandria/db";
 import { createMeetingMedia, meetingVoiceReady } from "./meeting-media.js";
 
 type MediaDeps = Parameters<typeof createMeetingMedia>[0];

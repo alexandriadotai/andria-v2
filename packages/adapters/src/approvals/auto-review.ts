@@ -9,10 +9,10 @@ import type {
   AutoReviewRequest,
   AutoReviewResult,
   CacheCapabilities,
-} from "@rakazo/adapter-kit";
-import type { AutoReviewJudgeDecision } from "@rakazo/core";
-import { isTimeoutError, redactSecrets } from "@rakazo/core";
-import { sitesInText } from "@rakazo/core/egress";
+} from "@alexandria/adapter-kit";
+import type { AutoReviewJudgeDecision } from "@alexandria/core";
+import { isTimeoutError, redactSecrets } from "@alexandria/core";
+import { sitesInText } from "@alexandria/core/egress";
 import { z } from "zod";
 import { resolveDeploymentModel } from "../models/deployment-model.js";
 import { parseModelJson } from "../models/model-json.js";
@@ -53,7 +53,7 @@ export const SCRIPTED_AUTO_REVIEW_PROVIDER = "scripted";
 export const DEFAULT_JEV_MODEL = "jev-latest";
 
 export function autoReviewTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.RAKAZO_AUTO_REVIEW_TIMEOUT_MS?.trim();
+  const raw = env.ALEXANDRIA_AUTO_REVIEW_TIMEOUT_MS?.trim();
   if (!raw) return DEFAULT_TIMEOUT_MS;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 200 || value > 30_000) return DEFAULT_TIMEOUT_MS;
@@ -71,11 +71,11 @@ export function typesafeApiKey(env: NodeJS.ProcessEnv = process.env): string | u
  * An unreadable value throws rather than falling back, since a typo would quietly loosen the floor.
  */
 export function autoReviewMinConfidence(env: NodeJS.ProcessEnv = process.env): number | undefined {
-  const raw = env.RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE?.trim();
+  const raw = env.ALEXANDRIA_AUTO_REVIEW_MIN_CONFIDENCE?.trim();
   if (!raw) return undefined;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0 || value > 1)
-    throw new Error("RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE must be a number from 0 to 1");
+    throw new Error("ALEXANDRIA_AUTO_REVIEW_MIN_CONFIDENCE must be a number from 0 to 1");
   return value;
 }
 
@@ -85,14 +85,14 @@ function isVerifierKind(value: string | undefined): value is "jev" | "scripted" 
 }
 
 /**
- * `RAKAZO_AUTO_REVIEW_PROVIDER=jev` selects TypeSafe Jev when a key is present;
+ * `ALEXANDRIA_AUTO_REVIEW_PROVIDER=jev` selects TypeSafe Jev when a key is present;
  * otherwise the existing LLM checker. `scripted` is the offline test adapter.
  * Any other value remains the LLM provider id (openrouter, anthropic, …).
  */
 export function resolveAutoReviewProviderKind(
   env: NodeJS.ProcessEnv = process.env,
 ): AutoReviewProviderKind {
-  const requested = env.RAKAZO_AUTO_REVIEW_PROVIDER?.trim().toLowerCase();
+  const requested = env.ALEXANDRIA_AUTO_REVIEW_PROVIDER?.trim().toLowerCase();
   if (requested === "jev") return typesafeApiKey(env) ? "jev" : "llm";
   if (requested === "scripted" && env.AGENT_RUNTIME === "scripted") return "scripted";
   return "llm";
@@ -110,15 +110,15 @@ export function resolveAutoReviewChecker(
   if (kind === "jev") {
     return {
       provider: JEV_AUTO_REVIEW_PROVIDER,
-      model: env.RAKAZO_AUTO_REVIEW_MODEL?.trim() || DEFAULT_JEV_MODEL,
+      model: env.ALEXANDRIA_AUTO_REVIEW_MODEL?.trim() || DEFAULT_JEV_MODEL,
     };
   }
   if (kind === "scripted") {
     return { provider: SCRIPTED_AUTO_REVIEW_PROVIDER, model: "scripted" };
   }
 
-  const overrideProvider = env.RAKAZO_AUTO_REVIEW_PROVIDER?.trim();
-  const overrideModel = env.RAKAZO_AUTO_REVIEW_MODEL?.trim();
+  const overrideProvider = env.ALEXANDRIA_AUTO_REVIEW_PROVIDER?.trim();
+  const overrideModel = env.ALEXANDRIA_AUTO_REVIEW_MODEL?.trim();
   if (overrideProvider && overrideModel && !isVerifierKind(overrideProvider)) {
     return { provider: overrideProvider, model: overrideModel };
   }

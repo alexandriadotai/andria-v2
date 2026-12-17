@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { PrismaClient } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   assertCallbackUrl,
@@ -11,7 +11,7 @@ import {
 
 const now = new Date("2026-11-25T12:00:00Z");
 const publicResolver = async () => [{ address: "203.0.113.10", family: 4 as const }];
-const url = "https://hooks.example.test/rakazo";
+const url = "https://hooks.example.test/alexandria";
 
 function setup(
   runStatus: string,
@@ -102,11 +102,11 @@ describe("task callbacks", () => {
       task: { id: "task-1", status: "completed", output: "Done" },
       truncated: false,
     });
-    expect(request!.headers.get("x-rakazo-delivery")).toBe("task-1:run-1:completed");
+    expect(request!.headers.get("x-alexandria-delivery")).toBe("task-1:run-1:completed");
     const secret = taskCallbackSecret("root-key", "key-1", url);
     const timestamp = Math.floor(now.getTime() / 1000);
     const expected = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
-    expect(request!.headers.get("x-rakazo-signature")).toBe(`t=${timestamp},v1=${expected}`);
+    expect(request!.headers.get("x-alexandria-signature")).toBe(`t=${timestamp},v1=${expected}`);
     expect(update).toHaveBeenCalledWith({
       where: { id: "callback-1", url, issuerKeyId: "key-1" },
       data: { deliveredAt: now, deliveredRunId: "run-1", deliveredStatus: "completed" },
@@ -151,9 +151,9 @@ describe("task callbacks", () => {
   it("refuses up front an address a callback could never reach", async () => {
     await expect(assertCallbackUrl(url, publicResolver)).resolves.toBeUndefined();
     for (const refused of [
-      "https://hooks.example.test:8443/rakazo",
-      "https://127.0.0.1/rakazo",
-      "https://localhost/rakazo",
+      "https://hooks.example.test:8443/alexandria",
+      "https://127.0.0.1/alexandria",
+      "https://localhost/alexandria",
     ])
       await expect(assertCallbackUrl(refused, publicResolver)).rejects.toMatchObject({
         kind: "BAD_REQUEST",

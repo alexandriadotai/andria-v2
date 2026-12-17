@@ -1,7 +1,6 @@
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { AccessGrant, AccessGrantInput } from "@rakazo/contracts";
-import { BYOK_TIERS } from "@rakazo/contracts";
-import { formatBillingAmount } from "@rakazo/i18n/billing";
+import type { AccessGrant, AccessGrantInput } from "@alexandria/contracts";
+import { BYOK_TIERS } from "@alexandria/contracts";
+import { formatBillingAmount } from "@alexandria/i18n/billing";
 import {
   Badge,
   Button,
@@ -12,7 +11,8 @@ import {
   SectionHeading,
   Spinner,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import type { FormEvent } from "react";

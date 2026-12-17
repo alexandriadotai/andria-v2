@@ -3,9 +3,9 @@ import type {
   AdapterContext,
   BackgroundJobPayloads,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
-import { ConnectorAuthUnavailableError, connectionCleanupJob } from "@rakazo/adapter-kit";
-import type { ConnectionOwner } from "@rakazo/adapters";
+} from "@alexandria/adapter-kit";
+import { ConnectorAuthUnavailableError, connectionCleanupJob } from "@alexandria/adapter-kit";
+import type { ConnectionOwner } from "@alexandria/adapters";
 import {
   advisoryLock,
   authorizationInUse,
@@ -24,18 +24,18 @@ import {
   providerScopeKey,
   readHostedSignIn,
   settleRevokedHostedSignIn,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { spaceToolKey } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { spaceToolKey } from "@alexandria/contracts";
 import {
   ClientError,
   connectionLabelFrom,
   isAbortError,
   isTimeoutError,
   matchFeaturedConnectorId,
-} from "@rakazo/core";
-import { normalizedHttpUrl } from "@rakazo/core/egress";
-import type { Prisma } from "@rakazo/db";
+} from "@alexandria/core";
+import { normalizedHttpUrl } from "@alexandria/core/egress";
+import type { Prisma } from "@alexandria/db";
 import {
   allowConnectedTool,
   assertToolAllowed,
@@ -44,8 +44,8 @@ import {
   ProviderTransactionBusyError,
   recordSecurityEvent,
   runAsSystem,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { connectionCreatedEvent } from "../auth/security-audit.js";
 import type { RouterDeps } from "../router.js";
 import {

@@ -1,5 +1,5 @@
+import type { MessageBlock } from "@alexandria/contracts";
 import { I18nProvider } from "@lingui/react";
-import type { MessageBlock } from "@rakazo/contracts";
 import { createRoot } from "react-dom/client";
 import { AskCard } from "../../src/components/messages/AskCard";
 import { bootstrapI18n, i18n } from "../../src/lib/locale/i18n";

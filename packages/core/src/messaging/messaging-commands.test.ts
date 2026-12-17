@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@rakazo/contracts/test-timing";
+import { expectLinearTime } from "@alexandria/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { parseMessagingCommand } from "./messaging-commands.js";
 

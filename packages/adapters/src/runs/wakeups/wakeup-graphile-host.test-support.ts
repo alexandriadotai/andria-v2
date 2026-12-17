@@ -1,5 +1,5 @@
-import type { BackgroundJobHandlers } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
+import type { BackgroundJobHandlers } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
 import type { JobHelpers, Runner } from "graphile-worker";
 import { vi } from "vitest";
 

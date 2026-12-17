@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@rakazo/adapter-kit";
-import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { stopOnShutdownSignals } from "@rakazo/core/node/shutdown-signals";
+import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@alexandria/adapter-kit";
+import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@alexandria/adapters";
+import { loadRootEnv } from "@alexandria/core/node/load-root-env";
+import { stopOnShutdownSignals } from "@alexandria/core/node/shutdown-signals";
 import { startWorkerHealth } from "./health.js";
 
 loadRootEnv();
@@ -61,15 +61,15 @@ import {
   userDeviceForwardSecret,
   withHostComputerScreen,
   withRunWorker,
-} from "@rakazo/adapters";
-import { emailCopyAvailable } from "@rakazo/auth/email-copy";
-import { LIFECYCLE_EMAIL_KINDS } from "@rakazo/contracts";
-import { abortableDelay, parseEnvFlag } from "@rakazo/core";
+} from "@alexandria/adapters";
+import { emailCopyAvailable } from "@alexandria/auth/email-copy";
+import { LIFECYCLE_EMAIL_KINDS } from "@alexandria/contracts";
+import { abortableDelay, parseEnvFlag } from "@alexandria/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
-} from "@rakazo/core/node/sandbox-command";
-import { resolveEncryptionKey, resolveSupervisorToken } from "@rakazo/core/node/secrets-guard";
+} from "@alexandria/core/node/sandbox-command";
+import { resolveEncryptionKey, resolveSupervisorToken } from "@alexandria/core/node/secrets-guard";
 import {
   createBoardEvents,
   createDb,
@@ -77,11 +77,11 @@ import {
   databaseOutage,
   parsePositiveInteger,
   runAsSystem,
-} from "@rakazo/db";
-import { bestEffort, SERVICE_NAMES } from "@rakazo/logging";
-import { createRootLogger } from "@rakazo/logging/axiom";
-import { watchEventLoopStalls } from "@rakazo/logging/event-loop";
-import { MarkdownMemoryStore } from "@rakazo/memory";
+} from "@alexandria/db";
+import { bestEffort, SERVICE_NAMES } from "@alexandria/logging";
+import { createRootLogger } from "@alexandria/logging/axiom";
+import { watchEventLoopStalls } from "@alexandria/logging/event-loop";
+import { MarkdownMemoryStore } from "@alexandria/memory";
 
 const logger = await createRootLogger(SERVICE_NAMES.worker);
 
@@ -103,7 +103,7 @@ async function main() {
   // A larger max competes for Postgres max_connections (53300).
   const created = createDb(databaseUrl, {
     poolMax,
-    applicationName: "rakazo-worker",
+    applicationName: "alexandria-worker",
     keyProvider: contentKeyProviderFromEnv(),
   });
   const { pool } = created;

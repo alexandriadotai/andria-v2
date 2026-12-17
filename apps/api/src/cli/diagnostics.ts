@@ -2,11 +2,11 @@
 
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@rakazo/adapters";
-import { normalizeRunError } from "@rakazo/core";
-import type { Pool, PrismaClient } from "@rakazo/db";
-import { createDb, runAsSystem } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@alexandria/adapters";
+import { normalizeRunError } from "@alexandria/core";
+import type { Pool, PrismaClient } from "@alexandria/db";
+import { createDb, runAsSystem } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import type { AppEnv } from "../env.js";
 import { loadEnv } from "../env.js";
 import type { DiagnosticsInput, DiagnosticsJobQueue } from "../telemetry/diagnostics.js";

@@ -1,13 +1,13 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { MeetingCalendarService, PushTokenStore } from "@rakazo/adapters";
-import type { DirectoryAccountChange } from "@rakazo/auth";
-import type { PrismaClient, SpaceDeparture, ThreadEvents } from "@rakazo/db";
+import type { JobPublisher } from "@alexandria/adapter-kit";
+import type { MeetingCalendarService, PushTokenStore } from "@alexandria/adapters";
+import type { DirectoryAccountChange } from "@alexandria/auth";
+import type { PrismaClient, SpaceDeparture, ThreadEvents } from "@alexandria/db";
 import {
   cancelDeactivatedAccountRuns,
   leaveInvitedSpaces,
   recordSecurityEvent,
   runAsSystem,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import type { DeviceStore } from "../auth/user-devices.js";
 import { revokeUserDevices } from "../auth/user-devices.js";
 

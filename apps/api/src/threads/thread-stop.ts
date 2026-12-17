@@ -1,13 +1,17 @@
-import type { SandboxProvider } from "@rakazo/adapter-kit";
+import type { SandboxProvider } from "@alexandria/adapter-kit";
 import {
   cancelComputerRunWork,
   returnHelperOutcome,
   screenLeaseIdForRun,
   toComputerRef,
-} from "@rakazo/adapters";
-import type { Actor, MessageBlock } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, parseMessagingCommand, runStatusSources } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor, MessageBlock } from "@alexandria/contracts";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  parseMessagingCommand,
+  runStatusSources,
+} from "@alexandria/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   appendEventInTransaction,
   cancelRunsInTransaction,
@@ -17,8 +21,8 @@ import {
   expireComputerExecutionLeases,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   transientRunEventsWhere,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type { ThreadTarget } from "./thread-target.js";
 
 /** A bare "stop" or "stop now" with nothing attached: the owner's Stop, sent as text. */

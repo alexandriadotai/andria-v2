@@ -43,7 +43,7 @@ describePostgres("private member chats (PostgreSQL)", () => {
     await system.space.create({ data: { id: spaceId, organizationId, name: "Team" } });
     for (const userId of [alice, bob]) {
       await system.user.create({
-        data: { id: userId, name: userId, email: `${userId}@rakazo.test`, emailVerified: true },
+        data: { id: userId, name: userId, email: `${userId}@alexandria.test`, emailVerified: true },
       });
     }
     await system.bot.create({

@@ -1,5 +1,5 @@
-import { MemoryRevisionConflictError } from "@rakazo/adapter-kit";
-import { HistoryReadInputSchema, HistorySearchInputSchema } from "@rakazo/contracts";
+import { MemoryRevisionConflictError } from "@alexandria/adapter-kit";
+import { HistoryReadInputSchema, HistorySearchInputSchema } from "@alexandria/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_RECALLED_MEMORY_CHARS } from "../../memory/recalled-memory.js";
 import { RememberInputSchema } from "../../tools/builtin-conversation.tool-definition.js";

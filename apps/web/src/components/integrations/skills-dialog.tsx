@@ -1,5 +1,4 @@
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { CapabilityInstall, PluginMarketplaceEntry } from "@rakazo/contracts";
+import type { CapabilityInstall, PluginMarketplaceEntry } from "@alexandria/contracts";
 import {
   BUILD_A_PLUGIN_DOCS_URL,
   browseSkillPacks,
@@ -8,7 +7,7 @@ import {
   pluginSkillCount,
   skillDirectoryQuery,
   skillPacks,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   Badge,
   Button,
@@ -23,7 +22,8 @@ import {
   Input,
   SectionHeading,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, LayoutTemplate, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -337,7 +337,7 @@ export function SkillsDialog({
                 skills.sh
               </SectionHeading>
               <p className="mb-2 text-body-sm text-muted-foreground">
-                <Trans>Not reviewed by Rakazo. Review the source before adding.</Trans>
+                <Trans>Not reviewed by Alexandria. Review the source before adding.</Trans>
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {directoryResults.map((entry) => {

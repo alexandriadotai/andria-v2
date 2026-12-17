@@ -1,6 +1,11 @@
 // Operator control: computer-allowance.js grant <organization-id> <extra-usd> | status <organization-id>
-import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@rakazo/adapters";
-import { createDb, grantComputerAllowance, runAsSystem, sandboxAllowancePlan } from "@rakazo/db";
+import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@alexandria/adapters";
+import {
+  createDb,
+  grantComputerAllowance,
+  runAsSystem,
+  sandboxAllowancePlan,
+} from "@alexandria/db";
 import { loadEnv } from "../env.js";
 
 const [action, organizationId, dollars, ...extra] = process.argv.slice(2);

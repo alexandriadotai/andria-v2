@@ -1,5 +1,5 @@
 {
-  "name": "@rakazo/protected-browser",
+  "name": "@alexandria/protected-browser",
   "private": true,
   "type": "module",
   "scripts": {

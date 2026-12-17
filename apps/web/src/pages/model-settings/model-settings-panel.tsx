@@ -1,7 +1,6 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { ModelCredential, ModelSettings } from "@rakazo/contracts";
-import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@rakazo/contracts";
-import type { ModelSettingsFields as Fields } from "@rakazo/core";
+import type { ModelCredential, ModelSettings } from "@alexandria/contracts";
+import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@alexandria/contracts";
+import type { ModelSettingsFields as Fields } from "@alexandria/core";
 import {
   credentialModelSettings,
   modelCapabilitiesConfigurable,
@@ -11,10 +10,11 @@ import {
   modelSettingsFields,
   modelSettingsRequest,
   modelSettingsThinkingLevels,
-} from "@rakazo/core";
-import { writeSaved } from "@rakazo/core/query";
-import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
-import { Button, FormActions, ModelSettingsFields, toast } from "@rakazo/ui-web";
+} from "@alexandria/core";
+import { writeSaved } from "@alexandria/core/query";
+import { thinkingLevelLabel } from "@alexandria/i18n/thinking-level";
+import { Button, FormActions, ModelSettingsFields, toast } from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Notice } from "../../components/Notice";

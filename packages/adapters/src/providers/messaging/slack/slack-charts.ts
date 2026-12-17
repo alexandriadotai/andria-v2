@@ -1,6 +1,6 @@
-import type { ReplyPresentation } from "@rakazo/contracts";
-import { planVisual } from "@rakazo/core/visual-planner";
-import { recordThreadVisual } from "@rakazo/core/visual-thread-state";
+import type { ReplyPresentation } from "@alexandria/contracts";
+import { planVisual } from "@alexandria/core/visual-planner";
+import { recordThreadVisual } from "@alexandria/core/visual-thread-state";
 import type { SlackChartSpec } from "./slack-chart-spec.js";
 import { buildQuickChartUrl, extractScatterPoints } from "./slack-chart-spec.js";
 import {

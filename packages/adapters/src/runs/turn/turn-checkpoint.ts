@@ -1,6 +1,6 @@
+import type { AgentRunModel } from "@alexandria/adapter-kit";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Message, ToolCall } from "@earendil-works/pi-ai";
-import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { TRANSCRIPT_RESULT_OMITTED } from "../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import {

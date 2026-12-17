@@ -6,9 +6,9 @@ import {
   BROWSER_EGRESS_BROWSER_PATH,
   BROWSER_EGRESS_DESKTOP_PATH,
   BrowserEgressHost,
-} from "@rakazo/contracts";
-import { deadlineSignal, withAbort } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { deadlineSignal, withAbort } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import { createWebSocketStream, WebSocket, WebSocketServer } from "ws";
 import type { UserDeviceGateway } from "../../computers/host/user-device-protocol.js";
 import type { BrowserEgressTicket } from "./browser-egress-ticket.js";
@@ -23,7 +23,7 @@ const AUTHORIZATION_MAX_AGE_MS = 60_000;
 const LEASE_RECHECK_MARGIN_MS = 10_000;
 const LEASE_RECHECK_MIN_DELAY_MS = 1_000;
 const TUNNELS_PER_RUN = 32;
-const BROWSER_EGRESS_HOST_HEADER = "x-rakazo-egress-host";
+const BROWSER_EGRESS_HOST_HEADER = "x-alexandria-egress-host";
 
 type BrowserTicket = Extract<BrowserEgressTicket, { kind: "browser" }>;
 type DesktopTicket = Extract<BrowserEgressTicket, { kind: "desktop" }>;

@@ -1,8 +1,8 @@
-import type { JobPublisher, JobTransaction } from "@rakazo/adapter-kit";
-import { approvalExpireJob } from "@rakazo/adapter-kit";
-import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+import type { JobPublisher, JobTransaction } from "@alexandria/adapter-kit";
+import { approvalExpireJob } from "@alexandria/adapter-kit";
+import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "@alexandria/core";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
+import { storedMessageBlocks } from "@alexandria/db";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 
 /**

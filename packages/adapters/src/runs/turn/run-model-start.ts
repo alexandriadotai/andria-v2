@@ -1,14 +1,14 @@
-import type { AgentRunModel, AgentRunRequest } from "@rakazo/adapter-kit";
-import { isModelCredentialRejected } from "@rakazo/adapter-kit";
-import type { ModelRoleChoice } from "@rakazo/contracts";
+import type { AgentRunModel, AgentRunRequest } from "@alexandria/adapter-kit";
+import { isModelCredentialRejected } from "@alexandria/adapter-kit";
+import type { ModelRoleChoice } from "@alexandria/contracts";
 import {
   AI_CONSENT_REQUIRED,
   creditOfferingFromConnectionId,
   modelRoleConnectionId,
-} from "@rakazo/contracts";
-import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@rakazo/core";
-import { memberHasModelAccess } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@alexandria/core";
+import { memberHasModelAccess } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { HostedModelCreditsRequiredError } from "../../models/credits/model-credit-observer.js";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import {

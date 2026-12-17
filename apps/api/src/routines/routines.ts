@@ -1,6 +1,5 @@
-import { ORPCError } from "@orpc/server";
-import { routineWakeupJob } from "@rakazo/adapter-kit";
-import type { OwnerComputerRefusal } from "@rakazo/adapters";
+import { routineWakeupJob } from "@alexandria/adapter-kit";
+import type { OwnerComputerRefusal } from "@alexandria/adapters";
 import {
   botsWithEventRoutines,
   firstWatchCheck,
@@ -11,13 +10,13 @@ import {
   routineComputerFingerprint,
   routineGroupThreadId,
   routineRunModelPin,
-} from "@rakazo/adapters";
-import type { Actor, CreateRoutineInput, Routine } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor, CreateRoutineInput, Routine } from "@alexandria/contracts";
 import {
   canonicalPiProviderId,
   RoutineEmailSendersSchema,
   RoutineEventFiltersSchema,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   ClientError,
   displayName,
@@ -25,15 +24,16 @@ import {
   isOneShotRoutineCrons,
   nextCronDateAcrossStrict,
   routineScheduleDelayed,
-} from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+} from "@alexandria/core";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 import {
   assertBotChatOpen,
   IsolationError,
   isPrivateBot,
   readJsonColumn,
   routineActorVisibleWhere,
-} from "@rakazo/db";
+} from "@alexandria/db";
+import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "../routes/context.js";
 

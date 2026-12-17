@@ -1,5 +1,5 @@
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred, flush } from "@rakazo/core/test-async";
+import type { Deferred } from "@alexandria/core/test-async";
+import { deferred, flush } from "@alexandria/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryProviderPrivateEndpointRequiredError } from "../providers/memory/serenity/serenity-memory-provider.js";
 import type { LocalServiceConnection } from "./local-service-endpoint.js";

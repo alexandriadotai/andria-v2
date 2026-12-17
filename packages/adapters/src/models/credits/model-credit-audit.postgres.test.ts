@@ -1,5 +1,5 @@
-import type { AgentRuntimeEvent, AgentUsage, ModelUsageLookup } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
+import type { AgentRuntimeEvent, AgentUsage, ModelUsageLookup } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
 import {
   asSystem,
   createDb,
@@ -8,7 +8,7 @@ import {
   recordModelCreditReceipt,
   recordUsage,
   reserveModelCredits,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { offeringUsage } from "../../model-credits/offerings.js";
 import { createModelCreditReconciler } from "./model-credit-reconciler.js";

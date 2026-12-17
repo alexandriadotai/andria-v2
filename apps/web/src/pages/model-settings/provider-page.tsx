@@ -1,7 +1,7 @@
+import { useListSearch } from "@alexandria/chat-ui/hooks";
+import type { ConnectionModel } from "@alexandria/core";
+import { ListSearchInput, SectionHeading } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@rakazo/chat-ui/hooks";
-import type { ConnectionModel } from "@rakazo/core";
-import { ListSearchInput, SectionHeading } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { SettingsGroup, SettingsListRow } from "../../components/settings/SettingsRows";

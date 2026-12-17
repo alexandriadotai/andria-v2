@@ -14,7 +14,7 @@ import {
   SpaceMemoryProviderResolver,
   UserDevices,
   userDeviceForwardSecret,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import {
   assertNoOwnedOrganizationWithMembers,
   clearAccountIdentity,
@@ -24,8 +24,8 @@ import {
   personalOrganizationIds,
   recordAuditEvent,
   recordSecurityEvent,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { accountDeletionHooks } from "../../auth/session-hooks.js";
 import { revokeUserDevices } from "../../auth/user-devices.js";
 import { createBillingService } from "../../billing/billing.js";

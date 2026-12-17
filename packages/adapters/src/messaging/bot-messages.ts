@@ -1,4 +1,4 @@
-import type { BotMessageIntent, MessageBlock } from "@rakazo/contracts";
+import type { BotMessageIntent, MessageBlock } from "@alexandria/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
@@ -16,8 +16,8 @@ import {
   resolveBotAddress,
   retry,
   sanitizeMessagingLabel,
-} from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
@@ -30,8 +30,8 @@ import {
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";

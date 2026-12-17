@@ -1,7 +1,7 @@
+import type { ModelCatalogEntry, ModelOAuthBegin } from "@alexandria/contracts";
+import type { StepperStep } from "@alexandria/ui-web";
+import { Button, buttonVariants, FormActions, Input, Stepper } from "@alexandria/ui-web";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { ModelCatalogEntry, ModelOAuthBegin } from "@rakazo/contracts";
-import type { StepperStep } from "@rakazo/ui-web";
-import { Button, buttonVariants, FormActions, Input, Stepper } from "@rakazo/ui-web";
 import { ArrowUpRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
 

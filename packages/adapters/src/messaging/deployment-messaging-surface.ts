@@ -4,8 +4,8 @@ import type {
   MessagingPlatformDescriptor,
   MessagingSendRequest,
   MessagingSurface,
-} from "@rakazo/adapter-kit";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { bestEffort } from "@alexandria/logging";
 import {
   ChatSdkMessagingSurface,
   MessagingSendError,

@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { RealtimeFanout } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 import { describe, expect, it } from "vitest";
 import { ComposedSecretStore } from "../secrets/secret-store-factory.js";
 import { EncryptedSecretStore } from "../secrets/secrets.js";

@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import type { ActionApprovalRule } from "@rakazo/core";
+import type { MessageBlock } from "@alexandria/contracts";
+import type { ActionApprovalRule } from "@alexandria/core";
 import {
   BACKGROUND_HELPER_TRIGGER,
   connectorKindFromToolName,
@@ -9,8 +9,8 @@ import {
   resolveAskChoice,
   SITE_SENDING_TOOLS,
   siteAlwaysAllowed,
-} from "@rakazo/core";
-import { sitesInText, urlSite } from "@rakazo/core/egress";
+} from "@alexandria/core";
+import { sitesInText, urlSite } from "@alexandria/core/egress";
 import {
   findAutoReviewPreference,
   JsonColumnMismatchError,
@@ -19,7 +19,7 @@ import {
   reportJsonColumnOnce,
   storedBatchActions,
   storedMessageBlocks,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { approvalRequestRoute } from "../../approvals/approval-effect.js";
 import {
   REVIEW_OWNER_MESSAGES,
@@ -186,7 +186,7 @@ export function createRunTrustLoaders(
       ),
     );
   };
-  // The owner's own words for this run: the message they sent (in Rakazo or their own chat app),
+  // The owner's own words for this run: the message they sent (in Alexandria or their own chat app),
   // or the instructions of the routine that started it, then what they typed into its cards. Never a bot, channel or webhook message,
   // or a tool result. These name the sites a run is given, and are all Auto Review sees of a new
   // site's run and of a memory save after outside content.

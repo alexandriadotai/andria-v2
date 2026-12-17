@@ -1,5 +1,5 @@
-import { deadlineSignal } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { deadlineSignal } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import { diskNoteInstruction } from "../../computers/computer-disk.js";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
 import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";

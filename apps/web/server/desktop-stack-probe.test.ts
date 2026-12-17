@@ -8,7 +8,7 @@ import {
   DESKTOP_STACK_CHALLENGE_HEADER,
   DESKTOP_STACK_PROOF_HEADER,
   stackIdentityProof,
-} from "@rakazo/core/node/desktop-stack-identity";
+} from "@alexandria/core/node/desktop-stack-identity";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWebServer } from "./standalone-server.js";
 
@@ -18,8 +18,8 @@ import { createWebServer } from "./standalone-server.js";
  * the proof of it, and a server started without the token cannot. A server that only relays the
  * question to the stack must not obtain a proof for an address that is not the stack's own.
  */
-const PROBE_PATH = "/.well-known/rakazo-desktop-stack";
-const TOKEN_HEADER = "x-rakazo-desktop-stack-token";
+const PROBE_PATH = "/.well-known/alexandria-desktop-stack";
+const TOKEN_HEADER = "x-alexandria-desktop-stack-token";
 const token = "ab".repeat(32);
 const challenge = "cd".repeat(32);
 const IMAGE_TAG = "v1.0.0";
@@ -41,7 +41,7 @@ async function start(stackToken?: string): Promise<number> {
  * listen on it.
  */
 async function startOn(host: string, stackToken?: string): Promise<number | null> {
-  const root = await mkdtemp(path.join(tmpdir(), "rakazo-desktop-stack-probe-"));
+  const root = await mkdtemp(path.join(tmpdir(), "alexandria-desktop-stack-probe-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "dist", "assets"), { recursive: true });
   await writeFile(path.join(root, "dist", "index.html"), "<!doctype html><title>app</title>");
@@ -49,9 +49,9 @@ async function startOn(host: string, stackToken?: string): Promise<number | null
   await writeFile(path.join(root, "dist", "build-id"), "test\n");
   const server = createWebServer(root, {
     API_PROXY_TARGET: "http://127.0.0.1:9",
-    RAKAZO_HOST: "app.example.test",
-    RAKAZO_IMAGE_TAG: IMAGE_TAG,
-    ...(stackToken === undefined ? {} : { RAKAZO_DESKTOP_STACK_TOKEN: stackToken }),
+    ALEXANDRIA_HOST: "app.example.test",
+    ALEXANDRIA_IMAGE_TAG: IMAGE_TAG,
+    ...(stackToken === undefined ? {} : { ALEXANDRIA_DESKTOP_STACK_TOKEN: stackToken }),
   });
   const listening = await new Promise<boolean>((resolve) => {
     server.once("error", () => resolve(false));

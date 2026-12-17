@@ -1,7 +1,7 @@
-import type { AppBootstrap, LabFeature, Me } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_BYTES, attachmentMaxBytes, parseLabs } from "@rakazo/contracts";
-import { displayIdentityResult } from "@rakazo/core";
-import { identityLabels } from "@rakazo/i18n/identity-display";
+import type { AppBootstrap, LabFeature, Me } from "@alexandria/contracts";
+import { ATTACHMENT_MAX_BYTES, attachmentMaxBytes, parseLabs } from "@alexandria/contracts";
+import { displayIdentityResult } from "@alexandria/core";
+import { identityLabels } from "@alexandria/i18n/identity-display";
 import { initialBootstrapTarget } from "./bootstrap-target";
 import { markOnce } from "./platform/performance";
 import { rpc, selectedSpaceId } from "./query/rpc";
@@ -39,7 +39,7 @@ let primedBootstrap: {
 
 const initialTarget = initialBootstrapTarget(
   window.location.pathname,
-  Boolean(window.rakazoDesktop),
+  Boolean(window.alexandriaDesktop),
 );
 if (initialTarget) {
   const { botId, groupId } = initialTarget;

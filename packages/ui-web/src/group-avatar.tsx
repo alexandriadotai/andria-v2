@@ -1,6 +1,6 @@
-import type { BotAvatarSet } from "@rakazo/contracts";
-import type { GroupAvatarSlot } from "@rakazo/core";
-import { groupAvatarLayout } from "@rakazo/core";
+import type { BotAvatarSet } from "@alexandria/contracts";
+import type { GroupAvatarSlot } from "@alexandria/core";
+import { groupAvatarLayout } from "@alexandria/core";
 import type { CSSProperties } from "react";
 import { memo } from "react";
 import { BotAvatar } from "./bot-avatar.js";
@@ -30,7 +30,7 @@ export const GroupAvatar = memo(function GroupAvatar({
     return (
       <div
         className={cn(
-          "rakazo-group-avatar relative flex items-center justify-center rounded-full border border-border bg-muted text-muted-foreground",
+          "alexandria-group-avatar relative flex items-center justify-center rounded-full border border-border bg-muted text-muted-foreground",
           className,
         )}
         style={{ width: size, height: size, flex: "none" }}
@@ -62,7 +62,7 @@ export const GroupAvatar = memo(function GroupAvatar({
         identity={firstMember.botId ?? firstMember.name}
         size={size}
         status={firstMember.status}
-        className={cn("rakazo-group-avatar", className)}
+        className={cn("alexandria-group-avatar", className)}
       />
     );
   }
@@ -78,7 +78,7 @@ export const GroupAvatar = memo(function GroupAvatar({
 
   return (
     <div
-      className={cn("rakazo-group-avatar relative rounded-full select-none", className)}
+      className={cn("alexandria-group-avatar relative rounded-full select-none", className)}
       style={{ width: size, height: size, flex: "none" }}
     >
       {layout.shown.map(({ member, slot }, index) => (

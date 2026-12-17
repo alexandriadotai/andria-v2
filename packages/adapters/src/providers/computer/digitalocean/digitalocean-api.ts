@@ -1,6 +1,6 @@
-import { SandboxRateLimitError } from "@rakazo/adapter-kit";
-import { cancelResponseBody, deadlineSignal, parseRetryAfter } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { SandboxRateLimitError } from "@alexandria/adapter-kit";
+import { cancelResponseBody, deadlineSignal, parseRetryAfter } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import { z } from "zod";
 import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.js";
 import { readBodyCapped } from "../../../web/web-ssrf.js";

@@ -1,4 +1,4 @@
-import { BrowserEgressHost } from "@rakazo/contracts";
+import { BrowserEgressHost } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import { connectBrowserEgressDestination } from "./browser-egress-destination.js";
 

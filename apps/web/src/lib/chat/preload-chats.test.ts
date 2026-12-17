@@ -1,5 +1,5 @@
-import type { ThreadSnapshot } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { ThreadSnapshot } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceQueries } from "../query/query";
 import { queryClient } from "../query/query";

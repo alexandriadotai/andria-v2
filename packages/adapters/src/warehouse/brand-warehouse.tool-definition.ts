@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 
 export const SYNC_BRAND_WAREHOUSE_TOOL = "sync_brand_warehouse";
 export const QUERY_BRAND_WAREHOUSE_TOOL = "query_brand_warehouse";

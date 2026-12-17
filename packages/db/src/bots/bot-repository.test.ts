@@ -1,4 +1,4 @@
-import type { Actor } from "@rakazo/contracts";
+import type { Actor } from "@alexandria/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { IsolationError } from "../database/scope.js";
@@ -49,7 +49,7 @@ function reposFor(memoryScope: string | null) {
 }
 
 describe("createRepos.listBots", () => {
-  it.each([undefined, "rakazo"])(
+  it.each([undefined, "alexandria"])(
     "preserves appearance metadata on reload (set=%s)",
     async (avatarSet) => {
       const rows = ["#8B5CF6", "#8B5CF6::shape_3", "data:image/png;base64,aGVsbG8="].map(

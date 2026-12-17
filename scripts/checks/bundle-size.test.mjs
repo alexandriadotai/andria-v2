@@ -80,7 +80,7 @@ test("missing build output says to run the build", (t) => {
   assert.deepEqual(checkBundleSizes(empty, BUDGETS), {
     passed: [],
     failures: [
-      "Cannot measure web-startup: apps/web/dist/index.html is missing. Run the build first: pnpm --filter @rakazo/web build",
+      "Cannot measure web-startup: apps/web/dist/index.html is missing. Run the build first: pnpm --filter @alexandria/web build",
     ],
   });
 

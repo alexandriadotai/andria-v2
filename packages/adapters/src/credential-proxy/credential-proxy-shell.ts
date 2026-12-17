@@ -1,7 +1,7 @@
-import type { ComputerRef, CredentialProxySession } from "@rakazo/adapter-kit";
-import { CredentialProxyRefused } from "@rakazo/adapter-kit";
-import { commandVariableName } from "@rakazo/contracts";
-import { getLogger } from "@rakazo/logging";
+import type { ComputerRef, CredentialProxySession } from "@alexandria/adapter-kit";
+import { CredentialProxyRefused } from "@alexandria/adapter-kit";
+import { commandVariableName } from "@alexandria/contracts";
+import { getLogger } from "@alexandria/logging";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { addRunSecrets } from "../runs/assembly/run-context.js";
 import { credentialProxySkippedNotice } from "./credential-proxy.prompt.js";

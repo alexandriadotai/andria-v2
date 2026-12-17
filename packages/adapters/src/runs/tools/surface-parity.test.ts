@@ -31,7 +31,7 @@ const SPACE_SHARED_TOOLS = [
   "web_fetch",
 ];
 
-describe("Slack <-> Rakazo surface parity & private context isolation", () => {
+describe("Slack <-> Alexandria surface parity & private context isolation", () => {
   it("exposes shared Space tools across native chat, Slack DM, and space-scoped Slack channel while blocking all private owner tools in shared channels", () => {
     const base = {
       graphicalToolsAllowed: false,

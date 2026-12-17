@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import type { WorkspaceExportLimits } from "@rakazo/adapter-kit";
+import type { WorkspaceExportLimits } from "@alexandria/adapter-kit";
 import type {
   ApnsVoipConfig,
   McpOAuthDefaultClients,
   MessagingEnvironmentValues,
   SandboxProviderOptions,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import {
   absoluteHttpOrigin,
   apnsVoipConfig,
@@ -24,17 +24,21 @@ import {
   secretStoreOptionsFromEnv,
   webOriginFromEnv,
   workspaceSaveLimits,
-} from "@rakazo/adapters";
-import type { OidcConfig, SocialAuthConfig } from "@rakazo/auth";
-import { API_KEY_RATE_LIMIT, oidcAuthorizationParams, socialAuthFromFields } from "@rakazo/auth";
-import type { LabFeature, MinimumClientBuilds, NavLink } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { OidcConfig, SocialAuthConfig } from "@alexandria/auth";
+import {
+  API_KEY_RATE_LIMIT,
+  oidcAuthorizationParams,
+  socialAuthFromFields,
+} from "@alexandria/auth";
+import type { LabFeature, MinimumClientBuilds, NavLink } from "@alexandria/contracts";
 import {
   isPrivateNetworkHost,
   parseMinimumClientBuilds,
   parseNavLinks,
   secureHttpOrigin,
-} from "@rakazo/contracts";
-import { parseCrispWebsiteId } from "@rakazo/contracts/content-security-policy";
+} from "@alexandria/contracts";
+import { parseCrispWebsiteId } from "@alexandria/contracts/content-security-policy";
 import {
   attachmentCountFromEnv,
   parseEnvFlag,
@@ -43,26 +47,26 @@ import {
   SIGNUPS_ENABLED_VALUES,
   signupsOpen,
   uploadSizeFromEnv,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
-} from "@rakazo/core/node/sandbox-command";
+} from "@alexandria/core/node/sandbox-command";
 import {
   resolveAuthSecret,
   resolveContentEncryption,
   resolveEncryptionKey,
   resolveScreenProxySecret,
   resolveSupervisorToken,
-} from "@rakazo/core/node/secrets-guard";
-import { getLogger, monitoringPseudonymSecret } from "@rakazo/logging";
+} from "@alexandria/core/node/secrets-guard";
+import { getLogger, monitoringPseudonymSecret } from "@alexandria/logging";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { parseCreditCodes } from "./billing/credit-codes.js";
 import { MAX_API_KEYS_PER_ACCOUNT } from "./bot-access/api-key-routes.js";
 import type { DeploymentVoice } from "./voice/deployment-config.js";
 import { deploymentVoiceFromEnv } from "./voice/deployment-config.js";
 
-export { resolveCloudAgentProvider, resolveSandboxProvider } from "@rakazo/adapters";
+export { resolveCloudAgentProvider, resolveSandboxProvider } from "@alexandria/adapters";
 
 export interface AppEnv extends MessagingEnvironmentValues {
   firstAccountSetup?: boolean;
@@ -83,7 +87,7 @@ export interface AppEnv extends MessagingEnvironmentValues {
   authSecret: string;
   authUrl: string;
   webOrigin: string;
-  /** Extra browser origins trusted for sign-in and CORS, from `RAKAZO_EXTRA_AUTH_ORIGINS`. */
+  /** Extra browser origins trusted for sign-in and CORS, from `ALEXANDRIA_EXTRA_AUTH_ORIGINS`. */
   extraAuthOrigins: string[];
   /** `<TEAM_ID>.<bundle id>` of iOS apps that may use this domain's passkeys. */
   passkeyAppleAppIds: string[];
@@ -112,10 +116,10 @@ export interface AppEnv extends MessagingEnvironmentValues {
   userDeviceForwardOrigin?: string;
   /** COMPUTER_SETTINGS_ENABLED=true lets Settings choose where computers run. Default off. */
   computerSettingsEnabled: boolean;
-  /** Operator menu links that frame a same-origin page (RAKAZO_NAV_LINKS). */
+  /** Operator menu links that frame a same-origin page (ALEXANDRIA_NAV_LINKS). */
   navLinks?: NavLink[];
   /** Verified accounts that review plugin submissions, add stdio MCP servers, and grant access
-   * (RAKAZO_ADMIN_EMAILS), lowercased. */
+   * (ALEXANDRIA_ADMIN_EMAILS), lowercased. */
   adminEmails: string[];
   /** Codes an account owner redeems once for free credits (CREDIT_CODES), keyed by code. */
   creditCodes: Map<string, CreditCode>;
@@ -134,9 +138,9 @@ export interface AppEnv extends MessagingEnvironmentValues {
   voiceSummaryMinChars: number | undefined;
   sandboxSupervisorUrl: string;
   sandboxSupervisorToken: string | undefined;
-  /** Opt-in private URL of the Compose updater sidecar (RAKAZO_UPDATER_URL). */
+  /** Opt-in private URL of the Compose updater sidecar (ALEXANDRIA_UPDATER_URL). */
   updaterUrl: string | undefined;
-  /** Shared bearer token for the updater sidecar (RAKAZO_UPDATER_TOKEN). */
+  /** Shared bearer token for the updater sidecar (ALEXANDRIA_UPDATER_TOKEN). */
   updaterToken: string | undefined;
   screenProxySecret: string;
   sandboxProvider: string;
@@ -204,7 +208,7 @@ export interface AppEnv extends MessagingEnvironmentValues {
   mcpOAuthDefaultClients: McpOAuthDefaultClients;
   port: number;
   gitSha: string | undefined;
-  /** Oldest client build per kind the API still serves (RAKAZO_MIN_CLIENT_BUILD). */
+  /** Oldest client build per kind the API still serves (ALEXANDRIA_MIN_CLIENT_BUILD). */
   minimumClientBuilds?: MinimumClientBuilds;
   /** Browser error reporting, served to the web app at runtime. The DSN is public by design. */
   browserMonitoring:
@@ -269,7 +273,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     }
   }
   for (const key of [
-    "RAKAZO_FIRST_ACCOUNT_SETUP",
+    "ALEXANDRIA_FIRST_ACCOUNT_SETUP",
     "AUTH_PASSWORD_ENABLED",
     "AUTH_BREACHED_PASSWORD_CHECK_ENABLED",
     "OIDC_ALLOW_SIGNUP_BYPASS",
@@ -289,17 +293,17 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   autoReviewMinConfidence(source);
   liveModelCatalogEnabled(source);
   const passwordAuth = source.AUTH_PASSWORD_ENABLED !== "false";
-  const firstAccountSetup = source.RAKAZO_FIRST_ACCOUNT_SETUP === "true";
+  const firstAccountSetup = source.ALEXANDRIA_FIRST_ACCOUNT_SETUP === "true";
   if (
     firstAccountSetup &&
-    (signupsOpen(signupsEnabled) || !passwordAuth || source.RAKAZO_DESKTOP_STACK_TOKEN)
+    (signupsOpen(signupsEnabled) || !passwordAuth || source.ALEXANDRIA_DESKTOP_STACK_TOKEN)
   ) {
     throw new Error(
-      "RAKAZO_FIRST_ACCOUNT_SETUP requires password sign-in and closed signups on a self-hosted server",
+      "ALEXANDRIA_FIRST_ACCOUNT_SETUP requires password sign-in and closed signups on a self-hosted server",
     );
   }
   if (firstAccountSetup && !secureHttpOrigin(webOriginFromEnv(source))) {
-    throw new Error("RAKAZO_FIRST_ACCOUNT_SETUP requires HTTPS or a loopback web origin");
+    throw new Error("ALEXANDRIA_FIRST_ACCOUNT_SETUP requires HTTPS or a loopback web origin");
   }
   if (!passwordAuth && !issuer)
     throw new Error("AUTH_PASSWORD_ENABLED=false requires OIDC configuration");
@@ -344,12 +348,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     nodeEnv: source.NODE_ENV ?? "",
     databaseUrl: required(source, "DATABASE_URL"),
     realtimeDatabaseUrl: source.REALTIME_DATABASE_URL ?? required(source, "DATABASE_URL"),
-    desktopStackToken: optional(source.RAKAZO_DESKTOP_STACK_TOKEN),
-    desktopPhonePairing: source.RAKAZO_DESKTOP_PHONE_PAIRING === "true",
+    desktopStackToken: optional(source.ALEXANDRIA_DESKTOP_STACK_TOKEN),
+    desktopPhonePairing: source.ALEXANDRIA_DESKTOP_PHONE_PAIRING === "true",
     authSecret,
     authUrl: absoluteHttpOrigin(source.BETTER_AUTH_URL, webOrigin, "BETTER_AUTH_URL"),
     webOrigin,
-    extraAuthOrigins: parseExtraAuthOrigins(source.RAKAZO_EXTRA_AUTH_ORIGINS),
+    extraAuthOrigins: parseExtraAuthOrigins(source.ALEXANDRIA_EXTRA_AUTH_ORIGINS),
     passkeyAppleAppIds: list(source.PASSKEY_APPLE_APP_IDS),
     passkeyAndroidCertFingerprints: androidCertFingerprints(source.PASSKEY_ANDROID_CERT_SHA256),
     privacyPolicyUrl: optional(source.PRIVACY_POLICY_URL),
@@ -373,8 +377,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     userDevicesEnabled: parseEnvFlag("USER_DEVICES_ENABLED", source.USER_DEVICES_ENABLED, true),
     userDeviceForwardOrigin: userDeviceForwardOrigin(source.USER_DEVICE_FORWARD_ORIGIN),
     computerSettingsEnabled: source.COMPUTER_SETTINGS_ENABLED === "true",
-    navLinks: parseNavLinks(source.RAKAZO_NAV_LINKS),
-    adminEmails: list(source.RAKAZO_ADMIN_EMAILS).map((email) => email.toLowerCase()),
+    navLinks: parseNavLinks(source.ALEXANDRIA_NAV_LINKS),
+    adminEmails: list(source.ALEXANDRIA_ADMIN_EMAILS).map((email) => email.toLowerCase()),
     creditCodes: parseCreditCodes(source.CREDIT_CODES),
     ...phoneCallSettings(source),
     maxUploadSizeBytes: uploadSizeFromEnv(source),
@@ -400,8 +404,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     sandboxSupervisorUrl: source.SANDBOX_SUPERVISOR_URL ?? "http://127.0.0.1:7091",
     sandboxSupervisorToken:
       sandboxProvider === "docker" ? resolveSupervisorToken(source) : undefined,
-    updaterUrl: updaterUrlFromEnv(source.RAKAZO_UPDATER_URL),
-    updaterToken: optional(source.RAKAZO_UPDATER_TOKEN),
+    updaterUrl: updaterUrlFromEnv(source.ALEXANDRIA_UPDATER_URL),
+    updaterToken: optional(source.ALEXANDRIA_UPDATER_TOKEN),
     screenProxySecret: resolveScreenProxySecret(source),
     sandboxProvider,
     cloudAgentProvider,
@@ -447,7 +451,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     slackClientId: optional(source.SLACK_CLIENT_ID),
     slackClientSecret: optional(source.SLACK_CLIENT_SECRET),
     messagingOpenSignup: source.MESSAGING_OPEN_SIGNUP === "true",
-    teamChatBotId: optional(source.TEAM_CHAT_BOT_ID) ?? optional(source.SLACK_RAKAZO_BOT_ID),
+    teamChatBotId: optional(source.TEAM_CHAT_BOT_ID) ?? optional(source.SLACK_ALEXANDRIA_BOT_ID),
     teamChatJudgeProvider: optional(source.TEAM_CHAT_JUDGE_PROVIDER),
     teamChatJudgeModel: optional(source.TEAM_CHAT_JUDGE_MODEL),
     defaultProvider: deploymentModel.provider,
@@ -462,8 +466,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     mcpAllowPrivateEndpoint: source.MCP_ALLOW_PRIVATE_ENDPOINT === "true",
     mcpOAuthDefaultClients: parseMcpOAuthDefaultClients(source.MCP_OAUTH_DEFAULT_CLIENTS),
     port: Number(source.API_PORT ?? 3100),
-    gitSha: optional(source.GIT_SHA) ?? optional(source.RAKAZO_GIT_SHA),
-    minimumClientBuilds: parseMinimumClientBuilds(source.RAKAZO_MIN_CLIENT_BUILD),
+    gitSha: optional(source.GIT_SHA) ?? optional(source.ALEXANDRIA_GIT_SHA),
+    minimumClientBuilds: parseMinimumClientBuilds(source.ALEXANDRIA_MIN_CLIENT_BUILD),
     browserMonitoring: browserMonitoringFromEnv(source),
     crispWebsiteId: parseCrispWebsiteId(source.CRISP_WEBSITE_ID),
     demoAccount: demoAccountFromEnv(source),
@@ -489,7 +493,7 @@ export function parseExtraAuthOrigins(value: string | undefined): string[] {
       origins.add(url.origin);
     } catch {
       // The entry is not logged: it may carry credentials.
-      getLogger().warn("ignoring invalid RAKAZO_EXTRA_AUTH_ORIGINS entry");
+      getLogger().warn("ignoring invalid ALEXANDRIA_EXTRA_AUTH_ORIGINS entry");
     }
   }
   return [...origins];
@@ -560,10 +564,10 @@ function updaterUrlFromEnv(raw: string | undefined): string | undefined {
   try {
     parsed = new URL(value);
   } catch {
-    throw new Error("RAKAZO_UPDATER_URL must be an http:// or https:// URL.");
+    throw new Error("ALEXANDRIA_UPDATER_URL must be an http:// or https:// URL.");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("RAKAZO_UPDATER_URL must be an http:// or https:// URL.");
+    throw new Error("ALEXANDRIA_UPDATER_URL must be an http:// or https:// URL.");
   }
   return value.replace(/\/+$/, "");
 }

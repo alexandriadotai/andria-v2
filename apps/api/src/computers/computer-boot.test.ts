@@ -1,16 +1,16 @@
-import { onError } from "@orpc/server";
-import { RPCHandler } from "@orpc/server/fetch";
-import { SandboxDamagedError } from "@rakazo/adapter-kit";
-import type * as Adapters from "@rakazo/adapters";
+import { SandboxDamagedError } from "@alexandria/adapter-kit";
+import type * as Adapters from "@alexandria/adapters";
 import {
   ComputerBusyError,
   ComputerRecoveryRequiredError,
   screenLeaseIdForRun,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
-import { PRIVATE_CHAT_COMPUTER_OFF, Prisma } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
+import { PRIVATE_CHAT_COMPUTER_OFF, Prisma } from "@alexandria/db";
+import { onError } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -23,7 +23,7 @@ const lifecycle = vi.hoisted(() => ({
   releaseComputerExecutionLease: vi.fn(),
 }));
 
-vi.mock("@rakazo/adapters", async (original) => {
+vi.mock("@alexandria/adapters", async (original) => {
   const adapters = await original<typeof Adapters>();
   lifecycle.realAcquire = adapters.acquireComputerExecutionLease;
   return {
@@ -56,7 +56,7 @@ function routerDeps(prisma: PrismaClient, publishSpaceChange: PublishSpaceChange
       screenProxySecret: "fake-test-secret",
       sandboxProvider: "fake",
     },
-    dataDir: "/tmp/rakazo-router-test",
+    dataDir: "/tmp/alexandria-router-test",
   } as unknown as RouterDeps;
 }
 

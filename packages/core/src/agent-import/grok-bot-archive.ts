@@ -1,4 +1,4 @@
-import type { Group } from "@rakazo/contracts";
+import type { Group } from "@alexandria/contracts";
 import {
   AGENT_IMPORT_MAX_BATCH,
   AGENT_IMPORT_MAX_FILE_LENGTH,
@@ -8,7 +8,7 @@ import {
   GROK_BOT_EXPORT_MAX_LENGTH,
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import type { AgentImportArchiveLimits } from "./archive.js";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,

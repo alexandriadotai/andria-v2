@@ -1,6 +1,6 @@
 import { createHmac, hkdfSync } from "node:crypto";
-import type { MessageBlock } from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging";
+import type { MessageBlock } from "@alexandria/contracts";
+import { bestEffort } from "@alexandria/logging";
 import { runAsSystem } from "../database/row-security.js";
 import { contentEncryptionOf } from "../encryption/content-encryption.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";

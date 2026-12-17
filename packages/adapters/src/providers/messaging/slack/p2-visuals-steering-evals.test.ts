@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { messageSteersRun } from "@rakazo/core";
+import { messageSteersRun } from "@alexandria/core";
 import { describe, expect, it } from "vitest";
 
 const promptFileText = fs.readFileSync(

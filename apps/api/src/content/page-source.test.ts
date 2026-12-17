@@ -3,15 +3,15 @@ import type {
   ConnectorCall,
   ConnectorEvent,
   ConnectorTool,
-} from "@rakazo/adapter-kit";
-import { InstalledConnectorProvider } from "@rakazo/adapters";
-import type { PageLiveBinding } from "@rakazo/contracts";
-import { PAGE_LIVE_RESULT_MAX_BYTES, PAGE_SOURCE_ERROR_CODES } from "@rakazo/contracts";
-import type { ActionApprovalRule } from "@rakazo/core";
-import { ClientError } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred, flush } from "@rakazo/core/test-async";
-import { IsolationError } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import { InstalledConnectorProvider } from "@alexandria/adapters";
+import type { PageLiveBinding } from "@alexandria/contracts";
+import { PAGE_LIVE_RESULT_MAX_BYTES, PAGE_SOURCE_ERROR_CODES } from "@alexandria/contracts";
+import type { ActionApprovalRule } from "@alexandria/core";
+import { ClientError } from "@alexandria/core";
+import type { Deferred } from "@alexandria/core/test-async";
+import { deferred, flush } from "@alexandria/core/test-async";
+import { IsolationError } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   createPageSourceReader,

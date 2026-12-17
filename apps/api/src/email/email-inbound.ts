@@ -1,23 +1,23 @@
 import { createHash } from "node:crypto";
-import type { MessagingInboundAttachment } from "@rakazo/adapter-kit";
-import type { InboundEmail } from "@rakazo/adapters";
+import type { MessagingInboundAttachment } from "@alexandria/adapter-kit";
+import type { InboundEmail } from "@alexandria/adapters";
 import {
   INBOUND_EMAIL_MAX_BYTES,
   ownerChatThreadId,
   readInboundEmail,
   resolveInboundThread,
   storedRoutinesStartedBy,
-} from "@rakazo/adapters";
-import type { RoutineEmailSenders } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_COUNT } from "@rakazo/contracts";
-import type { EventFieldValue, RoutineEvent } from "@rakazo/core";
+} from "@alexandria/adapters";
+import type { RoutineEmailSenders } from "@alexandria/contracts";
+import { ATTACHMENT_MAX_COUNT } from "@alexandria/contracts";
+import type { EventFieldValue, RoutineEvent } from "@alexandria/core";
 import {
   AttachmentValidationError,
   INBOUND_ROUTINE_MAX,
   sanitizeMessagingLabel,
-} from "@rakazo/core";
-import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
-import type { EmailAttachment, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import { hasValidBearerToken } from "@alexandria/core/node/secrets-guard";
+import type { EmailAttachment, ThreadEvents } from "@alexandria/db";
 import {
   appendEventInTransaction,
   assertBotChatOpen,
@@ -29,8 +29,8 @@ import {
   SpaceDeletionInProgressError,
   spacePaused,
   storedEmailAttachments,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type { Hono } from "hono";
 import { cancelBody, readBoundedBytes } from "../http/http-body.js";
 import {

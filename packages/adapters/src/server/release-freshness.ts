@@ -1,5 +1,5 @@
-import { deadlineSignal, OFFICIAL_REPO_URL, readBoundedJsonResponse } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { deadlineSignal, OFFICIAL_REPO_URL, readBoundedJsonResponse } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 
 const API = `https://api.github.com/repos${new URL(OFFICIAL_REPO_URL).pathname}`;
 const STABLE_TAG = /^v\d+\.\d+\.\d+$/;
@@ -38,7 +38,7 @@ export function createReleaseFreshness(
     const signal = deadlineSignal(TIMEOUT_MS);
     const read = async <T>(path: string): Promise<T> => {
       const response = await fetchImpl(`${API}${path}`, {
-        headers: { accept: "application/vnd.github+json", "user-agent": "Rakazo" },
+        headers: { accept: "application/vnd.github+json", "user-agent": "Alexandria" },
         signal,
       });
       if (!response.ok) throw new Error(`release lookup answered ${response.status}`);

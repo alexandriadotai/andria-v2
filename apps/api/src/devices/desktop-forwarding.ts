@@ -1,11 +1,11 @@
-import type { UserDeviceHub } from "@rakazo/adapters";
+import type { UserDeviceHub } from "@alexandria/adapters";
 import {
   USER_DEVICE_DISCONNECT_PATH,
   USER_DEVICE_FORWARD_PATH,
   userDeviceDisconnectBody,
   userDeviceForwardBody,
   validUserDeviceForwardSecret,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import type { Hono } from "hono";
 import { parseJson, readBoundedBody } from "../http/http-body.js";
 

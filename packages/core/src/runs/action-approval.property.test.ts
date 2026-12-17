@@ -1,4 +1,4 @@
-import { connectionToolRuleValue } from "@rakazo/contracts";
+import { connectionToolRuleValue } from "@alexandria/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type {

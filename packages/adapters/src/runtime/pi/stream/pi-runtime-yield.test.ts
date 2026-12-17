@@ -1,9 +1,9 @@
+import type { AgentRunRequest, AgentRuntimeEvent } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
+import { isConversationalRun } from "@alexandria/core";
+import { deferred } from "@alexandria/core/test-async";
 import type { AssistantMessage, Context, Model, ToolCall } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import type { AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { isConversationalRun } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkpointAnswerHistory } from "../../../runs/assembly/checkpoint-answer-history.js";
 import { readThreadHistory } from "../../../runs/assembly/run-assembly-history.js";
@@ -586,7 +586,7 @@ it("keeps a resumed answer's steered image and file without repeating its text",
   expect(pendingFiles).toEqual([blocks]);
 });
 
-it("keeps the resumed ask_user choice after pre-checkpoint thread history (rakazo #8232)", async () => {
+it("keeps the resumed ask_user choice after pre-checkpoint thread history (alexandria #8232)", async () => {
   // Attempt 1 is a routine strategic-initiative check-in with no thread history:
   // its checkpoint records an empty historyMessageIds set and ends on the
   // pending ask_user call.
@@ -647,7 +647,7 @@ it("keeps the resumed ask_user choice after pre-checkpoint thread history (rakaz
   expect(choiceIndex).toBeGreaterThan(staleQuestionIndex);
 });
 
-it("keeps the resumed ask_user choice when newer turns arrived while the card waited (rakazo #8232)", async () => {
+it("keeps the resumed ask_user choice when newer turns arrived while the card waited (alexandria #8232)", async () => {
   // A regular card whose first run already represented the earlier thread
   // history (non-empty checkpoint historyMessageIds); while the card waited,
   // an intervening user/bot exchange completed in the thread.

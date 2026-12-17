@@ -18,7 +18,7 @@ export type McpOAuthIssuerHint = {
 
 /** Step-by-step client setup for the built-in servers that need one, and for any other issuer. */
 export const MCP_OAUTH_CLIENT_GUIDE_URL =
-  "https://rakazo.com/docs/self-host-integrations/#servers-that-need-your-own-oauth-client";
+  "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host-integrations.md#servers-that-need-your-own-oauth-client";
 
 const KNOWN_OAUTH_ISSUERS = new Map<string, McpOAuthIssuerHint>([
   [

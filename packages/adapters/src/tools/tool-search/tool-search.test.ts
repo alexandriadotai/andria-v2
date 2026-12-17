@@ -5,7 +5,7 @@ import type {
   ConnectorTool,
   ManagedConnectorProvider,
   PaidService,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { FakePaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { selectBuiltinToolsForRun } from "../../runs/tools/run-tool-selection.js";

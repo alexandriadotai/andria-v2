@@ -1,5 +1,5 @@
-import type { Actor, MessageBlock, SearchHit } from "@rakazo/contracts";
-import { GROUP_MEMBER_MIN } from "@rakazo/contracts";
+import type { Actor, MessageBlock, SearchHit } from "@alexandria/contracts";
+import { GROUP_MEMBER_MIN } from "@alexandria/contracts";
 import {
   displayName,
   escapeJsonSearchWildcards,
@@ -7,8 +7,8 @@ import {
   extractLinksFromText,
   matchesSearchQuery,
   snippetAroundMatch,
-} from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import {
   contentEncryptionOf,
   INDEXED_MESSAGE,
@@ -18,7 +18,7 @@ import {
   routineActorVisibleWhere,
   storedMessageBlocks,
   UNINDEXED_MESSAGE,
-} from "@rakazo/db";
+} from "@alexandria/db";
 
 const SEARCH_LIMIT = 25;
 /** Cap name matches so content hits (messages/files/links/routines) keep most of the budget. */

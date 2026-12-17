@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
-import type { BotAvatarSet } from "@rakazo/contracts";
-import { BOT_COLORS, parseBotAvatarValue } from "@rakazo/contracts";
+import type { BotAvatarSet } from "@alexandria/contracts";
+import { BOT_COLORS, parseBotAvatarValue } from "@alexandria/contracts";
 import {
   ORGANIC_AVATAR_HEART_FAMILY,
   ORGANIC_AVATAR_LOOKS,
@@ -9,7 +9,7 @@ import {
   pickLeastUsed,
   resolvePersonaColorDef,
   seededLogoAvatarColor,
-} from "@rakazo/core";
+} from "@alexandria/core";
 
 export { pickLeastUsed };
 
@@ -82,7 +82,7 @@ export function chooseBotAvatar(
     id: previewId,
   }: { random?: Random; now?: number; family?: number; avatarSet?: BotAvatarSet; id?: string } = {},
 ): { id: string; color: string } {
-  if (avatarSet === "rakazo") {
+  if (avatarSet === "alexandria") {
     // The logo uses no organic family. Keep automatic ids non-heart for a later
     // Original-set switch, without scanning the roster or balancing unused shapes.
     if (previewId) return { id: previewId, color: color ?? seededLogoAvatarColor(previewId) };

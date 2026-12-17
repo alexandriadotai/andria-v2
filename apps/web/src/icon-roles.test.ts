@@ -1,4 +1,4 @@
-import { iconRoles } from "@rakazo/ui-tokens/icons";
+import { iconRoles } from "@alexandria/ui-tokens/icons";
 import dynamicIconImports from "lucide-react/dynamicIconImports";
 import { expect, it } from "vitest";
 

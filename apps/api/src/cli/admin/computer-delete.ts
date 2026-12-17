@@ -8,8 +8,8 @@ import {
   RunJobPublisher,
   RunStarter,
   sandboxKindCapabilities,
-} from "@rakazo/adapters";
-import { tryRecordAuditEvent } from "@rakazo/db";
+} from "@alexandria/adapters";
+import { tryRecordAuditEvent } from "@alexandria/db";
 import {
   DELETABLE_COMPUTER_SELECT,
   deleteUnusedComputer,

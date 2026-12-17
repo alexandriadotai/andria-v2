@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { MessagingOutbound, MessagingOutboundStatus } from "@rakazo/adapter-kit";
-import { parseRetryAfter } from "@rakazo/core";
+import type { MessagingOutbound, MessagingOutboundStatus } from "@alexandria/adapter-kit";
+import { parseRetryAfter } from "@alexandria/core";
 import { asRecord, stringField } from "../../../messaging/messaging-platform-descriptor.js";
 import { splitPlainText } from "../../../messaging/plain-text-split.js";
 
@@ -66,7 +66,7 @@ export const linqOutbound: MessagingOutbound = {
   split: splitLinqReply,
 };
 
-/** Maps Linq's service value to Rakazo's user-facing transport label when recognized. */
+/** Maps Linq's service value to Alexandria's user-facing transport label when recognized. */
 export function linqTransport(raw: unknown): string | null {
   const record = asRecord(raw);
   if (!record) return null;
@@ -126,7 +126,7 @@ const LINQ_STATUS_EVENTS: Readonly<Record<string, string>> = {
 
 /**
  * Parses signed Linq delivery-status webhooks (`message.sent`, `message.delivered`, `message.read`,
- * `message.failed`) into Rakazo outbox status events, scoped to the configured line when reported.
+ * `message.failed`) into Alexandria outbox status events, scoped to the configured line when reported.
  */
 export function parseLinqStatuses(
   payload: unknown,

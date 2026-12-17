@@ -1,11 +1,11 @@
-import type { ProductAnalytics, RealtimeFanout } from "@rakazo/adapter-kit";
-import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@rakazo/contracts";
+import type { ProductAnalytics, RealtimeFanout } from "@alexandria/adapter-kit";
+import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@alexandria/contracts";
 import {
   AnalyticsTrigger,
   hasThinkingActivityMarker,
   STEP_SCREENSHOT_MIME_TYPES,
   ThreadActivityPayloadSchema,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   callIdFromClientNonce,
@@ -17,8 +17,8 @@ import {
   QUEUE_HOLDING_RUN_STATUSES,
   sanitizeJsonValue,
   splitToolHistory,
-} from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import { assertBotChatOpen } from "../bots/member-threads.js";
 import type { RosterChange } from "../bots/roster-changes.js";
 import {

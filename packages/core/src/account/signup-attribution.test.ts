@@ -3,7 +3,7 @@ import {
   PARTNER_CLICK_COOKIE,
   SIGNUP_ATTRIBUTION_COOKIE,
   SIGNUP_SURFACE_HEADER,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import {
   rememberAnalyticsVisitorId,

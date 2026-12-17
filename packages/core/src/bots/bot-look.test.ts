@@ -1,4 +1,4 @@
-import { BOT_COLOR_LIST, BOT_COLORS } from "@rakazo/contracts";
+import { BOT_COLOR_LIST, BOT_COLORS } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import { ORGANIC_AVATAR_HEART_FAMILY, organicAvatarFamily } from "../avatars/avatar-shape.js";
 import { DEFAULT_BOT_AVATAR_COLOR } from "../avatars/bot-avatar-colors.js";
@@ -46,11 +46,11 @@ describe("newBotLook", () => {
     }
   });
 
-  it("ignores rakazo logo bots when balancing organic looks", () => {
+  it("ignores alexandria logo bots when balancing organic looks", () => {
     const logoLook = newBotLook([], () => 0);
     const others = new Set<number>();
     const existing = [
-      { id: logoLook.identity, color: BOT_COLORS[0], avatarSet: "rakazo" as const },
+      { id: logoLook.identity, color: BOT_COLORS[0], avatarSet: "alexandria" as const },
     ];
     for (let i = 0; i < 20; i++) {
       others.add(organicAvatarFamily(newBotLook(existing, () => i / 20).identity));
@@ -72,8 +72,8 @@ describe("newBotLook", () => {
 
   it("keeps the preview's look through creation", () => {
     const look = { id: "c".padEnd(25, "a"), color: "#2A92FE", identity: "look-3-0" };
-    expect(newBotPreviewIdentity("rakazo", look)).toBe(look.id);
-    expect(newBotLookInput("rakazo", look)).toEqual({ color: look.color, id: look.id });
+    expect(newBotPreviewIdentity("alexandria", look)).toBe(look.id);
+    expect(newBotLookInput("alexandria", look)).toEqual({ color: look.color, id: look.id });
     expect(newBotPreviewIdentity("organic", look)).toBe(look.identity);
     expect(newBotLookInput("organic", look)).toEqual({
       color: look.color,
@@ -81,7 +81,7 @@ describe("newBotLook", () => {
     });
     const shaped = { ...look, color: "#2A92FE::shape_2" };
     expect(newBotLookInput("organic", shaped)).toEqual({ color: shaped.color });
-    expect(newBotLookInput("rakazo", shaped)).toEqual({ color: look.color, id: look.id });
+    expect(newBotLookInput("alexandria", shaped)).toEqual({ color: look.color, id: look.id });
   });
 });
 

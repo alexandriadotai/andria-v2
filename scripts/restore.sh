@@ -8,7 +8,7 @@ compose=(docker compose -f "$ROOT/infra/compose/docker-compose.yml")
 # repo root; point it at the root .env when one exists (vars may also come
 # from the environment, so its absence is not an error).
 if [[ -f "$ROOT/.env" ]]; then compose=(docker compose --env-file "$ROOT/.env" -f "$ROOT/infra/compose/docker-compose.yml"); fi
-[[ -f "$SRC/rakazo.sql" ]] || { echo "missing rakazo.sql" >&2; exit 1; }
+[[ -f "$SRC/alexandria.sql" ]] || { echo "missing alexandria.sql" >&2; exit 1; }
 [[ ! -L "$ROOT/data" && ( ! -e "$ROOT/data" || -d "$ROOT/data" ) ]] || {
   echo "data must be a directory, not a symlink" >&2
   exit 1
@@ -77,7 +77,7 @@ wait_for_postgres || {
 # Stop on SQL errors and roll back the dump before restoring files or starting
 # the application. -f is required for psql's single-transaction mode.
 "${compose[@]}" exec -T postgres sh -c 'exec psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh \
-  --set=ON_ERROR_STOP=on --single-transaction --file=- < "$SRC/rakazo.sql"
+  --set=ON_ERROR_STOP=on --single-transaction --file=- < "$SRC/alexandria.sql"
 if [[ -n "$STAGE" && -d "$STAGE/data" ]]; then
   if [[ -e "$ROOT/data" ]]; then
     ROLLBACK="$(mktemp -d "$ROOT/data.rollback.XXXXXX")"

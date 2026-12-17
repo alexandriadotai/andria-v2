@@ -1,4 +1,4 @@
-import { ChatMovedError } from "@rakazo/db";
+import { ChatMovedError } from "@alexandria/db";
 
 /**
  * Refuses a send or upload aimed at a chat the client no longer should show: the bot switched

@@ -1,4 +1,4 @@
-import type { ComputerRef } from "@rakazo/adapter-kit";
+import type { ComputerRef } from "@alexandria/adapter-kit";
 import {
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
@@ -7,7 +7,7 @@ import {
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
   isComputerAllowanceUsed,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { ComputerRecoveryRequiredError } from "../../computers/computer-lifecycle.js";
 import { isSandboxDamagedError } from "../../computers/sandbox/sandbox-errors.js";
 

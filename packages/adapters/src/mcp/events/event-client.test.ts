@@ -1,7 +1,7 @@
+import type { SecretStore } from "@alexandria/adapter-kit";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
 import { TemporarilyUnavailableError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { McpOAuthBroker, OAuthMaterial } from "../mcp-oauth.js";
 import { StoredMcpOAuthProvider } from "../mcp-oauth.js";

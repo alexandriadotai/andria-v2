@@ -2,8 +2,8 @@ import {
   DecisionProviderError,
   SecretNotFoundError,
   SecretStoreUnavailableError,
-} from "@rakazo/adapter-kit";
-import { ContentDecryptionError } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import { ContentDecryptionError } from "@alexandria/db";
 import { ModelCreditConnectionUnavailableError } from "../model-credits/routing.js";
 import {
   HostedModelCreditsRequiredError,

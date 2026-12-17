@@ -4,7 +4,12 @@ import { captureScreenshot, completeOnboarding, signup } from "../helpers/helper
 test("clicking inside the composer border focuses the message field", async ({
   page,
 }, testInfo) => {
-  await signup(page, `composer-focus-${Date.now()}@rakazo.test`, "password12", "Composer Tester");
+  await signup(
+    page,
+    `composer-focus-${Date.now()}@alexandria.test`,
+    "password12",
+    "Composer Tester",
+  );
   await completeOnboarding(page);
   const field = page.getByRole("combobox", { name: /^Message/ });
   const bar = page.getByTestId("composer-bar");

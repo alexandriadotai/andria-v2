@@ -1,5 +1,5 @@
-import type { AgentToolExecutionResult } from "@rakazo/adapter-kit";
-import { createLogger, getLogger, installLogger } from "@rakazo/logging";
+import type { AgentToolExecutionResult } from "@alexandria/adapter-kit";
+import { createLogger, getLogger, installLogger } from "@alexandria/logging";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { imageToolResult, TOOL_IMAGE_MAX_EDGE } from "./tool-result-image.js";

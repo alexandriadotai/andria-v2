@@ -1,6 +1,6 @@
 @import "tw-animate-css";
 @import "./shadcn.css";
-@import "@rakazo/ui-tokens/css";
+@import "@alexandria/ui-tokens/css";
 
 @source "./**/*.{ts,tsx}";
 
@@ -183,7 +183,7 @@
   }
 }
 
-@keyframes rakazo-avatar-spin {
+@keyframes alexandria-avatar-spin {
   0% {
     transform: rotate(0deg);
   }
@@ -192,21 +192,21 @@
   }
 }
 
-.rakazo-bot-avatar-ring {
-  animation: rakazo-avatar-spin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+.alexandria-bot-avatar-ring {
+  animation: alexandria-avatar-spin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   opacity: 0;
   transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.rakazo-bot-avatar {
+.alexandria-bot-avatar {
   transition: box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.rakazo-bot-avatar[data-working="true"] .rakazo-bot-avatar-ring {
+.alexandria-bot-avatar[data-working="true"] .alexandria-bot-avatar-ring {
   opacity: 1;
 }
 
-@keyframes rakazo-avatar-breathe {
+@keyframes alexandria-avatar-breathe {
   0%,
   100% {
     transform: scale(1);
@@ -218,151 +218,151 @@
   }
 }
 
-.rakazo-bot-avatar-picture {
+.alexandria-bot-avatar-picture {
   box-shadow: 0 2px 5px rgb(0 0 0 / 0.5);
 }
 
-.rakazo-bot-avatar-ring-working {
+.alexandria-bot-avatar-ring-working {
   filter: drop-shadow(0 0 4px var(--status-working));
 }
 
-.rakazo-bot-avatar[data-working="true"] .rakazo-bot-avatar-picture {
-  animation: rakazo-avatar-breathe 1.6s ease-in-out infinite;
+.alexandria-bot-avatar[data-working="true"] .alexandria-bot-avatar-picture {
+  animation: alexandria-avatar-breathe 1.6s ease-in-out infinite;
   box-shadow:
     0 0 0 2px var(--status-working),
     0 0 10px color-mix(in srgb, var(--status-working) 60%, transparent);
 }
 
-.rakazo-mascot-avatar-body {
+.alexandria-mascot-avatar-body {
   transform-origin: center;
   transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.rakazo-mascot-avatar-body-working {
+.alexandria-mascot-avatar-body-working {
   opacity: 0;
 }
 
-.rakazo-mascot-avatar[data-working="true"] .rakazo-mascot-avatar-body-idle {
+.alexandria-mascot-avatar[data-working="true"] .alexandria-mascot-avatar-body-idle {
   opacity: 0;
 }
 
-.rakazo-mascot-avatar[data-working="true"] .rakazo-mascot-avatar-body-working {
+.alexandria-mascot-avatar[data-working="true"] .alexandria-mascot-avatar-body-working {
   opacity: 1;
 }
 
-.rakazo-mascot-avatar-eyes {
+.alexandria-mascot-avatar-eyes {
   transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* use-avatar-gaze.ts turns a resting head toward the pointer; this eases every turn. */
 @media (prefers-reduced-motion: no-preference) {
-  .rakazo-mascot-avatar-body-idle,
-  .rakazo-mascot-avatar-gaze {
+  .alexandria-mascot-avatar-body-idle,
+  .alexandria-mascot-avatar-gaze {
     transition:
       opacity 180ms cubic-bezier(0.4, 0, 0.2, 1),
       transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
-.rakazo-mascot-avatar-eyes-working {
+.alexandria-mascot-avatar-eyes-working {
   opacity: 0;
 }
 
-.rakazo-mascot-avatar[data-working="true"] .rakazo-mascot-avatar-eyes-idle {
+.alexandria-mascot-avatar[data-working="true"] .alexandria-mascot-avatar-eyes-idle {
   opacity: 0;
 }
 
-.rakazo-mascot-avatar[data-working="true"] .rakazo-mascot-avatar-eyes-working {
+.alexandria-mascot-avatar[data-working="true"] .alexandria-mascot-avatar-eyes-working {
   opacity: 1;
 }
 
-.rakazo-mascot-avatar[data-eye-pattern="0"] .rakazo-mascot-avatar-eyes-working {
-  animation: rakazo-mascot-eyes-loop-0 6.6s ease-in-out infinite;
+.alexandria-mascot-avatar[data-eye-pattern="0"] .alexandria-mascot-avatar-eyes-working {
+  animation: alexandria-mascot-eyes-loop-0 6.6s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-eye-pattern="1"] .rakazo-mascot-avatar-eyes-working {
-  animation: rakazo-mascot-eyes-loop-1 7.2s ease-in-out -1.4s infinite;
+.alexandria-mascot-avatar[data-eye-pattern="1"] .alexandria-mascot-avatar-eyes-working {
+  animation: alexandria-mascot-eyes-loop-1 7.2s ease-in-out -1.4s infinite;
 }
 
-.rakazo-mascot-avatar[data-eye-pattern="2"] .rakazo-mascot-avatar-eyes-working {
-  animation: rakazo-mascot-eyes-loop-2 6.1s ease-in-out -3.2s infinite;
+.alexandria-mascot-avatar[data-eye-pattern="2"] .alexandria-mascot-avatar-eyes-working {
+  animation: alexandria-mascot-eyes-loop-2 6.1s ease-in-out -3.2s infinite;
 }
 
-.rakazo-mascot-avatar[data-eye-pattern="3"] .rakazo-mascot-avatar-eyes-working {
-  animation: rakazo-mascot-eyes-loop-3 7.8s ease-in-out -2.1s infinite;
+.alexandria-mascot-avatar[data-eye-pattern="3"] .alexandria-mascot-avatar-eyes-working {
+  animation: alexandria-mascot-eyes-loop-3 7.8s ease-in-out -2.1s infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="0"] .rakazo-mascot-avatar-body-working {
-  animation: rakazo-mascot-float 1.8s ease-in-out infinite;
+.alexandria-mascot-avatar[data-shape-family="0"] .alexandria-mascot-avatar-body-working {
+  animation: alexandria-mascot-float 1.8s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="1"] .rakazo-mascot-avatar-body-working {
-  animation: rakazo-mascot-stretch 1.35s ease-in-out infinite;
+.alexandria-mascot-avatar[data-shape-family="1"] .alexandria-mascot-avatar-body-working {
+  animation: alexandria-mascot-stretch 1.35s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="2"] .rakazo-mascot-avatar-body-working,
-.rakazo-mascot-avatar[data-shape-family="8"] .rakazo-mascot-avatar-body-working {
-  animation: rakazo-mascot-sway 1.6s ease-in-out infinite;
+.alexandria-mascot-avatar[data-shape-family="2"] .alexandria-mascot-avatar-body-working,
+.alexandria-mascot-avatar[data-shape-family="8"] .alexandria-mascot-avatar-body-working {
+  animation: alexandria-mascot-sway 1.6s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="3"] .rakazo-mascot-avatar-body-working,
-.rakazo-mascot-avatar[data-shape-family="4"] .rakazo-mascot-avatar-body-working {
-  animation: rakazo-mascot-turn 2.4s ease-in-out infinite;
+.alexandria-mascot-avatar[data-shape-family="3"] .alexandria-mascot-avatar-body-working,
+.alexandria-mascot-avatar[data-shape-family="4"] .alexandria-mascot-avatar-body-working {
+  animation: alexandria-mascot-turn 2.4s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="5"] .rakazo-mascot-avatar-body-working,
-.rakazo-mascot-avatar[data-shape-family="9"] .rakazo-mascot-avatar-body-working {
-  animation: rakazo-mascot-squash 1.35s ease-in-out infinite;
+.alexandria-mascot-avatar[data-shape-family="5"] .alexandria-mascot-avatar-body-working,
+.alexandria-mascot-avatar[data-shape-family="9"] .alexandria-mascot-avatar-body-working {
+  animation: alexandria-mascot-squash 1.35s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="6"] .rakazo-mascot-avatar-body-working {
-  animation: rakazo-mascot-pulse 1.1s ease-in-out infinite;
+.alexandria-mascot-avatar[data-shape-family="6"] .alexandria-mascot-avatar-body-working {
+  animation: alexandria-mascot-pulse 1.1s ease-in-out infinite;
 }
 
-.rakazo-mascot-avatar[data-shape-family="7"] .rakazo-mascot-avatar-body-working {
+.alexandria-mascot-avatar[data-shape-family="7"] .alexandria-mascot-avatar-body-working {
   transform-origin: center 20%;
-  animation: rakazo-mascot-ring 1.35s ease-in-out infinite;
+  animation: alexandria-mascot-ring 1.35s ease-in-out infinite;
 }
 
 /* Idle, offscreen and hidden avatars hold still: SVG motion repaints on the main thread. */
-.rakazo-mascot-avatar[data-paused="true"] .rakazo-mascot-avatar-body,
-.rakazo-mascot-avatar[data-paused="true"] .rakazo-mascot-avatar-eyes,
-.rakazo-mascot-avatar[data-working="false"] .rakazo-mascot-avatar-body-working,
-.rakazo-mascot-avatar[data-working="false"] .rakazo-mascot-avatar-eyes-working {
+.alexandria-mascot-avatar[data-paused="true"] .alexandria-mascot-avatar-body,
+.alexandria-mascot-avatar[data-paused="true"] .alexandria-mascot-avatar-eyes,
+.alexandria-mascot-avatar[data-working="false"] .alexandria-mascot-avatar-body-working,
+.alexandria-mascot-avatar[data-working="false"] .alexandria-mascot-avatar-eyes-working {
   animation-play-state: paused;
 }
 
-@keyframes rakazo-mascot-float {
+@keyframes alexandria-mascot-float {
   0%,
   100% {
-    transform: translateY(calc(2 * var(--rakazo-mascot-unit))) scaleX(1.02);
+    transform: translateY(calc(2 * var(--alexandria-mascot-unit))) scaleX(1.02);
   }
   50% {
-    transform: translateY(calc(-3 * var(--rakazo-mascot-unit))) scaleX(0.98);
+    transform: translateY(calc(-3 * var(--alexandria-mascot-unit))) scaleX(0.98);
   }
 }
 
-@keyframes rakazo-mascot-stretch {
+@keyframes alexandria-mascot-stretch {
   0%,
   100% {
-    transform: translateY(calc(2 * var(--rakazo-mascot-unit))) scale(1.04, 0.96);
+    transform: translateY(calc(2 * var(--alexandria-mascot-unit))) scale(1.04, 0.96);
   }
   50% {
-    transform: translateY(calc(-3 * var(--rakazo-mascot-unit))) scale(0.96, 1.05);
+    transform: translateY(calc(-3 * var(--alexandria-mascot-unit))) scale(0.96, 1.05);
   }
 }
 
-@keyframes rakazo-mascot-sway {
+@keyframes alexandria-mascot-sway {
   0%,
   100% {
-    transform: rotate(-3deg) translateX(calc(-1 * var(--rakazo-mascot-unit)));
+    transform: rotate(-3deg) translateX(calc(-1 * var(--alexandria-mascot-unit)));
   }
   50% {
-    transform: rotate(3deg) translateX(var(--rakazo-mascot-unit));
+    transform: rotate(3deg) translateX(var(--alexandria-mascot-unit));
   }
 }
 
-@keyframes rakazo-mascot-turn {
+@keyframes alexandria-mascot-turn {
   0%,
   100% {
     transform: rotate(-4deg) scale(0.98);
@@ -372,7 +372,7 @@
   }
 }
 
-@keyframes rakazo-mascot-squash {
+@keyframes alexandria-mascot-squash {
   0%,
   100% {
     transform: scale(1.04, 0.96);
@@ -382,7 +382,7 @@
   }
 }
 
-@keyframes rakazo-mascot-pulse {
+@keyframes alexandria-mascot-pulse {
   0%,
   100% {
     transform: scale(0.96);
@@ -392,7 +392,7 @@
   }
 }
 
-@keyframes rakazo-mascot-ring {
+@keyframes alexandria-mascot-ring {
   0%,
   100% {
     transform: rotate(-4deg);
@@ -405,7 +405,7 @@
   }
 }
 
-@keyframes rakazo-mascot-eyes-loop-0 {
+@keyframes alexandria-mascot-eyes-loop-0 {
   0%,
   100% {
     transform: translate(-9%, 1%) scaleY(0.94);
@@ -433,7 +433,7 @@
   }
 }
 
-@keyframes rakazo-mascot-eyes-loop-1 {
+@keyframes alexandria-mascot-eyes-loop-1 {
   0%,
   100% {
     transform: translate(0, -8%) scale(1.06);
@@ -458,7 +458,7 @@
   }
 }
 
-@keyframes rakazo-mascot-eyes-loop-2 {
+@keyframes alexandria-mascot-eyes-loop-2 {
   0%,
   100% {
     transform: scale(0.9, 1.08);
@@ -483,7 +483,7 @@
   }
 }
 
-@keyframes rakazo-mascot-eyes-loop-3 {
+@keyframes alexandria-mascot-eyes-loop-3 {
   0%,
   100% {
     transform: translateY(7%) scaleY(0.9);
@@ -509,23 +509,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rakazo-bot-avatar-ring,
-  .rakazo-bot-avatar[data-working="true"] .rakazo-bot-avatar-picture {
+  .alexandria-bot-avatar-ring,
+  .alexandria-bot-avatar[data-working="true"] .alexandria-bot-avatar-picture {
     animation: none;
     transition: none;
   }
 
-  .rakazo-bot-avatar {
+  .alexandria-bot-avatar {
     transition: none;
   }
 
-  .rakazo-mascot-avatar[data-shape-family] .rakazo-mascot-avatar-body {
+  .alexandria-mascot-avatar[data-shape-family] .alexandria-mascot-avatar-body {
     animation: none;
-    d: var(--rakazo-mascot-path);
+    d: var(--alexandria-mascot-path);
     transition: none;
   }
 
-  .rakazo-mascot-avatar[data-eye-pattern] .rakazo-mascot-avatar-eyes {
+  .alexandria-mascot-avatar[data-eye-pattern] .alexandria-mascot-avatar-eyes {
     animation: none;
     transition: none;
   }

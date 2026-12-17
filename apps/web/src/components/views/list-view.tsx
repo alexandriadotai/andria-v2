@@ -1,6 +1,6 @@
+import type { CollectionField, CollectionRecord } from "@alexandria/contracts";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@alexandria/ui-web";
 import { Trans } from "@lingui/react/macro";
-import type { CollectionField, CollectionRecord } from "@rakazo/contracts";
-import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@rakazo/ui-web";
 import { List } from "lucide-react";
 import type { ReactNode } from "react";
 import { collectionRecordTitle, formatFieldValue } from "./record-format";

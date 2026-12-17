@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import {
   MODEL_CONTEXT_TOO_SMALL_ERROR,

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred, flush } from "@rakazo/core/test-async";
-import type * as UiWeb from "@rakazo/ui-web";
-import { toast } from "@rakazo/ui-web";
+import type { Deferred } from "@alexandria/core/test-async";
+import { deferred, flush } from "@alexandria/core/test-async";
+import type * as UiWeb from "@alexandria/ui-web";
+import { toast } from "@alexandria/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -30,12 +30,12 @@ vi.mock("../../lib/query/rpc", () => ({
 }));
 vi.mock("../../lib/locale/relative-time", () => ({ formatRelativeTime: () => "5m ago" }));
 vi.mock("../../components/WindowChrome", () => ({ WindowChrome: () => null }));
-vi.mock("@rakazo/chat-ui/web", () => ({
+vi.mock("@alexandria/chat-ui/web", () => ({
   ChatMarkdown: ({ children }: { children?: ReactNode }) => (
     <div data-testid="chat-markdown">{children}</div>
   ),
 }));
-vi.mock("@rakazo/ui-web", async (importOriginal) => {
+vi.mock("@alexandria/ui-web", async (importOriginal) => {
   const actual = await importOriginal<typeof UiWeb>();
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {

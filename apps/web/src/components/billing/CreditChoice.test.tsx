@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
+import type { BillingStatus } from "@alexandria/contracts";
+import { deferred, flush } from "@alexandria/core/test-async";
+import { toast } from "@alexandria/ui-web";
 import { i18n } from "@lingui/core";
-import type { BillingStatus } from "@rakazo/contracts";
-import { deferred, flush } from "@rakazo/core/test-async";
-import { toast } from "@rakazo/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,7 +30,7 @@ vi.mock("../account/AccountMenu", () => ({
     return <div data-testid="account-menu" />;
   },
 }));
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@alexandria/ui-web", () => {
   const Button = ({
     variant: _variant,
     size: _size,

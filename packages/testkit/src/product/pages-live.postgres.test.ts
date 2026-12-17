@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ComposioConnector, FakeComposioClient, listPiCatalog } from "@rakazo/adapters";
-import type { ThreadSnapshot } from "@rakazo/contracts";
-import { PAGE_SOURCE_ERROR_CODES, SHARED_PAGE_PATH_PREFIX } from "@rakazo/contracts";
+import { ComposioConnector, FakeComposioClient, listPiCatalog } from "@alexandria/adapters";
+import type { ThreadSnapshot } from "@alexandria/contracts";
+import { PAGE_SOURCE_ERROR_CODES, SHARED_PAGE_PATH_PREFIX } from "@alexandria/contracts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -54,8 +54,8 @@ describeLive("live page sources", () => {
   const stamp = Date.now();
 
   beforeAll(async () => {
-    dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-pages-live-"));
-    const { createApp } = await import("@rakazo/api/app");
+    dataDir = mkdtempSync(path.join(tmpdir(), "alexandria-pages-live-"));
+    const { createApp } = await import("@alexandria/api/app");
     fake = new FakeComposioClient();
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,

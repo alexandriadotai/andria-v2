@@ -6,12 +6,12 @@ import type {
   ConnectorProvider,
   ConnectorTool,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { ConnectionSetupError } from "@rakazo/contracts";
-import { cancelResponseBody, MCP_SOURCE_PRESETS, retry } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { allowedCapabilityInstallWhere, availableInSpace, itemSecretIn } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { ConnectionSetupError } from "@alexandria/contracts";
+import { cancelResponseBody, MCP_SOURCE_PRESETS, retry } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { allowedCapabilityInstallWhere, availableInSpace, itemSecretIn } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 

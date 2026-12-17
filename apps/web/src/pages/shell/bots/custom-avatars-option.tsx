@@ -1,11 +1,11 @@
+import type { Bot } from "@alexandria/contracts";
+import { chatThreadKey, composerDraftKey } from "@alexandria/core";
+import { avatarSetRequest } from "@alexandria/i18n/avatar-set-request";
+import { toast } from "@alexandria/ui-web";
+import { ToggleGroupItem } from "@alexandria/ui-web/components/ui/toggle-group";
 import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import type { Bot } from "@rakazo/contracts";
-import { chatThreadKey, composerDraftKey } from "@rakazo/core";
-import { avatarSetRequest } from "@rakazo/i18n/avatar-set-request";
-import { toast } from "@rakazo/ui-web";
-import { ToggleGroupItem } from "@rakazo/ui-web/components/ui/toggle-group";
 import { useQuery } from "@tanstack/react-query";
 import { replaceComposerDraft } from "../../../lib/composer/composer-draft";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";

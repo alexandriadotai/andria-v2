@@ -1,6 +1,6 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { byteLength, REDACTED_MARKER, truncateUtf8, unescapePromptData } from "@rakazo/core";
-import { botMemoryMaxBytes } from "@rakazo/core/node/bot-memory-limit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
+import { byteLength, REDACTED_MARKER, truncateUtf8, unescapePromptData } from "@alexandria/core";
+import { botMemoryMaxBytes } from "@alexandria/core/node/bot-memory-limit";
 import type { z } from "zod";
 import type { RememberInputSchema } from "../tools/builtin-conversation.tool-definition.js";
 import {

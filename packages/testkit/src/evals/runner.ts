@@ -1,14 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AgentRuntime, JobPublisher, NotificationProvider } from "@rakazo/adapter-kit";
-import { historyCompactJob, runJobKey } from "@rakazo/adapter-kit";
+import type { AgentRuntime, JobPublisher, NotificationProvider } from "@alexandria/adapter-kit";
+import { historyCompactJob, runJobKey } from "@alexandria/adapter-kit";
 import {
   CapturingNotificationProvider,
   handoffToGroupBot,
   MessagingTeamChatEmulator,
   messageBot,
-} from "@rakazo/adapters";
-import type { MessageBlock, ModelConnectInput, ReplyMode, RunStatus } from "@rakazo/contracts";
-import { encodeLoginSecret } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { MessageBlock, ModelConnectInput, ReplyMode, RunStatus } from "@alexandria/contracts";
+import { encodeLoginSecret } from "@alexandria/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   attachmentComputerPath,
@@ -16,14 +16,14 @@ import {
   HELPER_RESULT_TRIGGER,
   isTerminal,
   splitToolHistory,
-} from "@rakazo/core";
-import type { createDb } from "@rakazo/db";
+} from "@alexandria/core";
+import type { createDb } from "@alexandria/db";
 import {
   chatPreferencesSelect,
   createThreadEvents,
   readJsonColumn,
   storedMessageBlocks,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { z } from "zod";
 import { MailEmulator, address as mailAddress } from "../apps/mail.js";
 import type { HostedApp } from "../apps/mcp-host.js";

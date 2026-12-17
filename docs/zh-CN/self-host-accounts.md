@@ -17,7 +17,7 @@ SIGNUP_ALLOWLIST=you@example.com,@company.com
 
 第一个注册的账号没有任何特殊权限。管理员分两种，都不能修改服务器配置：
 
-- **服务器管理员**是 `RAKAZO_ADMIN_EMAILS` 中用逗号分隔列出的账号，邮箱验证后才生效。他们审核插件提交、添加 stdio MCP 服务器（见[工具与集成](./self-host-integrations.md)）、为所有人选择模型（见[模型](./self-host-models.md#所有人的默认模型)），并在出售模型额度的部署上通过 `/admin/access` 发放免费额度。除此之外没有其他权限。
+- **服务器管理员**是 `ALEXANDRIA_ADMIN_EMAILS` 中用逗号分隔列出的账号，邮箱验证后才生效。他们审核插件提交、添加 stdio MCP 服务器（见[工具与集成](./self-host-integrations.md)）、为所有人选择模型（见[模型](./self-host-models.md#所有人的默认模型)），并在出售模型额度的部署上通过 `/admin/access` 发放免费额度。除此之外没有其他权限。
 - **组织管理员**管理自己组织的成员（见[设置团队](#设置团队)）。他们对服务器和其他组织没有任何权限。
 
 免费额度指定一个邮箱，最多提供 $1,000 模型额度、最多 12 个月的自带密钥免费使用，或两者兼有。拥有该已验证邮箱对应组织的用户，无论在发放前后注册，都会在下次打开应用时收到额度。额度在领取前可以撤销。
@@ -59,14 +59,14 @@ unset OWNER_EMAIL OWNER_PASSWORD
 
 ## 验证与找回密码邮件
 
-已登录用户修改密码不需要邮件配置。只有存在事务邮件提供商时，登录页才会显示找回密码。Rakazo 使用提供商中立契约，支持 Resend API 和 SMTP 适配器。模板本地用 React Email 渲染为 HTML 和纯文本，与发送提供商无关。
+已登录用户修改密码不需要邮件配置。只有存在事务邮件提供商时，登录页才会显示找回密码。Alexandria 使用提供商中立契约，支持 Resend API 和 SMTP 适配器。模板本地用 React Email 渲染为 HTML 和纯文本，与发送提供商无关。
 
 使用 Resend HTTP API 时，先验证发送域名，创建仅限该域名的发送 API 密钥，然后配置：
 
 ```env
 EMAIL_PROVIDER=resend
 EMAIL_API_KEY=replace-with-sending-api-key
-EMAIL_FROM=Rakazo <hello@mail.example.com>
+EMAIL_FROM=Alexandria <hello@mail.example.com>
 ```
 
 在提供商域名设置中关闭账号邮件的打开和点击追踪。Resend 投递有 10 秒截止时间，并使用同一幂等键进行有限重试，响应丢失时也一样。错误信息不会包含提供商响应体或凭据。
@@ -75,14 +75,14 @@ Amazon SES 或其他 SMTP 服务器使用：
 
 ```env
 SMTP_URL=smtps://smtp-user:replace-with-password@smtp.example.com:465
-EMAIL_FROM=Rakazo <no-reply@example.com>
+EMAIL_FROM=Alexandria <no-reply@example.com>
 ```
 
 设置 `EMAIL_REPLY_TO` 可以让回复发到 `EMAIL_FROM` 之外的地址。
 
 `EMAIL_PROVIDER=smtp` 可省略：未指定提供商时，已有 `SMTP_URL` 会继续选择 SMTP。`EMAIL_PROVIDER=none` 禁用外部发送。显式提供商设置优先于旧的 `SMTP_URL`；不完整或未知的提供商配置会在启动时失败。
 
-Resend 也支持 SMTP：使用 `smtp.resend.com`，用户名为 `resend`，密码为 API 密钥。Amazon SES 请使用区域 SMTP 端点和 SES SMTP 凭据；它们不同于普通 AWS 访问密钥。测试投递前，先在提供商处验证发件人或域名。凭据保存在 `.env`，绝不放在跟踪文件中。`smtps://` 使用隐式 TLS；也支持 `smtp://`，但要求 STARTTLS。Rakazo 会拒绝关闭 TLS 或证书校验的配置。
+Resend 也支持 SMTP：使用 `smtp.resend.com`，用户名为 `resend`，密码为 API 密钥。Amazon SES 请使用区域 SMTP 端点和 SES SMTP 凭据；它们不同于普通 AWS 访问密钥。测试投递前，先在提供商处验证发件人或域名。凭据保存在 `.env`，绝不放在跟踪文件中。`smtps://` 使用隐式 TLS；也支持 `smtp://`，但要求 STARTTLS。Alexandria 会拒绝关闭 TLS 或证书校验的配置。
 
 本地源码开发可以使用离线邮件模拟器，它捕获邮件而不联系提供商：
 
@@ -92,7 +92,7 @@ EMAIL_EMULATOR=true
 
 `NODE_ENV=production` 时模拟器被强制禁用，且要求 API 绑定回环地址。在 `NODE_ENV=development` 中，禁用缓存后可从 `http://127.0.0.1:3100/api/dev/emails` 查看捕获邮件；API 只记录投递元数据，不记录重置令牌。测试、预发布和生产环境不会注册收件箱路由。
 
-Rakazo 还可以发送带退订链接的产品邮件：新账号首次登录后的欢迎邮件、开启计费推荐时的推荐邮件，以及配置计费后在套餐开始后发送的提醒（连接模型、导入智能体）。本仓库不包含这些邮件的文案，因此只有在你提供对应文案（并配置上述任一提供商）时，每封邮件才会发送。
+Alexandria 还可以发送带退订链接的产品邮件：新账号首次登录后的欢迎邮件、开启计费推荐时的推荐邮件，以及配置计费后在套餐开始后发送的提醒（连接模型、导入智能体）。本仓库不包含这些邮件的文案，因此只有在你提供对应文案（并配置上述任一提供商）时，每封邮件才会发送。
 
 文案是一个文件夹，每封邮件一个 `<email>.json` 文件（`welcome`、`referral`、`model-connection`、`model-credit`、`agent-import`）。每个文件把一种应用语言（`en`、`de`、`pt-BR`……）映射到该邮件按键组织的字符串：
 
@@ -133,7 +133,7 @@ OIDC_EMAIL_VERIFIED_CLAIM=
 OIDC_AUTHORIZATION_PARAMS=
 ```
 
-Issuer 必须是 HTTPS，并与发现文档中的 issuer 完全一致。Rakazo 加载 `<issuer>/.well-known/openid-configuration`，用发现 JWKS 校验 ID token 的 issuer、audience 和 nonce，并使用带 PKCE 的授权码流程。额外 scope 可以用空格或逗号分隔；`openid email profile` 总是会请求。`OIDC_NAME` 是按钮标签，默认为 “SSO”。密钥只在 API 上保留；Compose 会清除 worker 的 OIDC 凭据。能力端点只暴露标签、发现可用性和已启用的登录方式。
+Issuer 必须是 HTTPS，并与发现文档中的 issuer 完全一致。Alexandria 加载 `<issuer>/.well-known/openid-configuration`，用发现 JWKS 校验 ID token 的 issuer、audience 和 nonce，并使用带 PKCE 的授权码流程。额外 scope 可以用空格或逗号分隔；`openid email profile` 总是会请求。`OIDC_NAME` 是按钮标签，默认为 “SSO”。密钥只在 API 上保留；Compose 会清除 worker 的 OIDC 凭据。能力端点只暴露标签、发现可用性和已启用的登录方式。
 
 在提供商处注册这个回调 URI（使用公开的 `BETTER_AUTH_URL` origin）：
 
@@ -141,7 +141,7 @@ Issuer 必须是 HTTPS，并与发现文档中的 issuer 完全一致。Rakazo �
 https://app.example.com/api/auth/callback/oidc
 ```
 
-网页、桌面和移动端使用同一个提供商回调 URI。Electron 在共享应用会话的沙箱内嵌弹出窗口中完成 SSO，再返回主窗口。移动端在 API 上完成回调，然后通过 Better Auth 的 Expo 授权代理和原生认证浏览器会话返回 `rakazo://sign-in`（绑定或重新认证时为 `rakazo://account`）。认证服务器信任 `rakazo` 应用 scheme；不要在移动应用中注册客户端密钥。移动端像密码登录一样，把结果会话保存在 SecureStore。原生构建需要 Expo WebBrowser 模块。
+网页、桌面和移动端使用同一个提供商回调 URI。Electron 在共享应用会话的沙箱内嵌弹出窗口中完成 SSO，再返回主窗口。移动端在 API 上完成回调，然后通过 Better Auth 的 Expo 授权代理和原生认证浏览器会话返回 `alexandria://sign-in`（绑定或重新认证时为 `alexandria://account`）。认证服务器信任 `alexandria` 应用 scheme；不要在移动应用中注册客户端密钥。移动端像密码登录一样，把结果会话保存在 SecureStore。原生构建需要 Expo WebBrowser 模块。
 
 提供商邮箱在 `email_verified` 为布尔值 `true` 或字符串 `true`（不区分大小写）时算已验证。其他值，包括 `false` 和缺失，都会保持未验证，后续登录也一样；未验证声明不会更改账号邮箱。如果提供商不发送 `email_verified`，而是用自己的声明证明邮箱，请在 `OIDC_EMAIL_VERIFIED_CLAIM` 中填写该声明名；只有在缺少 `email_verified` 时才按同样规则读取它。Microsoft Entra ID 需在 **Token configuration** 中添加可选 ID 令牌声明 `email` 和 `xms_edov`，并设置 `OIDC_EMAIL_VERIFIED_CLAIM=xms_edov`。登录不会仅凭邮箱自动绑定账号，除了认领[目录供应](#目录供应scim)创建的账号。如果邮箱属于另一个账号，请登录该账号并在账号设置中选择 **Link SSO**。绑定要求已认证会话、提供商邮箱已验证且邮箱一致。有邮件投递时，账号只有邮箱验证后才能绑定 SSO。没有邮件时，未验证账号只能从已登录它的浏览器绑定，移动应用不能绑定。之后用 issuer 和提供商 subject 识别绑定关系。更换 issuer 不会复用旧身份。旧 issuer 的绑定仍会保存，但不算当前提供商的绑定，因此 **Link SSO** 会重新可用。请在已登录的现有账号上绑定新身份；已认证会话、已验证邮箱和邮箱一致的检查仍然适用。恢复旧 issuer 后，它的现有绑定可再次使用。
 
@@ -198,7 +198,7 @@ Google 请创建 web OAuth client 并添加回调 URI。Apple 请创建 Services
 
 已有账号通过账号设置中的已认证绑定连接 Google、Apple 或通用 OpenID Connect。提供商邮箱与账号邮箱相同也不会隐式绑定：历史提供商验证不能证明当前控制另一个服务上的邮箱。
 
-绑定要求提供商已验证邮箱与已验证的 Rakazo 邮箱一致。不同的提供商地址（包括 Apple 的 Hide My Email 中继地址）不能绑定到该账号。
+绑定要求提供商已验证邮箱与已验证的 Alexandria 邮箱一致。不同的提供商地址（包括 Apple 的 Hide My Email 中继地址）不能绑定到该账号。
 
 通过 Google 或 Apple 注册遵守与邮箱注册相同的关闭注册和允许名单规则。创建社交账号前，提供商邮箱必须已验证。Google 验证只对 Gmail 或匹配的已验证 Workspace 域名有效。Apple 验证只对 Apple 管理的邮箱和中继地址有效。其他提供商邮箱不能通过社交注册创建账号；请先用邮箱验证账号，再在设置中绑定。
 
@@ -206,7 +206,7 @@ Google 和 Apple 登录及绑定不能确认敏感操作。它们的浏览器会
 
 ## 目录供应（SCIM）
 
-身份提供商可以通过 SCIM 2.0 把人员加入 Rakazo 或从中移除。生成令牌（`openssl rand -hex 32`）并设置在 API 上：
+身份提供商可以通过 SCIM 2.0 把人员加入 Alexandria 或从中移除。生成令牌（`openssl rand -hex 32`）并设置在 API 上：
 
 ```env
 SCIM_BEARER_TOKEN=<your generated token>
@@ -214,7 +214,7 @@ SCIM_BEARER_TOKEN=<your generated token>
 
 在身份提供商中，把 SCIM base URL 设为 `https://app.example.com/api/auth/scim/v2`（你的 `BETTER_AUTH_URL` origin），bearer token 设为该值。该令牌只管理人员；组请求会被拒绝。轮换令牌只需更改值并重启 API。
 
-- **添加人员**会创建带其邮箱的账号，未验证且无密码。即使注册关闭或允许名单会拒绝，它也能加入 Rakazo；因此 `SIGNUPS_ENABLED=false` 加 SCIM 只允许目录分配的人。他们通过 [SSO](#openid-connect-sso) 登录（首次使用相同已验证邮箱的 SSO 登录会认领账号），或使用邮箱登录验证码。
+- **添加人员**会创建带其邮箱的账号，未验证且无密码。即使注册关闭或允许名单会拒绝，它也能加入 Alexandria；因此 `SIGNUPS_ENABLED=false` 加 SCIM 只允许目录分配的人。他们通过 [SSO](#openid-connect-sso) 登录（首次使用相同已验证邮箱的 SSO 登录会认领账号），或使用邮箱登录验证码。
 - **已有账号的人**会保留原账号：目录按邮箱接管，不更改其姓名、邮箱或登录方式，随后可以停用它。只有邮箱已验证的账号会被接管。任何人都可能先用无人证明的邮箱注册，因此目录会收到冲突；两个账号邮箱仅大小写不同时也一样。操作者决定如何处理这些账号。
 - **停用人员**（`active: false`）或**删除**会立即停用账号。它会结束所有登录和配对计算机，移除通知注册，取消其启动的运行，跳过其例程，并拒绝来自其登录、运行、webhook 投递或已绑定聊天应用的新消息。其机器人、聊天、记忆、文件和连接保留。他们也会像被移除一样离开其他人邀请他们的共享 Space：他们在那里创建的内容转交给 Space 拥有者，那里的例程暂停。他们拥有的 Space 仍归他们所有。重新启用会恢复登录和自己的 Space，其中的例程从下一个计划时间恢复。离开的共享 Space 需要重新邀请。
 - 使用相同 external id **再次添加已删除人员**会找到其现有账号。
@@ -232,14 +232,14 @@ docker compose --env-file .env -f docker-compose.images.yml exec api \
 
 ## 通行密钥
 
-当 `WEB_ORIGIN` 是 HTTPS 域名（或开发环境的 `localhost`）时，通行密钥自动开启；依赖方是该 origin 的主机，因此 `WEB_ORIGIN` 必须保持同一域名，已有通行密钥才能继续使用。SSO-only 部署关闭密码登录时，通行密钥也关闭。网页上，拥有平台认证器的浏览器会提示使用。macOS 桌面应用使用系统通行密钥面板，它只服务发布版本关联的域名（`app.rakazo.com`），因此对其他服务器会隐藏通行密钥。
+当 `WEB_ORIGIN` 是 HTTPS 域名（或开发环境的 `localhost`）时，通行密钥自动开启；依赖方是该 origin 的主机，因此 `WEB_ORIGIN` 必须保持同一域名，已有通行密钥才能继续使用。SSO-only 部署关闭密码登录时，通行密钥也关闭。网页上，拥有平台认证器的浏览器会提示使用。macOS 桌面应用使用系统通行密钥面板，它只服务发布版本关联的域名（`app.alexandria.example`），因此对其他服务器会隐藏通行密钥。
 
-原生应用只有在域名为它背书且应用为该域名构建时，才能使用该域名的通行密钥。iOS 应用的关联域名来自构建时的 `EXPO_PUBLIC_API_URL`。macOS 桌面构建来自 `RAKAZO_PASSKEY_RP_ID`（默认 `app.rakazo.com`）：`pnpm build` 和 `apps/desktop/scripts/passkey-entitlements.ts` 都要设置为同一域名，然后用该脚本输出作为 electron-builder 的 `-c.mac.entitlements`，并用带 Associated Domains 能力的 App ID profile 作为 `-c.mac.provisioningProfile`，与发布流程相同。缺少任一项，macOS 都会忽略关联，应用会隐藏通行密钥。当 Apple CDN 无法访问服务器（私网或 Tailscale 等 VPN）时，任一构建还要设置 `RAKAZO_PASSKEY_DEVELOPER_MODE=1`：开发签名应用会自行获取关联文件，前提是开启关联域名开发者模式（iOS 在 Settings > Developer，macOS 运行 `sudo swcutil developer-mode -e true`，且应用必须位于 `/Applications`）。要让构建使用这个服务器的通行密钥，请设置：
+原生应用只有在域名为它背书且应用为该域名构建时，才能使用该域名的通行密钥。iOS 应用的关联域名来自构建时的 `EXPO_PUBLIC_API_URL`。macOS 桌面构建来自 `ALEXANDRIA_PASSKEY_RP_ID`（默认 `app.alexandria.example`）：`pnpm build` 和 `apps/desktop/scripts/passkey-entitlements.ts` 都要设置为同一域名，然后用该脚本输出作为 electron-builder 的 `-c.mac.entitlements`，并用带 Associated Domains 能力的 App ID profile 作为 `-c.mac.provisioningProfile`，与发布流程相同。缺少任一项，macOS 都会忽略关联，应用会隐藏通行密钥。当 Apple CDN 无法访问服务器（私网或 Tailscale 等 VPN）时，任一构建还要设置 `ALEXANDRIA_PASSKEY_DEVELOPER_MODE=1`：开发签名应用会自行获取关联文件，前提是开启关联域名开发者模式（iOS 在 Settings > Developer，macOS 运行 `sudo swcutil developer-mode -e true`，且应用必须位于 `/Applications`）。要让构建使用这个服务器的通行密钥，请设置：
 
 ```bash
-# iOS 和 macOS 桌面应用（dev.rakazo.desktop）：<Apple Team ID>.<bundle id>，逗号分隔。
+# iOS 和 macOS 桌面应用（dev.alexandria.desktop）：<Apple Team ID>.<bundle id>，逗号分隔。
 # 通过 /.well-known/apple-app-site-association 提供。
-PASSKEY_APPLE_APP_IDS=ABCDE12345.com.rakazo.app,ABCDE12345.dev.rakazo.desktop
+PASSKEY_APPLE_APP_IDS=ABCDE12345.com.alexandria.app,ABCDE12345.dev.alexandria.desktop
 # Android：应用签名证书的 SHA-256 指纹，逗号分隔。
 # 通过 /.well-known/assetlinks.json 提供，并作为通行密钥 origin 接受。
 PASSKEY_ANDROID_CERT_SHA256=AA:BB:...:FF

@@ -22,7 +22,7 @@ MAX_CONNECTIONS = 24
 
 
 class RelayConnection(connect):
-    # The Authorization header belongs to the configured Rakazo origin only.
+    # The Authorization header belongs to the configured Alexandria origin only.
     def process_redirect(self, exc):
         return exc
 
@@ -55,7 +55,7 @@ async def serve(config):
                 relay,
                 additional_headers={
                     "Authorization": "Bearer " + config["ticket"],
-                    "X-Rakazo-Egress-Host": host,
+                    "X-Alexandria-Egress-Host": host,
                 },
                 proxy=None,
                 compression=None,

@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import { CredentialProxyRefused, CredentialProxySignUpEnded } from "@rakazo/adapter-kit";
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import { CredentialProxyRefused, CredentialProxySignUpEnded } from "@alexandria/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCredentialProxyProvider } from "../../../credential-proxy/credential-proxy-factory.js";
 
@@ -134,7 +134,7 @@ describe("OneCLI sign-ups", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await credential).toBe(CREDENTIAL);
     const body = JSON.parse(String(requests[0]?.init?.body));
-    expect(body).toEqual({ name: expect.stringMatching(/^Bot name Bot/), kind: "rakazo" });
+    expect(body).toEqual({ name: expect.stringMatching(/^Bot name Bot/), kind: "alexandria" });
     expect([...body.name]).toHaveLength(64);
   });
 

@@ -4,15 +4,15 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { AdapterContext, ComputerRef, ProcessEvent } from "@rakazo/adapter-kit";
+import type { AdapterContext, ComputerRef, ProcessEvent } from "@alexandria/adapter-kit";
 import {
   isSandboxProviderOutage,
   SandboxRateLimitError,
   WorkspaceTooLargeError,
-} from "@rakazo/adapter-kit";
-import { COMPUTER_RATE_LIMIT_ERROR } from "@rakazo/contracts";
-import { screenDisplayArgv, shellQuote } from "@rakazo/core/node/desktop-runtime";
-import { deferred, flush } from "@rakazo/core/test-async";
+} from "@alexandria/adapter-kit";
+import { COMPUTER_RATE_LIMIT_ERROR } from "@alexandria/contracts";
+import { screenDisplayArgv, shellQuote } from "@alexandria/core/node/desktop-runtime";
+import { deferred, flush } from "@alexandria/core/test-async";
 import type { RailwayGraphQLErrorItem, SandboxInfo } from "railway";
 import {
   RailwayGraphQLError,
@@ -862,8 +862,8 @@ describe("Railway computers", () => {
   });
 
   it("satisfies the shared workspace contract through the Railway SDK", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "rakazo-railway-contract-"));
-    const localPath = (filePath: string) => filePath.replace("/home/rakazo", directory);
+    const directory = await mkdtemp(path.join(tmpdir(), "alexandria-railway-contract-"));
+    const localPath = (filePath: string) => filePath.replace("/home/alexandria", directory);
     sandbox.files.write.mockImplementation(
       async (filePath: string, content: Uint8Array, options?: { mode: number }) => {
         await mkdir(path.dirname(localPath(filePath)), { recursive: true });
@@ -890,7 +890,7 @@ describe("Railway computers", () => {
         const result = await promisify(execFile)("bash", [
           "-c",
           command
-            .replaceAll("/home/rakazo", directory)
+            .replaceAll("/home/alexandria", directory)
             .replaceAll(
               "find . -regextype posix-extended",
               process.platform === "darwin" ? "find -E ." : "find . -regextype posix-extended",
@@ -900,8 +900,8 @@ describe("Railway computers", () => {
       }
       return {
         exitCode: 0,
-        stdout: command.includes("RAKAZO_DESKTOP=")
-          ? "RAKAZO_DESKTOP=0:test-token"
+        stdout: command.includes("ALEXANDRIA_DESKTOP=")
+          ? "ALEXANDRIA_DESKTOP=0:test-token"
           : command.includes("CURSOR")
             ? "aW1hZ2U=\nCURSOR X=1 Y=2"
             : "",
@@ -1100,10 +1100,10 @@ describe("Railway computers", () => {
     expect(sandbox.exec).toHaveBeenCalledWith(
       "'echo' 'a; touch /tmp/unwanted'",
       expect.objectContaining({
-        cwd: "/home/rakazo/notes",
+        cwd: "/home/alexandria/notes",
         env: expect.objectContaining({
           FAKE_TOKEN: "fake-secret",
-          UV_CACHE_DIR: "/tmp/rakazo-cache/uv",
+          UV_CACHE_DIR: "/tmp/alexandria-cache/uv",
         }),
         timeoutSec: 5,
       }),
@@ -1139,7 +1139,7 @@ describe("Railway computers", () => {
 
   it("protects screen sockets with a per-screen token", async () => {
     sandbox.exec.mockResolvedValue({
-      stdout: "RAKAZO_DESKTOP=0:screen-token",
+      stdout: "ALEXANDRIA_DESKTOP=0:screen-token",
       stderr: "",
       exitCode: 0,
       timedOut: false,
@@ -1162,7 +1162,7 @@ describe("Railway computers", () => {
 
   it("opens a terminal on the screen domain, behind its own token", async () => {
     sandbox.exec.mockResolvedValue({
-      stdout: "RAKAZO_DESKTOP=0:screen-token",
+      stdout: "ALEXANDRIA_DESKTOP=0:screen-token",
       stderr: "",
       exitCode: 0,
       timedOut: false,
@@ -1180,11 +1180,11 @@ describe("Railway computers", () => {
     // The shell server starts in the sandbox and joins the gateway on the port with the domain.
     const started = sandbox.exec.mock.calls
       .map(([command]) => String(command))
-      .findLast((command) => command.includes("rakazo-terminal.py"));
+      .findLast((command) => command.includes("alexandria-terminal.py"));
     expect(started).toContain(String(token));
-    expect(started).toContain("/tmp/rakazo/sockets/terminal-");
+    expect(started).toContain("/tmp/alexandria/sockets/terminal-");
     expect(started).toContain("0.0.0.0:6080 8>&-");
-    expect(started).toContain("/home/rakazo");
+    expect(started).toContain("/home/alexandria");
   });
 
   it.each([
@@ -1200,7 +1200,7 @@ describe("Railway computers", () => {
       ...sandbox,
       domains: [{ port: 6080, domain }],
     } as unknown as Sandbox);
-    sandbox.exec.mockResolvedValue({ stdout: "RAKAZO_DESKTOP=0:screen-token", exitCode: 0 });
+    sandbox.exec.mockResolvedValue({ stdout: "ALEXANDRIA_DESKTOP=0:screen-token", exitCode: 0 });
     await expect(
       provider.connectScreen(computer, { view: "stream", interactive: false }, ctx),
     ).rejects.toThrow("Invalid Railway screen domain");
@@ -1216,7 +1216,7 @@ describe("Railway computers", () => {
   it("keeps binary data and executable permissions on writes", async () => {
     const content = Uint8Array.from([0, 255, 128]);
     await provider.writeFile(computer, { path: "bin/tool", content, executable: true }, ctx);
-    expect(sandbox.files.write).toHaveBeenCalledWith("/home/rakazo/bin/tool", content, {
+    expect(sandbox.files.write).toHaveBeenCalledWith("/home/alexandria/bin/tool", content, {
       mode: 0o700,
     });
   });
@@ -1227,7 +1227,7 @@ describe("Railway computers", () => {
   });
 
   it("exports regular binary files without following links or reading FIFOs", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "rakazo-railway-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "alexandria-railway-"));
     const stopBrowsers = vi.spyOn(LinuxDesktop.prototype, "stopBrowsers").mockResolvedValue();
     try {
       await mkdir(path.join(directory, "bin"));
@@ -1251,7 +1251,7 @@ describe("Railway computers", () => {
         const result = await promisify(execFile)("bash", [
           "-c",
           command
-            .replaceAll("/home/rakazo", directory)
+            .replaceAll("/home/alexandria", directory)
             .replaceAll(
               "find . -regextype posix-extended",
               process.platform === "darwin" ? "find -E ." : "find . -regextype posix-extended",
@@ -1261,7 +1261,7 @@ describe("Railway computers", () => {
       });
       sandbox.files.read.mockImplementation(
         async (filePath: string) =>
-          new Uint8Array(await readFile(filePath.replace("/home/rakazo", directory))),
+          new Uint8Array(await readFile(filePath.replace("/home/alexandria", directory))),
       );
       const exported = [];
       for await (const file of provider.exportWorkspace(computer, ctx)) exported.push(file);
@@ -1291,7 +1291,7 @@ describe("Railway computers", () => {
       expect(Sandbox.connect).toHaveBeenCalledTimes(1);
       expect(sandbox.exec).toHaveBeenNthCalledWith(
         1,
-        "chmod 700 -- '/home/rakazo'",
+        "chmod 700 -- '/home/alexandria'",
         expect.objectContaining({ signal: ctx.signal }),
       );
       const protectOrder = sandbox.exec.mock.invocationCallOrder[0];
@@ -1299,14 +1299,14 @@ describe("Railway computers", () => {
       if (protectOrder === undefined || writeOrder === undefined)
         throw new Error("Missing restore operations");
       expect(protectOrder).toBeLessThan(writeOrder);
-      expect(sandbox.files.write).toHaveBeenCalledWith("/home/rakazo/bin/tool", content);
-      expect(sandbox.files.write).toHaveBeenCalledWith("/home/rakazo/note", content);
+      expect(sandbox.files.write).toHaveBeenCalledWith("/home/alexandria/bin/tool", content);
+      expect(sandbox.files.write).toHaveBeenCalledWith("/home/alexandria/note", content);
       expect(sandbox.exec).toHaveBeenCalledWith(
-        "chmod 700 -- '/home/rakazo/bin/tool'",
+        "chmod 700 -- '/home/alexandria/bin/tool'",
         expect.objectContaining({ signal: ctx.signal }),
       );
       expect(sandbox.exec).toHaveBeenCalledWith(
-        "chmod 600 -- '/home/rakazo/note'",
+        "chmod 600 -- '/home/alexandria/note'",
         expect.objectContaining({ signal: ctx.signal }),
       );
     } finally {
@@ -1360,7 +1360,7 @@ describe("Railway computers", () => {
       await expect(bounded.exportWorkspace(computer, ctx).next()).rejects.toEqual(
         new WorkspaceTooLargeError("bytes"),
       );
-      expect(sandbox.files.read).toHaveBeenCalledWith("/home/rakazo/growing", {
+      expect(sandbox.files.read).toHaveBeenCalledWith("/home/alexandria/growing", {
         format: "bytes",
         length: 5,
       });

@@ -1,5 +1,5 @@
+import { getLogger } from "@alexandria/logging";
 import type { Message } from "@earendil-works/pi-ai";
-import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import { withoutSavedToolEvidence } from "../../runs/turn/turn-checkpoint.js";
 import { USE_TOOL } from "../../tools/builtin.tool-definition.js";
@@ -24,7 +24,7 @@ const MAX_TRANSCRIPT_CHARS = 256_000;
 
 type Part = Exclude<Message["content"], string>[number];
 
-type Tagged = Message & { rakazoHistory?: true; rakazoMessageId?: string };
+type Tagged = Message & { alexandriaHistory?: true; alexandriaMessageId?: string };
 
 function isRecall(message: Tagged): boolean {
   const content = message.content;
@@ -34,20 +34,21 @@ function isRecall(message: Tagged): boolean {
       : (content.find((part) => part.type === "text")?.text ?? "");
   return (
     message.role === "user" &&
-    Boolean(message.rakazoHistory) &&
-    !message.rakazoMessageId &&
+    Boolean(message.alexandriaHistory) &&
+    !message.alexandriaMessageId &&
     text.startsWith(`${RECALLED_MEMORY_LEAD} `)
   );
 }
 
-/** What the provider sees of a message: no Rakazo tags, and no tool details it is never sent. */
+/** What the provider sees of a message: no Alexandria tags, and no tool details it is never sent. */
 function sentForm(message: Message): Message {
-  const { rakazoHistory, rakazoMessageId, rakazoCreatedAt, ...rest } = message as Tagged & {
-    rakazoCreatedAt?: string;
-  };
-  void rakazoHistory;
-  void rakazoMessageId;
-  void rakazoCreatedAt;
+  const { alexandriaHistory, alexandriaMessageId, alexandriaCreatedAt, ...rest } =
+    message as Tagged & {
+      alexandriaCreatedAt?: string;
+    };
+  void alexandriaHistory;
+  void alexandriaMessageId;
+  void alexandriaCreatedAt;
   const kept = withoutSavedToolEvidence(rest as Message);
   if (kept.role !== "toolResult") return kept;
   const { details, ...result } = kept as Message & { details?: unknown };
@@ -70,11 +71,11 @@ export function captureTurnTranscript(
   if (reply.content.some((part) => part.type === "toolCall")) return undefined;
   if (!reply.content.some((part) => part.type === "text" && part.text.trim())) return undefined;
   const tagged = sent as readonly Tagged[];
-  const lastHistory = tagged.findLastIndex((message) => Boolean(message.rakazoMessageId));
+  const lastHistory = tagged.findLastIndex((message) => Boolean(message.alexandriaMessageId));
   // The instructions lead every request on their own; the turn starts after them.
   let start = tagged.findIndex(
     (message, index) =>
-      index > lastHistory && !message.rakazoHistory && (message.role as string) !== "system",
+      index > lastHistory && !message.alexandriaHistory && (message.role as string) !== "system",
   );
   if (start < 0) return undefined;
   const promptAt = start;

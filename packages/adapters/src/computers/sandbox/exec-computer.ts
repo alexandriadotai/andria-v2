@@ -8,10 +8,10 @@ import type {
   ComputerRef,
   PortableFile,
   ProcessEvent,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
+} from "@alexandria/adapter-kit";
+import { SandboxFileTooLargeError } from "@alexandria/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@alexandria/core/node/desktop-runtime";
+import { boundedSandboxCommandTimeoutMs } from "@alexandria/core/node/sandbox-command";
 import {
   shouldSkipPortableWorkspaceFile,
   workspaceSaveFindCommand,
@@ -28,7 +28,7 @@ import { abortedCommandEvents } from "./sandbox-command-events.js";
 import { FIND_ENTRY_FORMAT, parseFindEntries } from "./workspace-shell.js";
 
 /** The published computer image's user home, which is also the portable workspace. */
-export const COMPUTER_IMAGE_WORKSPACE = "/home/rakazo";
+export const COMPUTER_IMAGE_WORKSPACE = "/home/alexandria";
 const WORKSPACE = COMPUTER_IMAGE_WORKSPACE;
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 /** How long the `timeout` wrapper waits after SIGTERM before it kills the command's process group. */
@@ -369,14 +369,14 @@ export class ExecComputer {
         'mode="$2"',
         'directory=$(dirname -- "$target")',
         'mkdir -p -- "$directory"',
-        'temporary=$(mktemp "$directory/.rakazo-write.XXXXXX")',
+        'temporary=$(mktemp "$directory/.alexandria-write.XXXXXX")',
         "trap 'rm -f -- \"$temporary\"' EXIT",
         'cat >"$temporary"',
         'chmod "$mode" -- "$temporary"',
         'mv -f -- "$temporary" "$target"',
         "trap - EXIT",
       ].join("\n"),
-      "rakazo-write",
+      "alexandria-write",
       target,
       file.executable ? "700" : "600",
     ];
@@ -421,11 +421,11 @@ export class ExecComputer {
     let stderr = "";
     // Kata can stall large stdout while exec also has stdin attached. Stage the
     // NUL-delimited file list separately so the archive exec only reads stdout.
-    const listPath = `/tmp/rakazo-workspace-${randomUUID()}`;
+    const listPath = `/tmp/alexandria-workspace-${randomUUID()}`;
     try {
       const staged = await this.collect(
         computer,
-        ["bash", "-c", 'umask 077; cat > "$1"', "rakazo-export-list", listPath],
+        ["bash", "-c", 'umask 077; cat > "$1"', "alexandria-export-list", listPath],
         context,
         1024 * 1024,
         Readable.from([list]),
@@ -578,7 +578,7 @@ function commandRequestArgv(request: CommandRequest, timeoutMs: number): string[
     "bash",
     "-c",
     'cd -- "$1" && shift && exec env "$@"',
-    "rakazo-exec",
+    "alexandria-exec",
     cwd,
     ...environment,
     ...withTimeout(sandboxCommandArgv(request), timeoutMs),

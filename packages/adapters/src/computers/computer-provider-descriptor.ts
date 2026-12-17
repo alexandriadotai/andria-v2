@@ -3,8 +3,8 @@ import type {
   SandboxKindCapabilities,
   SandboxProvider,
   UnreferencedMachineRecords,
-} from "@rakazo/adapter-kit";
-import type { ComputerProviderDescriptor, ComputerProviderField } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import type { ComputerProviderDescriptor, ComputerProviderField } from "@alexandria/contracts";
 import type { KubernetesSandboxOptions } from "../providers/computer/kubernetes/kubernetes-sandbox.js";
 
 export interface SandboxProviderOptions {

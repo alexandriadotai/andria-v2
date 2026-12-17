@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { ORPCError } from "@orpc/server";
 import {
   applyMcpSourcePreset,
   createPluginMarketplace,
@@ -11,9 +10,9 @@ import {
   prepareGraphqlInstall,
   previewPluginInstall,
   verifyMcpInstall,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { ConnectionSetupError, spaceToolKey } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { ConnectionSetupError, spaceToolKey } from "@alexandria/contracts";
 import {
   ClientError,
   CURATED_SKILL_PACKS,
@@ -22,8 +21,8 @@ import {
   mapConcurrent,
   matchesPluginQuery,
   mcpSourcePresetsFor,
-} from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@alexandria/core";
+import type { Prisma } from "@alexandria/db";
 import {
   AVAILABILITY_SELECT,
   allowConnectedTool,
@@ -33,7 +32,8 @@ import {
   OrganizationAdminRequiredError,
   personalOrOrganizationItemIn,
   spaceAvailability,
-} from "@rakazo/db";
+} from "@alexandria/db";
+import { ORPCError } from "@orpc/server";
 import { requireAdmin } from "../auth/admins.js";
 import { searchIntegrationCatalog } from "../integrations/integration-catalog.js";
 import type { DeviceFlowPreset } from "../integrations/mcp-device-flow.js";

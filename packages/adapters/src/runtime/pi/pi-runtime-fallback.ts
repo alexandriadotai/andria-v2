@@ -1,3 +1,21 @@
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
+import {
+  isModelCredentialRejected,
+  isRetryableProviderUnavailable,
+  isTransientModelError,
+} from "@alexandria/adapter-kit";
+import type { ModelBackupOutcome } from "@alexandria/core";
+import {
+  abortableDelay,
+  isAbortError,
+  isMalformedToolCallArguments,
+  MODEL_CONTEXT_TOO_SMALL_ERROR,
+  MODEL_OUTPUT_CUT_ERROR,
+  MODEL_OUTPUT_LIMIT_ERROR,
+  MODEL_REQUEST_LIMIT_ERROR,
+  providerRejection,
+} from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import type {
   AssistantMessage,
   AssistantMessageEvent,
@@ -8,24 +26,6 @@ import type {
 } from "@earendil-works/pi-ai";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import {
-  isModelCredentialRejected,
-  isRetryableProviderUnavailable,
-  isTransientModelError,
-} from "@rakazo/adapter-kit";
-import type { ModelBackupOutcome } from "@rakazo/core";
-import {
-  abortableDelay,
-  isAbortError,
-  isMalformedToolCallArguments,
-  MODEL_CONTEXT_TOO_SMALL_ERROR,
-  MODEL_OUTPUT_CUT_ERROR,
-  MODEL_OUTPUT_LIMIT_ERROR,
-  MODEL_REQUEST_LIMIT_ERROR,
-  providerRejection,
-} from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
 import { affordableOpenRouterOutput } from "../../models/endpoints/openrouter-output-budget.js";
 import type { PacerSlot } from "../../models/endpoints/token-pacer.js";
 import { pacerTokensPerMinute, sharedTokenPacer } from "../../models/endpoints/token-pacer.js";
@@ -385,7 +385,7 @@ export function fallbackAwareModelStream(
         sentTarget.model.contextWindow,
         operatorMaxTokens(sentTarget.model),
       );
-      // Wait only as long as RAKAZO_LOCAL_TOKENS_PER_MINUTE needs (token-pacer.ts).
+      // Wait only as long as ALEXANDRIA_LOCAL_TOKENS_PER_MINUTE needs (token-pacer.ts).
       let paceSlot: PacerSlot | undefined;
       const paceLimit = pacerTokensPerMinute(target.config.provider);
       if (paceLimit !== undefined) {

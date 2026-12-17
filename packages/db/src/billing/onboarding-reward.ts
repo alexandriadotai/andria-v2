@@ -1,4 +1,4 @@
-import type { OnboardingChecklistStepId } from "@rakazo/contracts";
+import type { OnboardingChecklistStepId } from "@alexandria/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { isUniqueViolation } from "../database/prisma-errors.js";
 import { hasBillingAccess } from "./billing.js";

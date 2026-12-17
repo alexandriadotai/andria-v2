@@ -30,14 +30,14 @@ still wins. A matching backup does not change the primary checker’s funding so
    Alternatively pin the same choice with the existing generic settings:
 
    ```dotenv
-   RAKAZO_AUTO_REVIEW_PROVIDER=openrouter
-   RAKAZO_AUTO_REVIEW_MODEL=typesafe/jev-1.14
-   RAKAZO_AUTO_REVIEW_TIMEOUT_MS=10000
+   ALEXANDRIA_AUTO_REVIEW_PROVIDER=openrouter
+   ALEXANDRIA_AUTO_REVIEW_MODEL=typesafe/jev-1.14
+   ALEXANDRIA_AUTO_REVIEW_TIMEOUT_MS=10000
    ```
 
    Legacy direct decision-provider configuration still works and now records expenses too.
    Each decision model's catalog entry sets the probability a pass needs, tuned in evals; setting
-   `RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE` replaces it with one confidence floor for every model.
+   `ALEXANDRIA_AUTO_REVIEW_MIN_CONFIDENCE` replaces it with one confidence floor for every model.
 3. Before rollout, review the [versioned examples](../packages/testkit/src/evals/suites/approval.ts)
    and the rubric identified by
    [`APPROVAL_DECISION_RUBRIC_VERSION`](../packages/adapters/src/approvals/decision-auto-review.ts)

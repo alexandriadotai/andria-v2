@@ -206,7 +206,7 @@ describe("isConnectionFailure", () => {
 describe("errorHelpUrl", () => {
   it("looks up a documented code independently of its message", () => {
     expect(errorHelpUrl({ code: "MCP_OAUTH_REDIRECT_MISMATCH", message: "Localized copy" })).toBe(
-      "https://rakazo.com/docs/troubleshooting/#mcp-oauth-redirect-mismatch",
+      "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/troubleshooting.md#mcp-oauth-redirect-mismatch",
     );
   });
 

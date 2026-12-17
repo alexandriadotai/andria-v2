@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { writeMcpServerHealth } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { createDb, runAsSystem, runAsTenant } from "@alexandria/db";
 import { createRouterClient } from "@orpc/server";
-import { writeMcpServerHealth } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { createDb, runAsSystem, runAsTenant } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

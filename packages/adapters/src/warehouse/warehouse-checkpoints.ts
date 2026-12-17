@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import type { CreativeEnrichmentRecord } from "@rakazo/core";
+import type { CreativeEnrichmentRecord } from "@alexandria/core";
 import { queryBrandWarehouseSql, resolveBrandWarehouseDir } from "./brand-warehouse.js";
 import { asNumber } from "./warehouse-connector.js";
 

@@ -1,5 +1,5 @@
-import type { MessagingInboundMessage } from "@rakazo/adapter-kit";
-import { bestEffort } from "@rakazo/logging";
+import type { MessagingInboundMessage } from "@alexandria/adapter-kit";
+import { bestEffort } from "@alexandria/logging";
 import type { Message, Thread } from "chat";
 import {
   allocateAdGroups,

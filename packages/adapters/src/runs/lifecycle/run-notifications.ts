@@ -1,5 +1,5 @@
-import type { NotificationMessage } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { NotificationMessage } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   displayName,
@@ -8,8 +8,8 @@ import {
   redactSecrets,
   truncatedPlainText,
   truncatePlainText,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   countUnreadInboxChats,
   ensureMemberThread,
@@ -17,8 +17,8 @@ import {
   membersSnoozing,
   memorySuggestionReviewerIds,
   runAsSystem,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { memorySuggestionNotice } from "../../memory/memory-suggestions.prompt.js";
 import { notificationIdentity } from "../../notifications/notification-identity.js";
 import { messageBlocksText } from "../assembly/run-replies.prompt.js";

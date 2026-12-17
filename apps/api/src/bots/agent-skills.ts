@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import {
   builtinAgentSkillRecords,
   hiddenBuiltinSkillNames,
@@ -6,10 +5,10 @@ import {
   MAX_SKILL_FILES_BYTES,
   renameSkillInRoutines,
   signalRenamedRoutines,
-} from "@rakazo/adapters";
-import type { Actor, AgentSkill, AgentSkillSource } from "@rakazo/contracts";
-import { UpdateAgentSkillInput } from "@rakazo/contracts";
-import type { SkillSource } from "@rakazo/core";
+} from "@alexandria/adapters";
+import type { Actor, AgentSkill, AgentSkillSource } from "@alexandria/contracts";
+import { UpdateAgentSkillInput } from "@alexandria/contracts";
+import type { SkillSource } from "@alexandria/core";
 import {
   buildSkillMd,
   ClientError,
@@ -17,8 +16,8 @@ import {
   isSkillReadOnly,
   mergeBuiltinSkills,
   parseSkillMd,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -37,7 +36,8 @@ import {
   spaceAvailability,
   TransactionConflictError,
   withTransactionRetry,
-} from "@rakazo/db";
+} from "@alexandria/db";
+import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { userAddedAvailability } from "../spaces/name-claims.js";
 import { signalOrganizationCapabilities } from "../spaces/organization-capabilities.js";

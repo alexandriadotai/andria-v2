@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { ORPCError } from "@orpc/server";
-import type { AgentHomeStore, SandboxProvider } from "@rakazo/adapter-kit";
-import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@rakazo/adapter-kit";
+import type { AgentHomeStore, SandboxProvider } from "@alexandria/adapter-kit";
+import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@alexandria/adapter-kit";
 import {
   applyTeachingDesktopInput,
   ComputerScreenUnavailableError,
@@ -29,24 +28,24 @@ import {
   unwrapObjectAgentHomeStore,
   WorkspacePathError,
   wakeableComputerRef,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
 import {
   attachmentMaxBytes,
   attachmentSizeLabel,
   ComputerCommandSchema,
   foldComputerCommands,
-} from "@rakazo/contracts";
-import { COMPUTER_SCREEN_PATH } from "@rakazo/contracts/content-security-policy";
+} from "@alexandria/contracts";
+import { COMPUTER_SCREEN_PATH } from "@alexandria/contracts/content-security-policy";
 import {
   ACTIVE_RUN_STATUSES,
   ClientError,
   computerUsingRuns,
   scrollDirection,
   stoppedComputer,
-} from "@rakazo/core";
-import { addScreenProxyCapability } from "@rakazo/core/node/screen-capability";
-import type { ComputerRunEnd, Prisma } from "@rakazo/db";
+} from "@alexandria/core";
+import { addScreenProxyCapability } from "@alexandria/core/node/screen-capability";
+import type { ComputerRunEnd, Prisma } from "@alexandria/db";
 import {
   expireComputerExecutionLeases,
   IsolationError,
@@ -54,8 +53,9 @@ import {
   isRecordNotFound,
   parseComputerMode,
   recordComputerRunEnd,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
+import { ORPCError } from "@orpc/server";
 import {
   acquireBootLease,
   answerComputerRequest,

@@ -11,7 +11,7 @@ const scope = { botId: "bot-1", signal: new AbortController().signal };
 const notepad = [
   { id: "w-7", title: "Find", app_name: "notepad.exe", pid: 41, minimized: true },
   { id: "w-8", title: "Untitled - Notepad", app_name: "notepad.exe", pid: 41 },
-  { id: "w-9", title: "Rakazo", app_name: "Rakazo.exe", pid: 99 },
+  { id: "w-9", title: "Alexandria", app_name: "Alexandria.exe", pid: 99 },
   { id: "w-10", title: "Notes", app_name: "notes-sync.exe", pid: 50 },
 ];
 const snapshot = {
@@ -125,7 +125,7 @@ describe("agent-desktop host screen", () => {
   it("propagates a denied lookup without taking a fallback snapshot", async () => {
     const { screen, calls } = cli({ find: () => refused("PERM_DENIED") });
     await expect(screen.observe(scope, "notepad", { query: "Text editor" })).rejects.toThrow(
-      "doesn't let Rakazo",
+      "doesn't let Alexandria",
     );
     expect(calls.map(([command]) => command)).not.toContain("snapshot");
   });
@@ -138,8 +138,8 @@ describe("agent-desktop host screen", () => {
     await expect(screen.observe(scope, "note")).rejects.toThrow(
       'No open app is named exactly "note". Open apps with similar names: notepad, notes-sync.',
     );
-    await expect(screen.observe(scope, "rakazo")).rejects.toThrow(
-      "Rakazo can't use its own window.",
+    await expect(screen.observe(scope, "alexandria")).rejects.toThrow(
+      "Alexandria can't use its own window.",
     );
     expect(calls.filter(([name]) => name === "launch")).toEqual([
       ["launch", "--", "Photoshop"],

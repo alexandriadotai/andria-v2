@@ -2,7 +2,8 @@ import * as z from "zod";
 import { SettingsScopeSchema } from "../settings-scope.js";
 
 export const AI_DISCLOSURE_VERSION = "2026-11-12";
-export const AI_PRIVACY_URL = "https://rakazo.com/privacy/";
+export const AI_PRIVACY_URL =
+  "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/ai-data-sharing-review.md";
 export const AiDataUseSchema = z.enum(["model", "voice", "memory"]);
 export type AiDataUse = z.infer<typeof AiDataUseSchema>;
 export const AiConsentQuerySchema = z

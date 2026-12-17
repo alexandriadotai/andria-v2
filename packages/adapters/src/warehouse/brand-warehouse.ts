@@ -3,9 +3,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CreativeGoldExample, MultiConnectorBrandOntology } from "@rakazo/core";
-import { computeOntologyMetricSignature, retry } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import type { CreativeGoldExample, MultiConnectorBrandOntology } from "@alexandria/core";
+import { computeOntologyMetricSignature, retry } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import { posthogDefinition } from "./posthog-aggregates.js";
 
 export interface BrandTableManifestEntry {

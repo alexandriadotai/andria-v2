@@ -1,7 +1,7 @@
 import type * as NodeHttp from "node:http";
 import { PassThrough, Readable } from "node:stream";
-import { resolveSupervisorToken } from "@rakazo/core/node/secrets-guard";
-import { deferred, flush } from "@rakazo/core/test-async";
+import { resolveSupervisorToken } from "@alexandria/core/node/secrets-guard";
+import { deferred, flush } from "@alexandria/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -64,11 +64,15 @@ function fixture() {
     inspect: vi.fn().mockResolvedValue({
       Id: "computer",
       Config: {
-        Labels: { "rakazo.managed": "true", "rakazo.botId": "bot", "rakazo.spaceId": "space" },
+        Labels: {
+          "alexandria.managed": "true",
+          "alexandria.botId": "bot",
+          "alexandria.spaceId": "space",
+        },
       },
-      HostConfig: { NetworkMode: "rakazo-computer-bot" },
+      HostConfig: { NetworkMode: "alexandria-computer-bot" },
       State: { Running: true },
-      NetworkSettings: { Networks: { "rakazo-computer-bot": { IPAddress: "172.28.0.2" } } },
+      NetworkSettings: { Networks: { "alexandria-computer-bot": { IPAddress: "172.28.0.2" } } },
     }),
     exec: vi.fn(async (options: { Cmd: string[] }) => ({
       start: async () => Readable.from(options.Cmd[1] === "-lc" ? ["GEOM 1 1\nIMAGE AQID\n"] : []),
@@ -85,7 +89,7 @@ function fixture() {
   let starts = 1;
   const networks = (): Record<string, object> => ({
     example_default: {},
-    ...(members.has("web-peer") ? { "rakazo-computer-bot": {} } : {}),
+    ...(members.has("web-peer") ? { "alexandria-computer-bot": {} } : {}),
   });
   const web = {
     inspect: vi.fn(async () => ({
@@ -103,12 +107,12 @@ function fixture() {
   // Running computers, which Docker lists by their bot label.
   const computers: Array<{ Id: string }> = [];
   mocks.listContainers.mockImplementation(async (options?: { filters?: { label?: string[] } }) =>
-    options?.filters?.label?.includes("rakazo.botId") ? computers : [{ Id: "web-peer" }],
+    options?.filters?.label?.includes("alexandria.botId") ? computers : [{ Id: "web-peer" }],
   );
   const remove = vi.fn(async () => {});
   mocks.getNetwork.mockReturnValue({
     inspect: vi.fn(async () => ({
-      Labels: { "rakazo.computerOwner": "owner", "rakazo.botId": "bot" },
+      Labels: { "alexandria.computerOwner": "owner", "alexandria.botId": "bot" },
       Containers: Object.fromEntries([...members].map((id) => [id, {}])),
     })),
     connect,
@@ -124,9 +128,9 @@ async function observe() {
     method: "POST",
     headers: {
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
-      "x-rakazo-screen-id": "writer",
+      "x-alexandria-bot-id": "bot",
+      "x-alexandria-space-id": "space",
+      "x-alexandria-screen-id": "writer",
     },
   });
 }
@@ -138,9 +142,9 @@ async function openScreen() {
     headers: {
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
       "content-type": "application/json",
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
-      "x-rakazo-screen-id": "writer",
+      "x-alexandria-bot-id": "bot",
+      "x-alexandria-space-id": "space",
+      "x-alexandria-screen-id": "writer",
     },
     body: JSON.stringify({ interactive: false }),
   });
@@ -292,7 +296,7 @@ describe("web container started on a computer network", () => {
 
     expect(web.restart).toHaveBeenCalledTimes(1);
     expect(mocks.listContainers).toHaveBeenCalledWith({
-      filters: { network: ["rakazo-computer-bot"], label: ["rakazo.botId"] },
+      filters: { network: ["alexandria-computer-bot"], label: ["alexandria.botId"] },
     });
     expect(connect).toHaveBeenCalledExactlyOnceWith({
       Container: "web-peer",
@@ -432,7 +436,7 @@ describe("web container started on a computer network", () => {
     members.add("web-peer");
     const { removeUnusedComputerNetwork } = await import("./networks.js");
 
-    await removeUnusedComputerNetwork("rakazo-computer-bot");
+    await removeUnusedComputerNetwork("alexandria-computer-bot");
 
     expect(web.restart).toHaveBeenCalledTimes(1);
     expect(members.has("web-peer")).toBe(false);
@@ -447,7 +451,7 @@ describe("web container started on a computer network", () => {
       "./networks.js"
     );
 
-    await removeUnusedComputerNetwork("rakazo-computer-bot");
+    await removeUnusedComputerNetwork("alexandria-computer-bot");
     expect(remove).toHaveBeenCalledOnce();
     expect(members.has("web-peer")).toBe(false);
     // The watcher's rescan still owes the start its restart.
@@ -462,7 +466,7 @@ describe("web container started on a computer network", () => {
     web.inspect.mockRejectedValueOnce(new Error("docker unavailable"));
     const { removeUnusedComputerNetwork } = await import("./networks.js");
 
-    await expect(removeUnusedComputerNetwork("rakazo-computer-bot")).rejects.toThrow(
+    await expect(removeUnusedComputerNetwork("alexandria-computer-bot")).rejects.toThrow(
       "docker unavailable",
     );
     expect(members.has("web-peer")).toBe(true);
@@ -483,7 +487,7 @@ describe("web container started on a computer network", () => {
     members.delete("web-peer");
     mocks.listContainers.mockResolvedValue(listed);
 
-    await removeUnusedComputerNetwork("rakazo-computer-bot");
+    await removeUnusedComputerNetwork("alexandria-computer-bot");
 
     expect(web.restart).not.toHaveBeenCalled();
     expect(remove).toHaveBeenCalledOnce();
@@ -494,11 +498,11 @@ describe("web container started on a computer network", () => {
     web.inspect.mockResolvedValue({
       Id: "web-peer",
       State: { Running: true, StartedAt: "start-1" },
-      NetworkSettings: { Networks: { "rakazo-computer-demo_app": {} } },
+      NetworkSettings: { Networks: { "alexandria-computer-demo_app": {} } },
     });
     mocks.getNetwork.mockReturnValue({
       inspect: vi.fn(async () => ({
-        Labels: { "com.docker.compose.project": "rakazo-computer-demo" },
+        Labels: { "com.docker.compose.project": "alexandria-computer-demo" },
       })),
       disconnect,
     });

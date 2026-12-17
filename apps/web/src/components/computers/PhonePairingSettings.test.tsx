@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+
+import type { AlexandriaDesktop, DesktopPhoneAccessState } from "@alexandria/contracts";
+import { flush } from "@alexandria/core/test-async";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import type { DesktopPhoneAccessState, RakazoDesktop } from "@rakazo/contracts";
-import { flush } from "@rakazo/core/test-async";
 import { QueryClient } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -16,7 +17,7 @@ const copyText = vi.hoisted(() => vi.fn(async () => true));
 
 let currentToggleChange: ((next: string[]) => void) | undefined;
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   SectionHeading: ({ children }: { children?: ReactNode }) => <h3>{children}</h3>,
   toast: { success: toastSuccess, error: toastError },
   useCopyText: () => [false, copyText],
@@ -85,8 +86,8 @@ vi.mock("../../lib/auth/phone-pairing", () => ({
   revokeAllPairedPhones,
 }));
 
-function setDesktop(phoneAccess: RakazoDesktop["phoneAccess"]) {
-  (window as { rakazoDesktop?: Partial<RakazoDesktop> }).rakazoDesktop = phoneAccess
+function setDesktop(phoneAccess: AlexandriaDesktop["phoneAccess"]) {
+  (window as { alexandriaDesktop?: Partial<AlexandriaDesktop> }).alexandriaDesktop = phoneAccess
     ? { phoneAccess }
     : undefined;
 }

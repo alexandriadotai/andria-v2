@@ -1,12 +1,12 @@
-import type { ExternalLoginReference, LoginField } from "@rakazo/contracts";
+import type { ExternalLoginReference, LoginField } from "@alexandria/contracts";
 import {
   BotSecretAuth,
   encodeExternalLoginReference,
   isExternalLoginValue,
   parseExternalLoginReference,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import { NO_AUTHENTICATOR_KEY, PROVIDER_FILL_FAILED } from "./external-login.prompt.js";
 
 /**

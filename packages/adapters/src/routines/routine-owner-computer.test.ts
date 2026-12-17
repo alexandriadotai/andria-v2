@@ -1,7 +1,7 @@
-import type { SkillRecord } from "@rakazo/core";
-import { expandSkillReferencesInPrompt } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import * as Logging from "@rakazo/logging";
+import type { SkillRecord } from "@alexandria/core";
+import { expandSkillReferencesInPrompt } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import * as Logging from "@alexandria/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   routineComputerFingerprint,

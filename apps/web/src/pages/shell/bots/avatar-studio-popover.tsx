@@ -1,13 +1,11 @@
-import { t } from "@lingui/core/macro";
-import { Trans } from "@lingui/react/macro";
-import type { BotAvatarSet } from "@rakazo/contracts";
-import { resolveBotAvatarSet } from "@rakazo/contracts";
+import type { BotAvatarSet } from "@alexandria/contracts";
+import { resolveBotAvatarSet } from "@alexandria/contracts";
 import {
   botLookState,
   botLookWithColor,
   botLookWithShape,
   SHIPPED_BOT_AVATAR_SHAPE_KEYS,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   BOT_COLORS,
   BotAvatar,
@@ -23,8 +21,10 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@rakazo/ui-web";
-import { Button } from "@rakazo/ui-web/components/ui/button";
+} from "@alexandria/ui-web";
+import { Button } from "@alexandria/ui-web/components/ui/button";
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { Check, Pencil, Sparkles, Upload, X } from "lucide-react";
 import type { ClipboardEvent, DragEvent } from "react";
 import { useRef, useState } from "react";
@@ -70,8 +70,8 @@ export function BotLookPicker({
             <TabsTrigger value="organic" className="flex-1">
               <Trans>Original</Trans>
             </TabsTrigger>
-            <TabsTrigger value="rakazo" className="flex-1">
-              <Trans>Rakazo</Trans>
+            <TabsTrigger value="alexandria" className="flex-1">
+              <Trans>Alexandria</Trans>
             </TabsTrigger>
           </TabsList>
         </Tabs>

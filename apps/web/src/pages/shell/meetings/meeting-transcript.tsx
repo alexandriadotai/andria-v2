@@ -1,6 +1,6 @@
+import { meetingAttendeesLabel, transcriptTime } from "@alexandria/i18n/meeting";
+import { Button } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { meetingAttendeesLabel, transcriptTime } from "@rakazo/i18n/meeting";
-import { Button } from "@rakazo/ui-web";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -108,7 +108,7 @@ export function MeetingTranscript({
         <ConfirmDialog
           title={t`Delete this transcript?`}
           confirmLabel={t`Delete transcript`}
-          description={t`The transcript will be removed from Rakazo.`}
+          description={t`The transcript will be removed from Alexandria.`}
           busy={removal.pending}
           error={
             removal.error && errorDetails(removal.error, t`Could not delete transcript`).message

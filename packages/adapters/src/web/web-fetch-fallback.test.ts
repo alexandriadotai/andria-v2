@@ -1,12 +1,12 @@
-import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type {
   AdapterContext,
   WebFetchProvider,
   WebFetchResult,
   WebProvider,
-} from "@rakazo/adapter-kit";
-import { WebProviderBusyError } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
+} from "@alexandria/adapter-kit";
+import { WebProviderBusyError } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
+import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   rethrowWebProviderBusy,

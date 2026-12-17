@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { estimateTextTokens, listPiCatalog } from "@rakazo/adapters";
-import type { Actor, MeetingTurn } from "@rakazo/contracts";
-import { anySignal, ClientError, deadlineSignal, MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { memberHasModelAccess, recordUsage } from "@rakazo/db";
+import type { AgentRunRequest, AgentRuntime } from "@alexandria/adapter-kit";
+import { estimateTextTokens, listPiCatalog } from "@alexandria/adapters";
+import type { Actor, MeetingTurn } from "@alexandria/contracts";
+import { anySignal, ClientError, deadlineSignal, MISSING_MODEL_RUN_ERROR } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { memberHasModelAccess, recordUsage } from "@alexandria/db";
 import * as z from "zod";
 import {
   MEETING_ANSWER_INSTRUCTIONS,

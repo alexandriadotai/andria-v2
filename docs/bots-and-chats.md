@@ -99,7 +99,7 @@ Under **Advanced**:
 - **Tools**: **Disable a tool** the bot should never use.
 - **Reply in short texts** (with the **Short texts** lab enabled): the bot replies in brief
   text-message bubbles and places long deliverables on a saved page with a short summary in chat.
-- **Export** downloads the bot's setup as a file, which [Import an agent](./import-an-agent.md#from-rakazo)
+- **Export** downloads the bot's setup as a file, which [Import an agent](./import-an-agent.md#from-alexandria)
   can read; a space's settings export several bots as one `.zip`. **Clear conversation** empties
   the chat.
 

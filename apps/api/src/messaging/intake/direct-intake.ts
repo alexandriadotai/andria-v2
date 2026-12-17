@@ -1,9 +1,9 @@
-import type { MessagingInboundMessage } from "@rakazo/adapter-kit";
+import type { MessagingInboundMessage } from "@alexandria/adapter-kit";
 import {
   MESSAGING_INBOUND_SETTLE_MAX_ATTACHMENTS,
   messagingInboundSettleJobKey,
   messagingInboundSettleQueue,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   filesNotReceivedReply,
   inboundArrivalTime,
@@ -16,22 +16,22 @@ import {
   sealSettleText,
   stoppedSince,
   wakeRun,
-} from "@rakazo/adapters";
-import { ATTACHMENT_MAX_COUNT, isAttachmentAudioMimeType } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import { ATTACHMENT_MAX_COUNT, isAttachmentAudioMimeType } from "@alexandria/contracts";
 import {
   messageBlockForArtifact,
   normalizeVoiceTranscript,
   parseMessagingCommand,
   promptTextForAttachments,
-} from "@rakazo/core";
-import type { ProvisionedMessagingIdentity } from "@rakazo/db";
+} from "@alexandria/core";
+import type { ProvisionedMessagingIdentity } from "@alexandria/db";
 import {
   accountDeactivated,
   advanceLastInboundAt,
   SpaceDeletionInProgressError,
   spacePaused,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { storeInboundAttachments } from "../inbound-attachments.js";
 import type { MessagingInboundDeps, StoredAttachment } from "../messaging-inbound.js";
 import {

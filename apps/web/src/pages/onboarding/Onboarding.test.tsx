@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { deferred } from "@rakazo/core/test-async";
+import { deferred } from "@alexandria/core/test-async";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -103,7 +103,7 @@ it("marks onboarding as usable for the desktop only once a step shows", async ()
       </MemoryRouter>,
     ),
   );
-  const marked = () => host.querySelector('[data-rakazo-surface="onboarding"]');
+  const marked = () => host.querySelector('[data-alexandria-surface="onboarding"]');
   expect(marked()).toBeNull();
 
   await act(async () =>
@@ -196,7 +196,7 @@ it("offers the plans when included AI is chosen with no credits on the account",
   );
   await act(async () =>
     [...document.querySelectorAll("button")]
-      .find((button) => button.textContent === "AI included with Rakazo")!
+      .find((button) => button.textContent === "AI included with Alexandria")!
       .click(),
   );
   await act(async () =>

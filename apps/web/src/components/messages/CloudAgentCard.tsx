@@ -1,8 +1,8 @@
+import { useExternalLinkOpener } from "@alexandria/chat-ui/web";
+import type { MessageBlock } from "@alexandria/contracts";
+import { cloudAgentHttpsUrl } from "@alexandria/core";
+import { Badge } from "@alexandria/ui-web";
 import { Trans } from "@lingui/react/macro";
-import { useExternalLinkOpener } from "@rakazo/chat-ui/web";
-import type { MessageBlock } from "@rakazo/contracts";
-import { cloudAgentHttpsUrl } from "@rakazo/core";
-import { Badge } from "@rakazo/ui-web";
 import type { MouseEvent } from "react";
 import { BuiCard } from "../ai/primitives";
 

@@ -7,11 +7,11 @@ import {
   PostgresRealtimeFanout,
   secretStoreOptionsFromEnv,
   unwrapEnvFromKeyManager,
-} from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import { createDb, runAsSystem } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/adapters";
+import { loadRootEnv } from "@alexandria/core/node/load-root-env";
+import { resolveEncryptionKey } from "@alexandria/core/node/secrets-guard";
+import { createDb, runAsSystem } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { createSecretMigrationRepository } from "./secret-migration.js";
 
 loadRootEnv();

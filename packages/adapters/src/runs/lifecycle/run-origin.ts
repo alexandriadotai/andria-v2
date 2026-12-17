@@ -1,12 +1,12 @@
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@alexandria/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   HELPER_RESULT_TRIGGER,
   isQuestionAskBlock,
   RUN_ORIGIN_UNAUTHORIZED_ERROR,
-} from "@rakazo/core";
-import type { PrismaClient, Run } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient, Run } from "@alexandria/db";
+import { storedMessageBlocks } from "@alexandria/db";
 
 type RunOrigin = Pick<
   Run,

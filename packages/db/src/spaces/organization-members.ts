@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { OrganizationRole } from "@rakazo/contracts";
+import type { OrganizationRole } from "@alexandria/contracts";
 import {
   ClientError,
   emailMatchesAllowedDomains,
   MAX_ORGANIZATION_ALLOWED_DOMAINS,
   normalizeAllowedDomain,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import type { AuditEventInput, AuditEventTx } from "../account/audit-events.js";
 import { GUEST_ROLE, isOwnerRole, LIVE_ORGANIZATION } from "../billing/billing.js";
 import type { PrismaClient } from "../database/client.js";

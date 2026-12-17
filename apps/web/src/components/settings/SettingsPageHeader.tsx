@@ -1,5 +1,5 @@
+import { Button, SectionHeading } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { Button, SectionHeading } from "@rakazo/ui-web";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 

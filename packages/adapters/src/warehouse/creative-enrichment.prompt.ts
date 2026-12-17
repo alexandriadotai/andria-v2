@@ -1,4 +1,4 @@
-import type { BrandAngleOntologyEntry, CreativeAssetInput } from "@rakazo/core";
+import type { BrandAngleOntologyEntry, CreativeAssetInput } from "@alexandria/core";
 
 export function creativeEnrichmentInstructions(): string {
   return [

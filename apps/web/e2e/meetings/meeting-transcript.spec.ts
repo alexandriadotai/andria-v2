@@ -14,7 +14,7 @@ async function expectSameHeight(input: Locator, button: Locator) {
 test("a bot joins a meeting and saves its transcript as an artifact", async ({
   page,
 }, testInfo) => {
-  await signup(page, `meeting-${Date.now()}@rakazo.test`, "password12", "Meeting Tester");
+  await signup(page, `meeting-${Date.now()}@alexandria.test`, "password12", "Meeting Tester");
   await completeOnboarding(page);
   const chat = page.url();
   await page.getByRole("button", { name: "Meetings", exact: true }).click();

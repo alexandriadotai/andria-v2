@@ -17,7 +17,7 @@ SIGNUP_ALLOWLIST=you@example.com,@company.com
 
 บัญชีแรกที่สมัครไม่ได้สิทธิ์พิเศษใด ๆ admin มีสองแบบ และทั้งสองแบบเปลี่ยนการตั้งค่าเซิร์ฟเวอร์ไม่ได้:
 
-- **admin ของเซิร์ฟเวอร์** คือบัญชีที่ระบุใน `RAKAZO_ADMIN_EMAILS` (คั่นด้วยจุลภาค) เมื่อยืนยันอีเมลแล้ว ทำหน้าที่ตรวจ plugin ที่ส่งเข้ามา เพิ่ม MCP server แบบ stdio ([การเชื่อมต่อ](../self-host-integrations.md)) เลือกโมเดลให้ทุกคน ([โมเดล](./self-host-models.md#ค่าเริ่มต้นสำหรับทุกคน)) และบน deployment ที่ขายเครดิตโมเดล ให้สิทธิ์ใช้ฟรีที่ `/admin/access` ไม่มีสิทธิ์อื่นนอกจากนี้
+- **admin ของเซิร์ฟเวอร์** คือบัญชีที่ระบุใน `ALEXANDRIA_ADMIN_EMAILS` (คั่นด้วยจุลภาค) เมื่อยืนยันอีเมลแล้ว ทำหน้าที่ตรวจ plugin ที่ส่งเข้ามา เพิ่ม MCP server แบบ stdio ([การเชื่อมต่อ](../self-host-integrations.md)) เลือกโมเดลให้ทุกคน ([โมเดล](./self-host-models.md#ค่าเริ่มต้นสำหรับทุกคน)) และบน deployment ที่ขายเครดิตโมเดล ให้สิทธิ์ใช้ฟรีที่ `/admin/access` ไม่มีสิทธิ์อื่นนอกจากนี้
 - **admin ขององค์กร** จัดการสมาชิกขององค์กรตัวเอง ([ตั้งค่าทีม](#ตั้งค่าทีม)) ไม่มีสิทธิ์ใด ๆ เหนือเซิร์ฟเวอร์หรือองค์กรอื่น
 
 สิทธิ์ใช้ฟรีระบุอีเมลหนึ่งรายการ และให้เครดิตโมเดลได้สูงสุด $1,000, ใช้คีย์ของตัวเองฟรีได้สูงสุด 12 เดือน หรือทั้งสองอย่าง ผู้ที่เป็นเจ้าขององค์กรที่มีอีเมลนั้นและยืนยันแล้วจะได้รับในครั้งถัดไปที่เปิดแอป ไม่ว่าจะสมัครก่อนหรือหลังการให้สิทธิ์ เพิกถอนสิทธิ์ได้จนกว่าจะมีคนรับไป
@@ -60,14 +60,14 @@ unset OWNER_EMAIL OWNER_PASSWORD
 
 ## อีเมลยืนยันและกู้คืนรหัสผ่าน
 
-การเปลี่ยนรหัสผ่านของผู้ใช้ที่ลงชื่อเข้าใช้อยู่ไม่ต้องตั้งค่าอีเมล การกู้คืนรหัสผ่านที่ลืมจะแสดงในหน้าลงชื่อเข้าใช้เฉพาะเมื่อมี provider อีเมล transactional Rakazo ใช้ข้อกำหนดกลางที่ไม่ผูกกับ provider พร้อม adapter สำหรับ Resend API และ SMTP template render บนเครื่องด้วย React Email เป็น HTML และข้อความล้วน โดยไม่ขึ้นกับ provider ที่ใช้ส่ง
+การเปลี่ยนรหัสผ่านของผู้ใช้ที่ลงชื่อเข้าใช้อยู่ไม่ต้องตั้งค่าอีเมล การกู้คืนรหัสผ่านที่ลืมจะแสดงในหน้าลงชื่อเข้าใช้เฉพาะเมื่อมี provider อีเมล transactional Alexandria ใช้ข้อกำหนดกลางที่ไม่ผูกกับ provider พร้อม adapter สำหรับ Resend API และ SMTP template render บนเครื่องด้วย React Email เป็น HTML และข้อความล้วน โดยไม่ขึ้นกับ provider ที่ใช้ส่ง
 
 ถ้าจะใช้ Resend HTTP API ให้ยืนยันโดเมนสำหรับส่ง และสร้าง API key แบบส่งอย่างเดียวที่จำกัดไว้กับโดเมนนั้น แล้วตั้งค่า:
 
 ```env
 EMAIL_PROVIDER=resend
 EMAIL_API_KEY=replace-with-sending-api-key
-EMAIL_FROM=Rakazo <hello@mail.example.com>
+EMAIL_FROM=Alexandria <hello@mail.example.com>
 ```
 
 ปิดการติดตามการคลิกและการเปิดสำหรับอีเมลบัญชีในการตั้งค่าโดเมนของ provider การส่งผ่าน Resend มีกำหนดเวลาสิบวินาทีและลองซ้ำแบบจำกัดจำนวนด้วย idempotency key เดิม รวมถึงเมื่อ response หายไป ข้อผิดพลาดจะไม่รวม body ของ response จาก provider และ credential
@@ -76,14 +76,14 @@ EMAIL_FROM=Rakazo <hello@mail.example.com>
 
 ```env
 SMTP_URL=smtps://smtp-user:replace-with-password@smtp.example.com:465
-EMAIL_FROM=Rakazo <no-reply@example.com>
+EMAIL_FROM=Alexandria <no-reply@example.com>
 ```
 
 ตั้ง `EMAIL_REPLY_TO` เพื่อให้การตอบกลับไปที่อื่นที่ไม่ใช่ `EMAIL_FROM`
 
 `EMAIL_PROVIDER=smtp` ไม่บังคับ: `SMTP_URL` ที่มีอยู่ยังเลือก SMTP เมื่อไม่ระบุ provider `EMAIL_PROVIDER=none` ปิดการส่งออกภายนอก การตั้งค่า provider ที่ระบุชัดเจนมีลำดับเหนือ `SMTP_URL` เก่า การตั้งค่า provider ที่ไม่ครบหรือไม่รู้จักจะล้มเหลวตอนสตาร์ท
 
-Resend รองรับ SMTP ด้วย: ใช้ `smtp.resend.com` ชื่อผู้ใช้ `resend` และ API key เป็นรหัสผ่าน สำหรับ Amazon SES ให้ใช้ SMTP endpoint ของภูมิภาคและ SMTP credential ของ SES ซึ่งต่างจาก access key ปกติของ AWS ยืนยันผู้ส่ง/โดเมนกับ provider ก่อนทดสอบการส่ง เก็บ credential ใน `.env` ห้ามอยู่ในไฟล์ที่ track `smtps://` ใช้ implicit TLS ส่วน `smtp://` ก็รองรับแต่ต้องใช้ STARTTLS Rakazo ปฏิเสธการตั้งค่าที่ปิด TLS หรือการตรวจใบรับรอง
+Resend รองรับ SMTP ด้วย: ใช้ `smtp.resend.com` ชื่อผู้ใช้ `resend` และ API key เป็นรหัสผ่าน สำหรับ Amazon SES ให้ใช้ SMTP endpoint ของภูมิภาคและ SMTP credential ของ SES ซึ่งต่างจาก access key ปกติของ AWS ยืนยันผู้ส่ง/โดเมนกับ provider ก่อนทดสอบการส่ง เก็บ credential ใน `.env` ห้ามอยู่ในไฟล์ที่ track `smtps://` ใช้ implicit TLS ส่วน `smtp://` ก็รองรับแต่ต้องใช้ STARTTLS Alexandria ปฏิเสธการตั้งค่าที่ปิด TLS หรือการตรวจใบรับรอง
 
 การพัฒนาจาก source บนเครื่องใช้ตัวจำลองอีเมลแบบออฟไลน์แทนได้ มันเก็บอีเมลไว้โดยไม่ติดต่อ provider:
 
@@ -93,7 +93,7 @@ EMAIL_EMULATOR=true
 
 ตัวจำลองถูกบังคับปิดเมื่อ `NODE_ENV=production` และต้องให้ API bind กับโฮสต์ loopback ใน `NODE_ENV=development` ข้อความที่เก็บไว้ดูได้จาก `http://127.0.0.1:3100/api/dev/emails` โดยปิด cache ไว้ API บันทึกเฉพาะ metadata ของการส่ง ไม่บันทึก reset token route กล่องเมลนี้ไม่ถูกลงทะเบียนใน test, staging หรือ production
 
-Rakazo ยังส่งอีเมลของผลิตภัณฑ์ได้ แต่ละฉบับมีลิงก์ยกเลิกการรับ: อีเมลต้อนรับหลังบัญชีใหม่ลงชื่อเข้าใช้ครั้งแรก อีเมลแนะนำเพื่อนเมื่อเปิด referral ของ billing และเมื่อตั้ง billing ไว้ จะมีอีเมลเตือนหลังแพ็กเกจเริ่ม (เชื่อมต่อโมเดล นำเข้า agent) repository นี้ไม่มีข้อความของอีเมลเหล่านี้ แต่ละฉบับจะส่งออกเฉพาะเมื่อคุณใส่ข้อความเอง และเฉพาะกับ provider ข้างบนเท่านั้น
+Alexandria ยังส่งอีเมลของผลิตภัณฑ์ได้ แต่ละฉบับมีลิงก์ยกเลิกการรับ: อีเมลต้อนรับหลังบัญชีใหม่ลงชื่อเข้าใช้ครั้งแรก อีเมลแนะนำเพื่อนเมื่อเปิด referral ของ billing และเมื่อตั้ง billing ไว้ จะมีอีเมลเตือนหลังแพ็กเกจเริ่ม (เชื่อมต่อโมเดล นำเข้า agent) repository นี้ไม่มีข้อความของอีเมลเหล่านี้ แต่ละฉบับจะส่งออกเฉพาะเมื่อคุณใส่ข้อความเอง และเฉพาะกับ provider ข้างบนเท่านั้น
 
 ข้อความเป็นโฟลเดอร์ที่มีไฟล์ `<email>.json` หนึ่งไฟล์ต่ออีเมล (`welcome`, `referral`, `model-connection`, `model-credit`, `agent-import`) แต่ละไฟล์จับคู่ภาษาของแอป (`en`, `de`, `pt-BR`, ...) กับสตริงของอีเมลนั้นตาม key:
 
@@ -134,7 +134,7 @@ OIDC_EMAIL_VERIFIED_CLAIM=
 OIDC_AUTHORIZATION_PARAMS=
 ```
 
-issuer ต้องเป็น HTTPS และตรงกับ issuer ใน discovery document ทุกตัวอักษร Rakazo โหลด `<issuer>/.well-known/openid-configuration` ตรวจ ID token กับ JWKS จาก discovery พร้อมตรวจ issuer, audience และ nonce และใช้ authorization code กับ PKCE scope เพิ่มเติมคั่นด้วยช่องว่างหรือจุลภาคได้ `openid email profile` จะถูกขอเสมอ `OIDC_NAME` คือข้อความบนปุ่ม ค่าเริ่มต้นคือ “SSO” secret อยู่บน API เท่านั้น Compose ล้าง OIDC credential ของ worker capabilities endpoint เปิดเผยเพียงข้อความปุ่ม สถานะ discovery และวิธียืนยันตัวตนที่เปิดอยู่
+issuer ต้องเป็น HTTPS และตรงกับ issuer ใน discovery document ทุกตัวอักษร Alexandria โหลด `<issuer>/.well-known/openid-configuration` ตรวจ ID token กับ JWKS จาก discovery พร้อมตรวจ issuer, audience และ nonce และใช้ authorization code กับ PKCE scope เพิ่มเติมคั่นด้วยช่องว่างหรือจุลภาคได้ `openid email profile` จะถูกขอเสมอ `OIDC_NAME` คือข้อความบนปุ่ม ค่าเริ่มต้นคือ “SSO” secret อยู่บน API เท่านั้น Compose ล้าง OIDC credential ของ worker capabilities endpoint เปิดเผยเพียงข้อความปุ่ม สถานะ discovery และวิธียืนยันตัวตนที่เปิดอยู่
 
 ลงทะเบียน redirect URI นี้ที่ provider (ใช้ origin สาธารณะของ `BETTER_AUTH_URL`):
 
@@ -142,7 +142,7 @@ issuer ต้องเป็น HTTPS และตรงกับ issuer ใน 
 https://app.example.com/api/auth/callback/oidc
 ```
 
-เว็บ Electron และมือถือใช้ redirect URI เดียวกัน Electron ทำ SSO ให้เสร็จใน popup ภายในแอปแบบ sandbox ที่ใช้ session ร่วมกับแอป แล้วกลับไปที่หน้าต่างหลัก มือถือทำ callback ให้เสร็จบน API แล้วกลับไปที่ `rakazo://sign-in` (หรือ `rakazo://account` สำหรับการลิงก์และยืนยันตัวตนซ้ำ) ผ่าน Expo authorization proxy ของ Better Auth และ auth browser session แบบ native auth server เชื่อถือ app scheme `rakazo` ห้ามลงทะเบียน client secret ในแอปมือถือ มือถือเก็บ session ที่ได้ด้วย SecureStore เหมือนการลงชื่อเข้าใช้ด้วยรหัสผ่าน build แบบ native ต้องมีโมดูล Expo WebBrowser
+เว็บ Electron และมือถือใช้ redirect URI เดียวกัน Electron ทำ SSO ให้เสร็จใน popup ภายในแอปแบบ sandbox ที่ใช้ session ร่วมกับแอป แล้วกลับไปที่หน้าต่างหลัก มือถือทำ callback ให้เสร็จบน API แล้วกลับไปที่ `alexandria://sign-in` (หรือ `alexandria://account` สำหรับการลิงก์และยืนยันตัวตนซ้ำ) ผ่าน Expo authorization proxy ของ Better Auth และ auth browser session แบบ native auth server เชื่อถือ app scheme `alexandria` ห้ามลงทะเบียน client secret ในแอปมือถือ มือถือเก็บ session ที่ได้ด้วย SecureStore เหมือนการลงชื่อเข้าใช้ด้วยรหัสผ่าน build แบบ native ต้องมีโมดูล Expo WebBrowser
 
 อีเมลจาก provider ถือว่ายืนยันแล้วเมื่อ `email_verified` เป็น boolean `true` หรือสตริง `true` ไม่ว่าตัวพิมพ์ใดก็ตาม ค่าอื่นทั้งหมด รวมถึง `false` และ claim ที่ไม่มี จะไม่ถือว่ายืนยันในทุกการลงชื่อเข้าใช้ และ claim ที่ไม่ยืนยันไม่เคยเปลี่ยนอีเมลของบัญชี ถ้า provider ของคุณไม่ส่ง `email_verified` แต่พิสูจน์อีเมลใน claim ของตัวเอง ให้ระบุชื่อ claim นั้นใน `OIDC_EMAIL_VERIFIED_CLAIM` ซึ่งจะอ่านแบบเดียวกัน เฉพาะเมื่อไม่มี `email_verified` สำหรับ Microsoft Entra ID ให้เพิ่ม optional ID token claim `email` และ `xms_edov` ใน **Token configuration** แล้วตั้ง `OIDC_EMAIL_VERIFIED_CLAIM=xms_edov`
 
@@ -201,7 +201,7 @@ https://app.example.com/api/auth/callback/apple
 
 บัญชีที่มีอยู่เชื่อมต่อ Google, Apple หรือ OpenID Connect ทั่วไปผ่านการลิงก์ที่ยืนยันตัวตนแล้วในการตั้งค่าบัญชี อีเมลของ provider กับบัญชีที่ตรงกันไม่เคยลิงก์ให้โดยอัตโนมัติ เพราะการยืนยันของ provider ในอดีตไม่ได้พิสูจน์ว่ายังควบคุมกล่องเมลที่โฮสต์อยู่ที่อื่นในปัจจุบัน
 
-การลิงก์ต้องให้อีเมลที่ยืนยันแล้วของ provider ตรงกับอีเมล Rakazo ที่ยืนยันแล้ว ที่อยู่อื่นของ provider รวมถึงที่อยู่ relay ของ Hide My Email ของ Apple ลิงก์กับบัญชีนั้นไม่ได้
+การลิงก์ต้องให้อีเมลที่ยืนยันแล้วของ provider ตรงกับอีเมล Alexandria ที่ยืนยันแล้ว ที่อยู่อื่นของ provider รวมถึงที่อยู่ relay ของ Hide My Email ของ Apple ลิงก์กับบัญชีนั้นไม่ได้
 
 การสมัครผ่าน Google หรือ Apple ทำตามการปิดรับลงทะเบียนและ allowlist เดียวกับการสมัครด้วยอีเมล อีเมลของ provider ต้องยืนยันแล้วก่อนสร้างบัญชี social ใด ๆ การยืนยันของ Google นับเฉพาะ Gmail หรือโดเมน Workspace ที่ยืนยันแล้วและตรงกัน การยืนยันของ Apple นับเฉพาะกล่องเมลที่ Apple จัดการและที่อยู่ relay กล่องเมลอื่นของ provider สร้างบัญชีผ่านการสมัครแบบ social ไม่ได้ ให้ยืนยันบัญชีผ่านอีเมลแล้วลิงก์ในการตั้งค่า
 
@@ -209,7 +209,7 @@ https://app.example.com/api/auth/callback/apple
 
 ## Directory provisioning (SCIM)
 
-identity provider ของคุณเพิ่มและลบคนใน Rakazo ผ่าน SCIM 2.0 ได้ สร้าง token (`openssl rand -hex 32`) แล้วตั้งบน API:
+identity provider ของคุณเพิ่มและลบคนใน Alexandria ผ่าน SCIM 2.0 ได้ สร้าง token (`openssl rand -hex 32`) แล้วตั้งบน API:
 
 ```env
 SCIM_BEARER_TOKEN=<your generated token>
@@ -217,7 +217,7 @@ SCIM_BEARER_TOKEN=<your generated token>
 
 ใน identity provider ให้ตั้ง SCIM base URL เป็น `https://app.example.com/api/auth/scim/v2` (origin ของ `BETTER_AUTH_URL`) และ bearer token เป็นค่านั้น token จัดการได้เฉพาะผู้ใช้ request ของกลุ่มจะถูกปฏิเสธ การหมุน token คือเปลี่ยนค่าแล้วรีสตาร์ท API
 
-- **การเพิ่มคน** สร้างบัญชีด้วยอีเมลของเขา แบบยังไม่ยืนยันและไม่มีรหัสผ่าน บัญชีเข้า Rakazo ได้แม้ปิดรับสมัครหรือ allowlist จะปฏิเสธ `SIGNUPS_ENABLED=false` ร่วมกับ SCIM จึงรับเฉพาะคนที่ directory กำหนด เขาลงชื่อเข้าใช้ผ่าน [SSO](#sso-ด้วย-openid-connect) (การลงชื่อเข้าใช้ SSO ครั้งแรกด้วยอีเมลเดียวกันที่ยืนยันแล้วจะรับบัญชีไป) หรือด้วยรหัสลงชื่อเข้าใช้ทางอีเมล
+- **การเพิ่มคน** สร้างบัญชีด้วยอีเมลของเขา แบบยังไม่ยืนยันและไม่มีรหัสผ่าน บัญชีเข้า Alexandria ได้แม้ปิดรับสมัครหรือ allowlist จะปฏิเสธ `SIGNUPS_ENABLED=false` ร่วมกับ SCIM จึงรับเฉพาะคนที่ directory กำหนด เขาลงชื่อเข้าใช้ผ่าน [SSO](#sso-ด้วย-openid-connect) (การลงชื่อเข้าใช้ SSO ครั้งแรกด้วยอีเมลเดียวกันที่ยืนยันแล้วจะรับบัญชีไป) หรือด้วยรหัสลงชื่อเข้าใช้ทางอีเมล
 - **คนที่มีบัญชีอยู่แล้ว** ยังเก็บบัญชีไว้: directory เข้าดูแลบัญชีโดยอ้างอิงอีเมล โดยไม่เปลี่ยนชื่อ อีเมล หรือวิธีล็อกอิน และปิดบัญชีได้หลังจากนั้น จะเข้าดูแลเฉพาะบัญชีที่ยืนยันอีเมลแล้ว ใครก็อาจสมัครก่อนด้วยที่อยู่ที่ไม่มีใครพิสูจน์ directory จึงได้ conflict สำหรับบัญชีนั้น เช่นเดียวกับเมื่ออีเมลของสองบัญชีต่างกันแค่ตัวพิมพ์ ผู้ดูแลเป็นผู้ตัดสินว่าจะทำอย่างไรกับบัญชีเหล่านั้น
 - **การปิดคน** (`active: false`) หรือ**การลบ**เขาจะปิดบัญชีทันที ยุติทุก session และ computer ที่จับคู่ไว้ ลบการลงทะเบียนการแจ้งเตือน ยกเลิกการรันที่เขาเริ่ม ข้าม routine ของเขา และปฏิเสธการลงชื่อเข้าใช้ การรัน การส่ง webhook หรือข้อความใหม่จากแอปแชทที่ลิงก์ไว้ bot แชท memory ไฟล์ และการเชื่อมต่อของเขายังอยู่ เขายังออกจากทุก Space ที่แชร์ซึ่งคนอื่นเชิญเข้าไป เหมือนถูกลบออก: สิ่งที่เขาสร้างไว้ที่นั่นตกเป็นของเจ้าของ Space นั้น และ routine ของเขาที่นั่นถูกหยุดพัก Space ที่เขาเป็นเจ้าของยังเป็นของเขา
   การเปิดกลับจะคืนการลงชื่อเข้าใช้และ Space ของเขาเอง และ routine ในนั้นจะทำงานต่อจากเวลาที่กำหนดถัดไป Space ที่แชร์ซึ่งเขาออกไปแล้วต้องเชิญใหม่
@@ -236,14 +236,14 @@ docker compose --env-file .env -f docker-compose.images.yml exec api \
 
 ## Passkeys
 
-passkey เปิดเมื่อ `WEB_ORIGIN` เป็นโดเมน HTTPS (หรือ `localhost` ตอนพัฒนา) relying party คือโฮสต์ของ origin นั้น passkey ที่มีอยู่จึงใช้ได้ต่อเฉพาะขณะที่ `WEB_ORIGIN` ยังอยู่บนโดเมนเดิม passkey ปิดเมื่อปิดการลงชื่อเข้าใช้ด้วยรหัสผ่านสำหรับ deployment ที่ใช้ SSO อย่างเดียว บนเว็บ เบราว์เซอร์จะเสนอ passkey เมื่อมี platform authenticator แอปเดสก์ท็อป macOS ใช้หน้าต่าง passkey ของระบบ ซึ่งให้บริการเฉพาะโดเมนที่ release ผูกไว้ (`app.rakazo.com`) จึงซ่อน passkey สำหรับเซิร์ฟเวอร์อื่น
+passkey เปิดเมื่อ `WEB_ORIGIN` เป็นโดเมน HTTPS (หรือ `localhost` ตอนพัฒนา) relying party คือโฮสต์ของ origin นั้น passkey ที่มีอยู่จึงใช้ได้ต่อเฉพาะขณะที่ `WEB_ORIGIN` ยังอยู่บนโดเมนเดิม passkey ปิดเมื่อปิดการลงชื่อเข้าใช้ด้วยรหัสผ่านสำหรับ deployment ที่ใช้ SSO อย่างเดียว บนเว็บ เบราว์เซอร์จะเสนอ passkey เมื่อมี platform authenticator แอปเดสก์ท็อป macOS ใช้หน้าต่าง passkey ของระบบ ซึ่งให้บริการเฉพาะโดเมนที่ release ผูกไว้ (`app.alexandria.example`) จึงซ่อน passkey สำหรับเซิร์ฟเวอร์อื่น
 
-แอป native ใช้ passkey ของโดเมนได้เฉพาะเมื่อโดเมนรับรองแอปนั้น และแอปถูก build สำหรับโดเมนนั้น associated domain ของแอป iOS มาจาก `EXPO_PUBLIC_API_URL` ตอน build build ของเดสก์ท็อป macOS ใช้ค่าจาก `RAKAZO_PASSKEY_RP_ID` (ค่าเริ่มต้น `app.rakazo.com`): ตั้งเป็นโดเมนเดียวกันสำหรับ `pnpm build` และ `apps/desktop/scripts/passkey-entitlements.ts` แล้ว package ด้วย electron-builder โดยตั้ง `-c.mac.entitlements` เป็นผลลัพธ์ของสคริปต์นั้น และ `-c.mac.provisioningProfile` เป็น profile สำหรับ App ID ของคุณที่มี capability Associated Domains แบบเดียวกับ release workflow ถ้าขาดอย่างใดอย่างหนึ่ง macOS จะไม่สนการผูกโดเมนและแอปจะซ่อน passkey เมื่อ CDN ของ Apple เข้าถึงเซิร์ฟเวอร์ไม่ได้ (เครือข่ายส่วนตัวหรือ VPN อย่าง Tailscale) ให้ตั้ง `RAKAZO_PASSKEY_DEVELOPER_MODE=1` สำหรับ build ใดก็ได้ด้วย แอปที่ลงนามแบบ development จะดึงไฟล์ association เอง เมื่อเปิด associated-domains developer mode แล้ว (Settings > Developer บน iOS หรือ `sudo swcutil developer-mode -e true` บน macOS ซึ่งแอปต้องอยู่ใน `/Applications` ด้วย) ถ้าจะให้ build ใช้ passkey ของเซิร์ฟเวอร์นี้ ให้ตั้ง:
+แอป native ใช้ passkey ของโดเมนได้เฉพาะเมื่อโดเมนรับรองแอปนั้น และแอปถูก build สำหรับโดเมนนั้น associated domain ของแอป iOS มาจาก `EXPO_PUBLIC_API_URL` ตอน build build ของเดสก์ท็อป macOS ใช้ค่าจาก `ALEXANDRIA_PASSKEY_RP_ID` (ค่าเริ่มต้น `app.alexandria.example`): ตั้งเป็นโดเมนเดียวกันสำหรับ `pnpm build` และ `apps/desktop/scripts/passkey-entitlements.ts` แล้ว package ด้วย electron-builder โดยตั้ง `-c.mac.entitlements` เป็นผลลัพธ์ของสคริปต์นั้น และ `-c.mac.provisioningProfile` เป็น profile สำหรับ App ID ของคุณที่มี capability Associated Domains แบบเดียวกับ release workflow ถ้าขาดอย่างใดอย่างหนึ่ง macOS จะไม่สนการผูกโดเมนและแอปจะซ่อน passkey เมื่อ CDN ของ Apple เข้าถึงเซิร์ฟเวอร์ไม่ได้ (เครือข่ายส่วนตัวหรือ VPN อย่าง Tailscale) ให้ตั้ง `ALEXANDRIA_PASSKEY_DEVELOPER_MODE=1` สำหรับ build ใดก็ได้ด้วย แอปที่ลงนามแบบ development จะดึงไฟล์ association เอง เมื่อเปิด associated-domains developer mode แล้ว (Settings > Developer บน iOS หรือ `sudo swcutil developer-mode -e true` บน macOS ซึ่งแอปต้องอยู่ใน `/Applications` ด้วย) ถ้าจะให้ build ใช้ passkey ของเซิร์ฟเวอร์นี้ ให้ตั้ง:
 
 ```bash
-# iOS and the macOS desktop app (dev.rakazo.desktop): <Apple Team ID>.<bundle id>, comma-separated.
+# iOS and the macOS desktop app (dev.alexandria.desktop): <Apple Team ID>.<bundle id>, comma-separated.
 # Served as /.well-known/apple-app-site-association.
-PASSKEY_APPLE_APP_IDS=ABCDE12345.com.rakazo.app,ABCDE12345.dev.rakazo.desktop
+PASSKEY_APPLE_APP_IDS=ABCDE12345.com.alexandria.app,ABCDE12345.dev.alexandria.desktop
 # Android: SHA-256 fingerprints of the app signing certificates, comma-separated.
 # Served as /.well-known/assetlinks.json and accepted as passkey origins.
 PASSKEY_ANDROID_CERT_SHA256=AA:BB:...:FF

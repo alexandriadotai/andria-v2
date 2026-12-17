@@ -3,23 +3,23 @@ import type {
   BackgroundJobPayloads,
   JobPublisher,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   CONNECTION_CLEANUP_MAX_ATTEMPTS,
   connectionCleanupJob,
   connectionCleanupJobKey,
   RetryJobLaterError,
-} from "@rakazo/adapter-kit";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import { ClientError } from "@alexandria/core";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 import {
   JsonColumnMismatchError,
   ProviderTransactionBusyError,
   readJsonColumn,
   reportJsonColumnOnce,
   runProviderTransaction,
-} from "@rakazo/db";
-import { getLogger, unwrapJobPayload } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger, unwrapJobPayload } from "@alexandria/logging";
 import { z } from "zod";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { sanitizeIntegrationError } from "../providers/integration/composio/composio-connector.js";

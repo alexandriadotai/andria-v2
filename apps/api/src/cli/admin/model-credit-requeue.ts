@@ -1,7 +1,7 @@
-import { GraphileJobPublisher } from "@rakazo/adapters";
-import { emailCopyAvailable } from "@rakazo/auth";
-import type { PrismaClient } from "@rakazo/db";
-import { organizationOwnerId } from "@rakazo/db";
+import { GraphileJobPublisher } from "@alexandria/adapters";
+import { emailCopyAvailable } from "@alexandria/auth";
+import type { PrismaClient } from "@alexandria/db";
+import { organizationOwnerId } from "@alexandria/db";
 import type { ScheduleLifecycleEmail } from "../../email/lifecycle-email.js";
 import { lifecycleEmailScheduler } from "../../email/lifecycle-email.js";
 import type { AdminCommand, AdminResult } from "./admin-command.js";

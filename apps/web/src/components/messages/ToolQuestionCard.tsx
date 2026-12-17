@@ -1,10 +1,9 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { ThreadMessage, ToolQuestionDraft, ToolQuestionField } from "@rakazo/contracts";
+import type { ThreadMessage, ToolQuestionDraft, ToolQuestionField } from "@alexandria/contracts";
 import {
   toolQuestionInitialDraft,
   toolQuestionSentValues,
   toolQuestionShownStatus,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   Button,
   Checkbox,
@@ -13,7 +12,8 @@ import {
   FieldLabel,
   Input,
   OptionSelect,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";
 import { useSave } from "../../lib/query/query";

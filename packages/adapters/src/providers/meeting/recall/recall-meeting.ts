@@ -1,14 +1,18 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { MeetingJoinRequest, MeetingObservation, MeetingProvider } from "@rakazo/adapter-kit";
-import { MeetingJoinRejected } from "@rakazo/adapter-kit";
-import type { MeetingAttendance, MeetingAttendee, MeetingTurn } from "@rakazo/contracts";
+import type {
+  MeetingJoinRequest,
+  MeetingObservation,
+  MeetingProvider,
+} from "@alexandria/adapter-kit";
+import { MeetingJoinRejected } from "@alexandria/adapter-kit";
+import type { MeetingAttendance, MeetingAttendee, MeetingTurn } from "@alexandria/contracts";
 import {
   cancelResponseBody,
   parseRetryAfter,
   pollUntil,
   ResponseBodyTooLargeError,
   readBoundedJsonResponse,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import { z } from "zod";
 
 const id = z.string().uuid();
@@ -94,7 +98,7 @@ const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
 export function buildRecallBotConfig(input: MeetingJoinRequest) {
   const liveVoice = Boolean(input.mediaUrl && input.liveVoice);
-  const recordingNotice = "Rakazo is capturing audio to create a meeting transcript.";
+  const recordingNotice = "Alexandria is capturing audio to create a meeting transcript.";
   const liveNotice =
     " It also processes speech in real time with AI services and may reply aloud when addressed by name.";
   return {

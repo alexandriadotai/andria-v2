@@ -1,18 +1,18 @@
 import path from "node:path";
-import type { ComputerFile, MediaSourceImage } from "@rakazo/adapter-kit";
+import type { ComputerFile, MediaSourceImage } from "@alexandria/adapter-kit";
 import {
   isSandboxProviderOutage,
   SandboxFileTooLargeError,
   SandboxProviderAccountError,
   SecretStoreUnavailableError,
-} from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
 import {
   ATTACHMENT_MAX_BYTES,
   isAttachmentImageMimeType,
   ProductItemSchema,
   ProductsInputSchema,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   cloudAgentHttpsUrl,
@@ -25,11 +25,11 @@ import {
   redactSecrets,
   selectableMessageText,
   stripDirectionalControls,
-} from "@rakazo/core";
-import { messageReplyPreview } from "@rakazo/core/message-quote";
-import type { Artifact, Prisma } from "@rakazo/db";
-import { loadRunSourceAttachmentMessages, storedMessageBlocks } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import { messageReplyPreview } from "@alexandria/core/message-quote";
+import type { Artifact, Prisma } from "@alexandria/db";
+import { loadRunSourceAttachmentMessages, storedMessageBlocks } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { z } from "zod";
 import {
   resolveDuplicateEffectGate,

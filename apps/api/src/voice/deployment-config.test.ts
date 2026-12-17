@@ -1,9 +1,9 @@
-import * as adapters from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { AI_DISCLOSURE_VERSION } from "@rakazo/contracts";
-import type * as Database from "@rakazo/db";
-import { admitSpeech, remainingSpeechAllowance, settleSpeech } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import * as adapters from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { AI_DISCLOSURE_VERSION } from "@alexandria/contracts";
+import type * as Database from "@alexandria/db";
+import { admitSpeech, remainingSpeechAllowance, settleSpeech } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "../calls/voice.js";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../calls/voice.js";
 import { deploymentVoiceFromEnv } from "./deployment-config.js";
 
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@alexandria/db", async (original) => ({
   ...(await original<typeof Database>()),
   admitSpeech: vi.fn(async () => "speech-call"),
   settleSpeech: vi.fn(async () => {}),

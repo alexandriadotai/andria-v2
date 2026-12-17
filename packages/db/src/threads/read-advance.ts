@@ -4,7 +4,7 @@
  * The server traditionally advanced the reader's cursor to the thread's latest
  * sequence regardless of what the client had actually rendered. A cached
  * transcript could therefore be acknowledged past the message the user was
- * looking at (the mobile read race in elie222/rakazo#8449): `markRead` won
+ * looking at (the mobile read race in anvil-studios-mvp/andria-v2#8449): `markRead` won
  * against the transcript refresh and the unseen reply was marked read.
  *
  * The client may report the highest sequence it has displayed (`displayedSeq`).

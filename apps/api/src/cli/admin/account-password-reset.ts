@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
-import { UserDevices, userDeviceForwardSecret } from "@rakazo/adapters";
-import { checkBreachedPassword, hashPassword } from "@rakazo/auth";
-import { isMessagingEmail, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@rakazo/core";
-import { lockOwner, recordSecurityEvent } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { UserDevices, userDeviceForwardSecret } from "@alexandria/adapters";
+import { checkBreachedPassword, hashPassword } from "@alexandria/auth";
+import { isMessagingEmail, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@alexandria/core";
+import { lockOwner, recordSecurityEvent } from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type { AdminAccountTarget } from "./account-target.js";
 import { adminAccountTarget, findAdminAccountByTarget } from "./account-target.js";
 import type { AdminCommand, AdminContext, AdminResult } from "./admin-command.js";

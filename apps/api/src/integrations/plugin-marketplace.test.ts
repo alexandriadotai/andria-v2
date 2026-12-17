@@ -1,6 +1,6 @@
+import type { PluginRepoFetcher } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
 import { createRouterClient } from "@orpc/server";
-import type { PluginRepoFetcher } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -80,7 +80,7 @@ describe("marketplace RPC", () => {
     const { client } = setup([approved]);
     const result = await client(actor).marketplace.catalog({ query: "notes" });
     expect(result.entries.map((row) => [row.registry, row.description])).toEqual([
-      ["Rakazo", "Reviewed notes."],
+      ["Alexandria", "Reviewed notes."],
       ["Cursor", ""],
     ]);
   });

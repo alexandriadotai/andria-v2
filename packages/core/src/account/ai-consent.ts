@@ -1,5 +1,5 @@
-import type { AiConsentStatus, AiDataUse, AiRecipient, SettingsScope } from "@rakazo/contracts";
-import { AI_CONSENT_REQUIRED, SettingsScopeSchema } from "@rakazo/contracts";
+import type { AiConsentStatus, AiDataUse, AiRecipient, SettingsScope } from "@alexandria/contracts";
+import { AI_CONSENT_REQUIRED, SettingsScopeSchema } from "@alexandria/contracts";
 
 /** A foreground check failed before the requested mutation was dispatched. */
 export class AiConsentBlocked extends Error {

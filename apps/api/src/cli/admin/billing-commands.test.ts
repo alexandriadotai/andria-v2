@@ -25,7 +25,7 @@ vi.mock("../../billing/billing.js", () => ({
 vi.mock("../../billing/checkout-lease.js", () => ({
   withCheckoutLease: (_prisma: unknown, _id: string, work: () => Promise<unknown>) => work(),
 }));
-vi.mock("@rakazo/db", async (importOriginal) => ({
+vi.mock("@alexandria/db", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ownedBillingAccounts: async () => [{ organizationId: "org_fixture", customerId: "cus_fixture" }],
   recordAuditEvent: mocks.recordAuditEvent,

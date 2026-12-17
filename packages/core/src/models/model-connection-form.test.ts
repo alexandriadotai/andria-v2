@@ -1,5 +1,5 @@
-import type { ModelCredential } from "@rakazo/contracts";
-import { modelRoutingDirty, modelRoutingForm } from "@rakazo/contracts";
+import type { ModelCredential } from "@alexandria/contracts";
+import { modelRoutingDirty, modelRoutingForm } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import type { ConnectionFormDraft } from "./model-connection-form.js";
 import {

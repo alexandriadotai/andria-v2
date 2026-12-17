@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { COMPUTER_START_FAILED_ERROR } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
+import { COMPUTER_START_FAILED_ERROR } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   failurePausedRunErrors,
@@ -18,7 +18,7 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
   let db: ReturnType<typeof createDb>;
   let system: PrismaClient;
   let identity: { userId: string; spaceId: string; botId: string; threadId: string };
-  const address = `routine-failure-pause-${randomUUID()}@rakazo.test`;
+  const address = `routine-failure-pause-${randomUUID()}@alexandria.test`;
 
   beforeAll(async () => {
     db = createDb(url!);

@@ -1,10 +1,10 @@
+import { ChatMarkdown } from "@alexandria/chat-ui/web";
+import type { LoginFieldInput } from "@alexandria/contracts";
+import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@alexandria/contracts";
+import { siteHost } from "@alexandria/core";
+import { secretAnswerErrorText } from "@alexandria/i18n/vault";
+import { Button, FormActions, Input } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { LoginFieldInput } from "@rakazo/contracts";
-import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@rakazo/contracts";
-import { siteHost } from "@rakazo/core";
-import { secretAnswerErrorText } from "@rakazo/i18n/vault";
-import { Button, FormActions, Input } from "@rakazo/ui-web";
 import { useState } from "react";
 import { useEventListener } from "../../lib/use-event-listener";
 import { BuiCard } from "../ai/primitives";

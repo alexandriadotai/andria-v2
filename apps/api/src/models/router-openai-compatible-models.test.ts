@@ -1,14 +1,14 @@
-import { createRouterClient } from "@orpc/server";
-import * as adapters from "@rakazo/adapters";
+import * as adapters from "@alexandria/adapters";
 import {
   findConnectedModelCredential,
   listPiCatalog,
   modelCredentialDto,
   parseModelSecret,
   serializeModelSecret,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { createRouterClient } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import {
@@ -23,7 +23,7 @@ describe("OpenAI-compatible model probes", () => {
   const actor = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@alexandria.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const baseUrl = "https://127.0.0.1:8000/v1";
@@ -477,7 +477,7 @@ describe("OpenAI-compatible model probes", () => {
   });
 
   it("still rejects saved keys on public HTTP endpoints", async () => {
-    vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "1");
+    vi.stubEnv("ALEXANDRIA_OPENAI_COMPAT_ALLOW_PUBLIC", "1");
     try {
       const { client, fetch, load } = fixture();
       const baseUrl = "http://example.invalid/v1";
@@ -496,7 +496,7 @@ describe("openai-compatible enabled models", () => {
   const actor = {
     spaceId: "space-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@alexandria.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const compatible = "openai-compatible";

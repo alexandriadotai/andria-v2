@@ -29,7 +29,7 @@ const BUNDLES = {
   "web-startup": {
     label: "web startup (the JavaScript and CSS the app page loads before first paint, gzipped)",
     dist: "apps/web/dist",
-    build: "pnpm --filter @rakazo/web build",
+    build: "pnpm --filter @alexandria/web build",
     files: webStartupFiles,
     size: (bytes) => gzipSync(bytes).length,
     fix: "Load the new code lazily with a dynamic import(), so it leaves the startup set",

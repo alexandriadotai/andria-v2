@@ -1,6 +1,6 @@
+import type { CollectionField, CollectionRecord } from "@alexandria/contracts";
+import { Button } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { CollectionField, CollectionRecord } from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import {

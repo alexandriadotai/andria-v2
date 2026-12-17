@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { asSystem, createDb } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import { asSystem, createDb } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { startPostgres } from "../cli/postgres.js";
 import { startIosScreenshotBackend } from "../screenshots/ios-screenshot-backend.js";
 import { ensurePlan, ensureUser, rpc } from "../screenshots/ios-screenshot-seed.js";
@@ -32,7 +32,7 @@ const interrupted = new AbortController();
 process.once("SIGINT", () => interrupted.abort());
 process.once("SIGTERM", () => interrupted.abort());
 
-const dataDir = await mkdtemp(path.join(os.tmpdir(), "rakazo-mobile-perf-"));
+const dataDir = await mkdtemp(path.join(os.tmpdir(), "alexandria-mobile-perf-"));
 const stops: Array<[label: string, stop: () => Promise<unknown>]> = [
   ["remove the data directory", () => rm(dataDir, { recursive: true, force: true })],
 ];
@@ -103,7 +103,7 @@ async function seed(backend: Awaited<ReturnType<typeof startIosScreenshotBackend
       ...["Alpha", "Bravo", ...numbered("Same")].map((name) => ({ name, headers })),
       ...numbered("Other").map((name) => ({
         name,
-        headers: { ...headers, "x-rakazo-space-id": second.id },
+        headers: { ...headers, "x-alexandria-space-id": second.id },
       })),
     ];
     for (const chat of chats) {

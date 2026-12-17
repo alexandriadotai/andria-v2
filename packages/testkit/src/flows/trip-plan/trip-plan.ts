@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pollUntil } from "@rakazo/core";
+import { pollUntil } from "@alexandria/core";
 import type { Flow, FlowEvidence, TranscriptEntry } from "../flow.js";
 import { check, runCommand } from "../flow.js";
 

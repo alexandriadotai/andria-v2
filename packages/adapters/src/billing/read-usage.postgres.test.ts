@@ -5,7 +5,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { describe, expect, it } from "vitest";
 import { readUsage } from "./read-usage.js";
 

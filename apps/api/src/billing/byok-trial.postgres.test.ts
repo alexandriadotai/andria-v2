@@ -1,7 +1,12 @@
-import { BillingEmulator } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, billingAccountForOrganization, createDb, spaceHasModelAccess } from "@rakazo/db";
+import { BillingEmulator } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import {
+  asSystem,
+  billingAccountForOrganization,
+  createDb,
+  spaceHasModelAccess,
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createBillingService, TRIAL_DAYS } from "./billing.js";
 
@@ -14,7 +19,7 @@ dbTests("own-key trial", () => {
   const actor: Actor = {
     userId,
     spaceId,
-    email: `trial-${stamp}@rakazo.test`,
+    email: `trial-${stamp}@alexandria.test`,
     isDeploymentOwner: false,
   };
   const provider = new BillingEmulator({ modelCredits: true, namespace: `trial-${stamp}` });

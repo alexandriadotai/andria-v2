@@ -31,7 +31,7 @@ jobs:
         run: pnpm exec vitest run packages/adapters/src/providers/browser/docker/protected-browser-proxy.test.ts
       - name: Build sandboxed browser image
         run: |
-          docker build -t rakazo/protected-browser:base -f infra/sandboxes/protected-browser/Dockerfile .
+          docker build -t alexandria/protected-browser:base -f infra/sandboxes/protected-browser/Dockerfile .
           bash infra/sandboxes/protected-browser/seccomp-profile.sh > /tmp/browser-seccomp.json
       - name: Run the browser protocol test
         run: |
@@ -39,7 +39,7 @@ jobs:
             --security-opt no-new-privileges --security-opt seccomp=/tmp/browser-seccomp.json \
             --tmpfs /tmp:rw,nosuid,nodev,size=256m --env HOME=/tmp \
             --mount "type=bind,source=$PWD/infra/sandboxes/protected-browser/browser.test.mjs,target=/opt/protected-browser/browser.test.mjs,readonly" \
-            --entrypoint node rakazo/protected-browser:base --test browser.test.mjs
+            --entrypoint node alexandria/protected-browser:base --test browser.test.mjs
       - name: Sign in, resume and refuse private egress
         run: |
           fixture="$(mktemp -d)"
@@ -50,8 +50,8 @@ jobs:
           fingerprint="$(openssl x509 -in "$fixture/cert.pem" -pubkey -noout |
             openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64 -A)"
           # Trust only the generated fixture key in the test image.
-          docker build -t rakazo/protected-browser:smoke - <<DOCKERFILE
-          FROM rakazo/protected-browser:base
+          docker build -t alexandria/protected-browser:smoke - <<DOCKERFILE
+          FROM alexandria/protected-browser:base
           USER root
           RUN sed -i 's@--disable-quic@--ignore-certificate-errors-spki-list=$fingerprint", "--disable-quic@' egress.mjs
           USER pwuser

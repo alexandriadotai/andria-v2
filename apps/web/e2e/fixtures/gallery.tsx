@@ -1,9 +1,9 @@
+import type { MessageBlock, ThreadMessage } from "@alexandria/contracts";
+import { BOT_COLOR_LIST } from "@alexandria/contracts";
+import { instructionUpdateDiff } from "@alexandria/core";
+import type { GroupAvatarMember } from "@alexandria/ui-web";
+import { Button } from "@alexandria/ui-web";
 import { I18nProvider } from "@lingui/react";
-import type { MessageBlock, ThreadMessage } from "@rakazo/contracts";
-import { BOT_COLOR_LIST } from "@rakazo/contracts";
-import { instructionUpdateDiff } from "@rakazo/core";
-import type { GroupAvatarMember } from "@rakazo/ui-web";
-import { Button } from "@rakazo/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";

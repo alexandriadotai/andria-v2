@@ -1,4 +1,4 @@
-import { INBOUND_PAYLOAD_TAG, unescapePromptData } from "@rakazo/core";
+import { INBOUND_PAYLOAD_TAG, unescapePromptData } from "@alexandria/core";
 
 /** Levels of a payload read for text; deeper values are left out of the query. */
 const PAYLOAD_MAX_DEPTH = 32;

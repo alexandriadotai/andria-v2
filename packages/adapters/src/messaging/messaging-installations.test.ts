@@ -1,8 +1,8 @@
-import type { MessagingInstallProvider, SecretStore } from "@rakazo/adapter-kit";
-import { MessagingInstallRefusedError } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { IsolationError } from "@rakazo/db";
+import type { MessagingInstallProvider, SecretStore } from "@alexandria/adapter-kit";
+import { MessagingInstallRefusedError } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { IsolationError } from "@alexandria/db";
 import { expect, it, vi } from "vitest";
 import { fakeCleanupJobs } from "../secrets/secret-cleanup.test-support.js";
 import { MessagingInstallations } from "./messaging-installations.js";
@@ -146,7 +146,7 @@ it("rejects expired and forged state before contacting Slack", async () => {
   await expect(f.manager.complete(actor, state, "code")).rejects.toThrow("expired");
   expect(f.provider.exchange).not.toHaveBeenCalled();
 });
-it("does not let another Rakazo space claim an installed Slack workspace", async () => {
+it("does not let another Alexandria space claim an installed Slack workspace", async () => {
   const f = fixture();
   const state = await begin(f);
   f.setInstallation({

@@ -1,6 +1,6 @@
+import type { BillingStatus, PlanLimits, UsageBreakdownInput } from "@alexandria/contracts";
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { BillingStatus, PlanLimits, UsageBreakdownInput } from "@rakazo/contracts";
 import {
   captureScreenshot,
   chooseOption,
@@ -291,7 +291,7 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
     });
   });
   const stamp = Date.now();
-  await signup(page, `usage-limits-${stamp}@rakazo.test`, "password12", "Usage limits");
+  await signup(page, `usage-limits-${stamp}@alexandria.test`, "password12", "Usage limits");
   await completeOnboarding(page);
 
   await page.getByTestId("user-menu-trigger").click();
@@ -425,7 +425,7 @@ test("Usage adds up every Space, and breaks it down by Space once there are two"
     return route.fulfill({ json: { json: { ...breakdown, range: input.range } } });
   });
   const stamp = Date.now();
-  await signup(page, `usage-spaces-${stamp}@rakazo.test`, "password12", "Usage spaces");
+  await signup(page, `usage-spaces-${stamp}@alexandria.test`, "password12", "Usage spaces");
   await completeOnboarding(page);
   const work = await rpc<{ id: string }>(page, "spaces/create", { name: "Work" });
 

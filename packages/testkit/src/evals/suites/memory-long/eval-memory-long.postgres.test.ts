@@ -65,11 +65,11 @@ describe.skipIf(!databaseAvailable)("memory-long eval harness through Postgres",
         },
       ],
     });
-    const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-memory-long-eval-"));
+    const dataDir = await mkdtemp(path.join(tmpdir(), "alexandria-memory-long-eval-"));
     let evidence: Evidence | undefined;
     try {
-      const { createApp } = await import("@rakazo/api/app");
-      const { PiAgentRuntime } = await import("@rakazo/adapters");
+      const { createApp } = await import("@alexandria/api/app");
+      const { PiAgentRuntime } = await import("@alexandria/adapters");
       const result = await runTrial(
         {
           ...scenario,

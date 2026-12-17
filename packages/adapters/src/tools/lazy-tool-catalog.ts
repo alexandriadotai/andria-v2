@@ -3,7 +3,7 @@ import type {
   ConnectorEvent,
   ConnectorRoute,
   ConnectorTool,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import { z } from "zod";
 import { catalogIdForRoute } from "../approvals/approval-effect.js";
 import type { CatalogNameGroup } from "./lazy-tool-catalog.tool-definition.js";

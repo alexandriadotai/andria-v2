@@ -34,7 +34,7 @@ test("Slack Connect shows each bot's Space", async ({ page }, testInfo) => {
 
   const stamp = Date.now();
   const name = `Slack setup ${stamp}`;
-  await signup(page, `slack-bot-spaces-${stamp}@rakazo.test`, "password12", name);
+  await signup(page, `slack-bot-spaces-${stamp}@alexandria.test`, "password12", name);
   await completeOnboarding(page);
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();

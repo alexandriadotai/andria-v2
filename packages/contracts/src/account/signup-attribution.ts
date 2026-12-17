@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const SIGNUP_ATTRIBUTION_COOKIE = "rakazo_signup_attribution";
-export const SIGNUP_SURFACE_HEADER = "x-rakazo-signup-surface";
-export const ANALYTICS_VISITOR_COOKIE = "rakazo_analytics_visitor";
+export const SIGNUP_ATTRIBUTION_COOKIE = "alexandria_signup_attribution";
+export const SIGNUP_SURFACE_HEADER = "x-alexandria-signup-surface";
+export const ANALYTICS_VISITOR_COOKIE = "alexandria_analytics_visitor";
 /** Opaque anonymous visitor id from the marketing site (never an email or account id). */
 export const AnalyticsVisitorId = z
   .string()

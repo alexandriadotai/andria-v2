@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 import { z } from "zod";
 
 export const BROADCAST_TEAM_CHAT_REPLY = "broadcast_team_chat_reply";

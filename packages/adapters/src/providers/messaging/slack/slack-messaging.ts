@@ -1,14 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { replaceBareMentions } from "@chat-adapter/shared";
-import type { SlackAdapter } from "@chat-adapter/slack";
 import type {
   MessagingCapabilities,
   MessagingInboundMessage,
   MessagingOutbound,
-} from "@rakazo/adapter-kit";
-import type { ReplyPresentation } from "@rakazo/contracts";
-import { getLastThreadQuestion } from "@rakazo/core/visual-thread-state";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import type { ReplyPresentation } from "@alexandria/contracts";
+import { getLastThreadQuestion } from "@alexandria/core/visual-thread-state";
+import { bestEffort } from "@alexandria/logging";
+import { replaceBareMentions } from "@chat-adapter/shared";
+import type { SlackAdapter } from "@chat-adapter/slack";
 import type { Adapter } from "chat";
 import { convertEmojiPlaceholders } from "chat";
 import { lazyChatAdapter } from "../../../messaging/lazy-chat-adapter.js";

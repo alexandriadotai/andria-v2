@@ -1,4 +1,4 @@
-import { MemoryRevisionConflictError } from "@rakazo/adapter-kit";
+import { MemoryRevisionConflictError } from "@alexandria/adapter-kit";
 import {
   HistoryReadInputSchema,
   HistorySearchInputSchema,
@@ -6,8 +6,8 @@ import {
   MEMORY_ARCHIVE_PATH,
   MEMORY_INDEX_PATH,
   MEMORY_SUGGESTION_MAX_LENGTH,
-} from "@rakazo/contracts";
-import { escapePromptData, REDACTED_MARKER, redactedRanges, redactSecrets } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { escapePromptData, REDACTED_MARKER, redactedRanges, redactSecrets } from "@alexandria/core";
 import {
   canManageBotConversationMode,
   createMemorySuggestion,
@@ -15,8 +15,8 @@ import {
   isSpaceOwner,
   readHistory,
   searchHistory,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import { stampMemoryEntry, userMemoryDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";

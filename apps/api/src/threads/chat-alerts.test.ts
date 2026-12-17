@@ -1,6 +1,6 @@
+import type { Actor, ChatAlert } from "@alexandria/contracts";
+import { deferred, flush } from "@alexandria/core/test-async";
 import { createRouterClient } from "@orpc/server";
-import type { Actor, ChatAlert } from "@rakazo/contracts";
-import { deferred, flush } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -10,7 +10,7 @@ const unpausedSpace = { findUnique: async () => null };
 const actor: Actor = {
   spaceId: "space-1",
   userId: "user-1",
-  email: "user@rakazo.test",
+  email: "user@alexandria.test",
   isDeploymentOwner: true,
 };
 

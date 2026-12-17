@@ -1,5 +1,5 @@
-import type { MediaGenerationProvider } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
+import type { MediaGenerationProvider } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   hostedMediaPrice,

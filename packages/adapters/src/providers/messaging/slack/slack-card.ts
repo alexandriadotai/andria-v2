@@ -1,4 +1,4 @@
-import type { MessagingSendRequest } from "@rakazo/adapter-kit";
+import type { MessagingSendRequest } from "@alexandria/adapter-kit";
 
 type Card = NonNullable<MessagingSendRequest["card"]>;
 const links = {

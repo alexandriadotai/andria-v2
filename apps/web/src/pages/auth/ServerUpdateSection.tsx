@@ -1,7 +1,7 @@
+import { useTimeout } from "@alexandria/chat-ui/hooks";
+import type { ServerUpdateStatus } from "@alexandria/contracts";
+import { Button, SectionHeading } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { ServerUpdateStatus } from "@rakazo/contracts";
-import { Button, SectionHeading } from "@rakazo/ui-web";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ErrorNotice } from "../../components/ErrorNotice";

@@ -1,19 +1,17 @@
 # Desktop app
 
-The desktop app for Mac, Windows and Linux runs the same Rakazo as the web, and can also run
+The desktop app for Mac, Windows and Linux runs the same Alexandria as the web, and can also run
 everything on your own computer.
 
 ## Install
 
-Download it from [rakazo.com](https://rakazo.com). On Windows you can also install with
-`winget install Rakazo.Rakazo`, and on Linux from the Snap Store (the Linux AppImage needs FUSE 2).
+Use a desktop build supplied by your deployment operator.
 
 ## Choose a server
 
 The first time it opens, the app asks which server to use:
 
-- **Rakazo Cloud**: sign in to your rakazo.com account.
-- **This computer**: run your own Rakazo locally in Docker. If Docker isn't installed, the app offers
+- **This computer**: run your own Alexandria locally in Docker. If Docker isn't installed, the app offers
   the Docker Desktop download (Docker Engine on Linux) and carries on by itself once Docker is
   installed and open; if Docker is installed but stopped, the app opens it. Everything, including
   your bots' computers, then runs on your machine. It is yours alone: once you create your account,
@@ -21,10 +19,10 @@ The first time it opens, the app asks which server to use:
   To connect a phone on an always-on host, turn on **Phone access** in **Settings → Computers**
   and scan the pairing QR code from the mobile app
   ([details](./self-host-clients.md#desktop-this-computer-servers)).
-- **Existing instance**: connect to a Rakazo server you or your team already run. Enter its
+- **Existing instance**: connect to an Alexandria server you or your team already run. Enter its
   **Server address** and choose **Check connection**.
 
-To switch later, pick a previously used server in the app menu or use **Change Rakazo Server…**
+To switch later, pick a previously used server in the app menu or use **Change Alexandria Server…**
 (Cmd+Shift+K, or Ctrl+Shift+K on Windows and Linux). Each server keeps its own sign-in.
 
 > [!NOTE]
@@ -84,7 +82,7 @@ The app checks for updates and downloads them in the background. When one is rea
 ## Dictation
 
 On a Mac, dictation uses the Mac's own speech recognition, so it works without a
-[voice provider](./voice-and-calls.md). If you declined the permission prompt, allow Rakazo under
+[voice provider](./voice-and-calls.md). If you declined the permission prompt, allow Alexandria under
 **Speech Recognition** and **Microphone** in System Settings.
 
 ## Shortcuts
@@ -113,5 +111,5 @@ you are.
 - Typing anywhere outside a text field starts a message.
 
 The dock icon shows a badge count of unread chats. The tray icon also shows unread chats and
-includes **Quick Ask** to bring Rakazo forward and focus the composer. On macOS, the menu bar lists
+includes **Quick Ask** to bring Alexandria forward and focus the composer. On macOS, the menu bar lists
 up to five recently active bots and a **Settings…** (`⌘,`) item.

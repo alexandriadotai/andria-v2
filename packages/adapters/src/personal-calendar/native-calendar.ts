@@ -4,16 +4,16 @@ import type {
   CalendarOperation as Operation,
   NativeCalendarRequest as Request,
   CalendarResponse as Response,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   CalendarOperation,
   CalendarResponse,
   CalendarResults,
   calendarOperationSource,
   NATIVE_CALENDAR_WINDOW_MS,
-} from "@rakazo/contracts";
-import { deadlineSignal } from "@rakazo/core";
-import type { NativeCalendarRequest, PrismaClient, RunLease, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { deadlineSignal } from "@alexandria/core";
+import type { NativeCalendarRequest, PrismaClient, RunLease, ThreadEvents } from "@alexandria/db";
 import {
   assertRunCanWriteHistory,
   JsonColumnMismatchError,
@@ -21,7 +21,7 @@ import {
   readJsonColumn,
   reportJsonColumnOnce,
   runAsSystem,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { calendarWriteKey } from "./calendar-write-key.js";
 
 type Store = Pick<PrismaClient, "run" | "nativeCalendarRequest">;

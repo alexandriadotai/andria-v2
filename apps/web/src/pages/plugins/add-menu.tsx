@@ -1,6 +1,5 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { McpSourcePreset } from "@rakazo/contracts";
-import { addMenuPresets } from "@rakazo/core";
+import type { McpSourcePreset } from "@alexandria/contracts";
+import { addMenuPresets } from "@alexandria/core";
 import {
   Button,
   DropdownMenu,
@@ -8,7 +7,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Plus } from "lucide-react";
 import type { SourceKind } from "./source-form";
 

@@ -1,14 +1,14 @@
-import type { SnapshotTreeEntry } from "@boatdev/sdk";
-import type { ComputerFileEntry } from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
+import type { ComputerFileEntry } from "@alexandria/adapter-kit";
+import { SandboxFileTooLargeError } from "@alexandria/adapter-kit";
 import {
   anySignal,
   cancelResponseBody,
   deadlineSignal,
   ResponseTooLargeError,
   readResponseWithin,
-} from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
+import type { SnapshotTreeEntry } from "@boatdev/sdk";
 import { normalizeWorkspacePath } from "../../../computers/screens/computer-support.js";
 import type { BoatSandboxSdk } from "./boat-client.js";
 import { BoatApiError } from "./boat-errors.js";

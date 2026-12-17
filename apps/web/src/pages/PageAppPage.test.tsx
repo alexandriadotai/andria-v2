@@ -17,8 +17,8 @@ vi.mock("../lib/pages/pages", () => ({
 vi.mock("../lib/pages/page-state", () => ({
   usePageStateSaver: () => ({ save: () => undefined, failed: false }),
 }));
-vi.mock("@rakazo/core", async (original) => ({
-  ...(await original<typeof import("@rakazo/core")>()),
+vi.mock("@alexandria/core", async (original) => ({
+  ...(await original<typeof import("@alexandria/core")>()),
   followStream: () => () => undefined,
 }));
 const read = vi.hoisted(() => ({ fails: false }));
@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   document.head.innerHTML =
     '<link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
-  document.title = "Rakazo";
+  document.title = "Alexandria";
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -80,7 +80,7 @@ async function open(path: string) {
   await vi.waitFor(() => expect(document.title).toBe("Trip plan"));
 }
 
-it("installs as the page itself, and gives Rakazo its manifest back on leaving", async () => {
+it("installs as the page itself, and gives Alexandria its manifest back on leaving", async () => {
   await open("/page/p1?space=s1");
   const manifest = document.head.querySelector('link[rel="manifest"]');
   expect(manifest?.getAttribute("href")).toBe("/api/v1/pages/p1/app.webmanifest?space=s1");
@@ -94,7 +94,7 @@ it("installs as the page itself, and gives Rakazo its manifest back on leaving",
   act(() => root.unmount());
   expect(manifest?.getAttribute("href")).toBe("/site.webmanifest");
   expect(manifest?.hasAttribute("crossorigin")).toBe(false);
-  expect(document.title).toBe("Rakazo");
+  expect(document.title).toBe("Alexandria");
 });
 
 it("offers Install once the browser can install the page", async () => {

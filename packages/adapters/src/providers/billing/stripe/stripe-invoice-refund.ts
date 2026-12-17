@@ -1,5 +1,5 @@
-import type { BillingInvoiceRefund } from "@rakazo/adapter-kit";
-import { ClientError } from "@rakazo/core";
+import type { BillingInvoiceRefund } from "@alexandria/adapter-kit";
+import { ClientError } from "@alexandria/core";
 import { z } from "zod";
 
 const invoiceSchema = z.object({
@@ -34,7 +34,7 @@ const refundSchema = z.object({
   metadata: z.record(z.string(), z.string()).nullish(),
 });
 /** Marks the refunds this sends, so a repeat never mistakes someone else's refund for its own. */
-const REFUND_MARK = "rakazo_operator_refund";
+const REFUND_MARK = "alexandria_operator_refund";
 
 type StripeInvoiceApi = {
   request(method: "GET" | "POST", path: string, params?: Record<string, unknown>): Promise<unknown>;

@@ -1,4 +1,4 @@
-import type { AgentRunModel, AgentRuntime } from "@rakazo/adapter-kit";
+import type { AgentRunModel, AgentRuntime } from "@alexandria/adapter-kit";
 import { describe, expect, it } from "vitest";
 import {
   AnswerQualityVerdictSchema,

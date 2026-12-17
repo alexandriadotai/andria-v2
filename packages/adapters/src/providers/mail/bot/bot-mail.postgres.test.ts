@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, bootstrapUserSpace, createDb, runAsTenant } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
+import { asSystem, bootstrapUserSpace, createDb, runAsTenant } from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BotMailProvider, resolveInboundThread } from "./index.js";
 

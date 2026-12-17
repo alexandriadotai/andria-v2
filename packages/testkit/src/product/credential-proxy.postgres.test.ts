@@ -3,11 +3,15 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import { EncryptedSecretStore, FakeSandboxProvider, ScriptedAgentRuntime } from "@rakazo/adapters";
-import type { createApp } from "@rakazo/api/app";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import { runAsSystem } from "@rakazo/db";
+import type { AgentRuntimeEvent } from "@alexandria/adapter-kit";
+import {
+  EncryptedSecretStore,
+  FakeSandboxProvider,
+  ScriptedAgentRuntime,
+} from "@alexandria/adapters";
+import type { createApp } from "@alexandria/api/app";
+import { resolveEncryptionKey } from "@alexandria/core/node/secrets-guard";
+import { runAsSystem } from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
 import { asSystem } from "../system-db.js";
@@ -62,8 +66,8 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
     // Read once, when the executor is built.
     process.env.CREDENTIAL_PROXY_PROVIDER = "onecli";
     process.env.CREDENTIAL_PROXY_BASE_URL = `http://127.0.0.1:${port}`;
-    dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-credential-proxy-"));
-    const { createApp } = await import("@rakazo/api/app");
+    dataDir = mkdtempSync(path.join(tmpdir(), "alexandria-credential-proxy-"));
+    const { createApp } = await import("@alexandria/api/app");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
@@ -142,7 +146,7 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
         expect.objectContaining({ argv: ["sh", "-c", expect.stringMatching(/^test -s /)] }),
       ]);
       const commands = requests.filter((request) =>
-        request.argv.includes("rakazo-background-launch"),
+        request.argv.includes("alexandria-background-launch"),
       );
       expect(commands).toHaveLength(2);
       for (const command of commands) {
@@ -190,7 +194,7 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
       body: JSON.stringify({
-        email: `credential-proxy-${label}-${stamp}@rakazo.test`,
+        email: `credential-proxy-${label}-${stamp}@alexandria.test`,
         password: "password12",
         name: "Owner",
       }),

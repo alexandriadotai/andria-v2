@@ -1,4 +1,4 @@
-import type { SecretCleanup } from "@rakazo/adapters";
+import type { SecretCleanup } from "@alexandria/adapters";
 import {
   adminDeploymentModel,
   assertModelProviderAllowed,
@@ -11,11 +11,11 @@ import {
   recordSecretCleanup,
   savedSecretIn,
   verifyCatalogProviderApiKey,
-} from "@rakazo/adapters";
-import type { Actor, DeploymentModelSettings, DeploymentModelUpdate } from "@rakazo/contracts";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { Prisma, recordSecurityEvent, runAsSystem, withTransactionRetry } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor, DeploymentModelSettings, DeploymentModelUpdate } from "@alexandria/contracts";
+import { canonicalPiProviderId } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { Prisma, recordSecurityEvent, runAsSystem, withTransactionRetry } from "@alexandria/db";
 import { requireAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 import { modelConnectionErrorMessage } from "./model-credentials.js";

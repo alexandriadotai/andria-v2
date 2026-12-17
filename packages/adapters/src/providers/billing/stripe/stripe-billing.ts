@@ -10,22 +10,22 @@ import type {
   BillingProvider,
   BillingSubscriptionSnapshot,
   BillingSubscriptionStatus,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   BillingCheckoutCompletedError,
   BillingCustomerNotFoundError,
   BillingNoMonthlyCreditsError,
   BillingPaymentNotCompletedError,
-} from "@rakazo/adapter-kit";
-import type { BillingCancellationReason, ByokTier } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import type { BillingCancellationReason, ByokTier } from "@alexandria/contracts";
 import {
   BILLING_CANCELLATION_REASONS,
   BYOK_TIERS,
   ByokTierSchema,
   HeldCreditAmountSchema,
   ModelCreditRequestAmountSchema,
-} from "@rakazo/contracts";
-import { readBoundedJsonResponse } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { readBoundedJsonResponse } from "@alexandria/core";
 import { z } from "zod";
 import { stripeInvoiceRefund } from "./stripe-invoice-refund.js";
 
@@ -252,9 +252,9 @@ export class StripeBillingProvider implements BillingProvider {
             ? {
                 quantity: 1,
                 price: await this.recurringPrice(
-                  `rakazo_monthly_credits_${input.amountCents}`,
+                  `alexandria_monthly_credits_${input.amountCents}`,
                   input.amountCents,
-                  "Rakazo monthly model credits",
+                  "Alexandria monthly model credits",
                 ),
               }
             : {
@@ -262,7 +262,7 @@ export class StripeBillingProvider implements BillingProvider {
                 price_data: {
                   currency: "usd",
                   unit_amount: input.amountCents,
-                  product_data: { name: "Rakazo model credits" },
+                  product_data: { name: "Alexandria model credits" },
                 },
               },
         ],
@@ -295,9 +295,9 @@ export class StripeBillingProvider implements BillingProvider {
         {
           id: item.id,
           price: await this.recurringPrice(
-            `rakazo_monthly_credits_${amountCents}`,
+            `alexandria_monthly_credits_${amountCents}`,
             amountCents,
-            "Rakazo monthly model credits",
+            "Alexandria monthly model credits",
           ),
           quantity: 1,
         },
@@ -400,8 +400,8 @@ export class StripeBillingProvider implements BillingProvider {
         : `${BYOK_PRICE_KEY_PREFIX}${tier}_${period}_${amountCents}`,
       amountCents,
       tier === "standard"
-        ? "Rakazo own-key plan"
-        : `Rakazo own-key plan (${BYOK_TIERS[tier].name})`,
+        ? "Alexandria own-key plan"
+        : `Alexandria own-key plan (${BYOK_TIERS[tier].name})`,
       interval,
     );
   }
@@ -858,7 +858,7 @@ export class StripeBillingProvider implements BillingProvider {
         description: "Referral reward",
         metadata: { [BALANCE_REFERENCE_METADATA]: referenceId },
       },
-      `rakazo-balance-${referenceId}`,
+      `alexandria-balance-${referenceId}`,
     );
   }
 
@@ -1230,10 +1230,10 @@ export function stripeBillingConfigFromEnv(env: {
   };
 }
 
-const BYOK_PLAN_METADATA = "rakazo_plan";
-const BALANCE_REFERENCE_METADATA = "rakazo_reference";
+const BYOK_PLAN_METADATA = "alexandria_plan";
+const BALANCE_REFERENCE_METADATA = "alexandria_reference";
 
-const BYOK_PRICE_KEY_PREFIX = "rakazo_byok_";
+const BYOK_PRICE_KEY_PREFIX = "alexandria_byok_";
 
 /** The tier named in an own-key price's lookup key; Standard's keys name none. */
 export function byokTierOf(lookupKey: string | null | undefined): ByokTier {

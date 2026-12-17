@@ -1,4 +1,4 @@
-import { escapePromptData, INBOUND_PAYLOAD_TAG } from "@rakazo/core";
+import { escapePromptData, INBOUND_PAYLOAD_TAG } from "@alexandria/core";
 
 /** Fence inbound delivery JSON as untrusted data so agents do not treat it as instructions. */
 export function formatUntrustedDeliveryPayload(label: string, payload: unknown): string {

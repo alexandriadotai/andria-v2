@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 
 /** The cookie that lets the desktop app's own window create accounts on the server it runs. */
-export const LOCAL_SIGNUP_COOKIE = "rakazo_local_signup";
+export const LOCAL_SIGNUP_COOKIE = "alexandria_local_signup";
 
 /**
  * What that cookie holds: derived from the private stack token, so a copy sent to another local

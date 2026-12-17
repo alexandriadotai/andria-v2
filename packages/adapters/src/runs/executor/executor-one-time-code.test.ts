@@ -1,5 +1,5 @@
-import type { ComputerRef } from "@rakazo/adapter-kit";
-import { runCodeKind } from "@rakazo/db";
+import type { ComputerRef } from "@alexandria/adapter-kit";
+import { runCodeKind } from "@alexandria/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeRunCode } from "../../secrets/bot-secrets.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";

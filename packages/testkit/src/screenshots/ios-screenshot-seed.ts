@@ -1,4 +1,4 @@
-import type { createDb } from "@rakazo/db";
+import type { createDb } from "@alexandria/db";
 import { sessionCookieHeader } from "../index.js";
 
 export type CompleteCheckout = (customerId: string) => void;
@@ -39,7 +39,7 @@ export async function ensureUser(apiUrl: string, email: string, password: string
     headers: {
       authorization: `Bearer ${session.token}`,
       cookie: session.cookie,
-      origin: "rakazo://",
+      origin: "alexandria://",
     },
   };
 }
@@ -51,7 +51,7 @@ async function postAuth(
 ) {
   const response = await fetch(`${apiUrl}/api/auth/${action}/email`, {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "rakazo://" },
+    headers: { "content-type": "application/json", origin: "alexandria://" },
     body: JSON.stringify(body),
   });
   const text = await response.text();

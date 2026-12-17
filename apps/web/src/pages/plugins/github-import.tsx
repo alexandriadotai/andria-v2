@@ -1,6 +1,6 @@
+import { BUILD_A_PLUGIN_DOCS_URL } from "@alexandria/core";
+import { Button, Field, FieldDescription, FieldLabel, Input } from "@alexandria/ui-web";
 import { Trans } from "@lingui/react/macro";
-import { BUILD_A_PLUGIN_DOCS_URL } from "@rakazo/core";
-import { Button, Field, FieldDescription, FieldLabel, Input } from "@rakazo/ui-web";
 import type { PluginSelection } from "../../components/integrations/plugin-marketplace";
 import { ViewTitle } from "./parts";
 

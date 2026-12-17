@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { Actor, McpDeviceFlow, McpSourcePreset } from "@rakazo/contracts";
-import { ClientError, deadlineSignal } from "@rakazo/core";
-import { openAesGcm, sealAesGcm } from "@rakazo/core/node/aes-gcm";
-import { bestEffort } from "@rakazo/logging";
+import type { Actor, McpDeviceFlow, McpSourcePreset } from "@alexandria/contracts";
+import { ClientError, deadlineSignal } from "@alexandria/core";
+import { openAesGcm, sealAesGcm } from "@alexandria/core/node/aes-gcm";
+import { bestEffort } from "@alexandria/logging";
 import { z } from "zod";
 
 const DEVICE_FLOW_TIMEOUT_MS = 15_000;

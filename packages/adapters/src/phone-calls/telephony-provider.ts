@@ -1,4 +1,4 @@
-import type { TelephonyProvider } from "@rakazo/adapter-kit";
+import type { TelephonyProvider } from "@alexandria/adapter-kit";
 import { inboundOrigin } from "../ingress/ingress-factory.js";
 import type { PhoneCallServiceDeps } from "./phone-call-service.js";
 import { PhoneCallService } from "./phone-call-service.js";

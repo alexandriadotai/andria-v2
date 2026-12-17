@@ -10,7 +10,7 @@ import type {
   RemoteDiskMount,
   RemoteDiskProvider,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   RemoteDiskHomeRecord,
@@ -261,7 +261,7 @@ afterEach(async () => {
 });
 
 async function setupStore() {
-  const root = await mkdtemp(path.join(tmpdir(), "rakazo-remote-disk-sbx-"));
+  const root = await mkdtemp(path.join(tmpdir(), "alexandria-remote-disk-sbx-"));
   tempDirs.push(root);
   const disk = new StubRemoteDisk();
   const records = new StubRecords();

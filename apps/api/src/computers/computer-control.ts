@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { ORPCError } from "@orpc/server";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import type { ComputerExecutionLease } from "@rakazo/adapters";
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import type { ComputerExecutionLease } from "@alexandria/adapters";
 import {
   acquireComputerExecutionLease,
   anotherPersonHoldsControl,
@@ -23,11 +22,16 @@ import {
   scheduleComputerControlExpiry,
   scheduleComputerSleep,
   screenLeaseIdForRun,
-} from "@rakazo/adapters";
-import type { Actor, ComputerStatus } from "@rakazo/contracts";
-import { COMPUTER_CONTROL_ALREADY_HELD } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, RELEASED_CONTROL, stoppedComputer } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor, ComputerStatus } from "@alexandria/contracts";
+import { COMPUTER_CONTROL_ALREADY_HELD } from "@alexandria/contracts";
+import {
+  ACTIVE_RUN_STATUSES,
+  ClientError,
+  RELEASED_CONTROL,
+  stoppedComputer,
+} from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import {
   createRepos,
   IsolationError,
@@ -35,8 +39,9 @@ import {
   recordComputerRunEnd,
   runsOnComputer,
   spaceIsShared,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
+import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "../router.js";
 import { computerContext } from "../routes/shared.js";
 import { resolveComputerWork, toComputerStatus } from "./computer-status.js";

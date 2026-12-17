@@ -15,14 +15,14 @@ describe("workspaceCwd", () => {
   const root = "/home/user/rakazo-home";
 
   it("maps empty, '.', '/', the root and home aliases to the root", () => {
-    for (const cwd of [undefined, "", ".", "/", root, "/home/rakazo", "/home/user"]) {
+    for (const cwd of [undefined, "", ".", "/", root, "/home/alexandria", "/home/user"]) {
       expect(workspaceCwd(root, cwd, ["/home/user"])).toBe(root);
     }
   });
 
   it("keeps paths inside the root, a home alias or the bot-visible home", () => {
     expect(workspaceCwd(root, `${root}/notes/a`, ["/home/user"])).toBe(`${root}/notes/a`);
-    expect(workspaceCwd(root, "/home/rakazo/notes", ["/home/user"])).toBe(`${root}/notes`);
+    expect(workspaceCwd(root, "/home/alexandria/notes", ["/home/user"])).toBe(`${root}/notes`);
     expect(workspaceCwd(root, "/home/user/notes", ["/home/user"])).toBe(`${root}/notes`);
     expect(workspaceCwd(root, "notes/a")).toBe(`${root}/notes/a`);
     expect(workspaceCwd(root, "/etc")).toBe(`${root}/etc`);
@@ -32,7 +32,7 @@ describe("workspaceCwd", () => {
     for (const cwd of [
       `${root}/../etc`,
       `${root}/notes/../../..`,
-      "/home/rakazo/../etc",
+      "/home/alexandria/../etc",
       "/home/user/../../etc",
       "../etc",
       "notes/./../..",
@@ -133,32 +133,34 @@ describe("Team Computer bot folders", () => {
     expect(displayBotWorkspacePath("team", "bot-1", "~/bots", "bots/bot-1")).toBe("bots/bot-1");
   });
 
-  it("treats a leading /home/rakazo as the workspace root", () => {
-    expect(resolveBotWorkspacePath("team", "bot-1", "/home/rakazo")).toBe("");
-    expect(resolveBotWorkspacePath("team", "bot-1", "/home/rakazo/notes/x.md")).toBe("notes/x.md");
-    expect(resolveBotWorkspacePath("team", "bot-1", String.raw`\home\rakazo\notes\x.md`)).toBe(
+  it("treats a leading /home/alexandria as the workspace root", () => {
+    expect(resolveBotWorkspacePath("team", "bot-1", "/home/alexandria")).toBe("");
+    expect(resolveBotWorkspacePath("team", "bot-1", "/home/alexandria/notes/x.md")).toBe(
       "notes/x.md",
     );
-    expect(resolveBotWorkspacePath("team", "bot-1", "/home/rakazo/shared/brief.md")).toBe(
+    expect(resolveBotWorkspacePath("team", "bot-1", String.raw`\home\alexandria\notes\x.md`)).toBe(
+      "notes/x.md",
+    );
+    expect(resolveBotWorkspacePath("team", "bot-1", "/home/alexandria/shared/brief.md")).toBe(
       "shared/brief.md",
     );
-    expect(resolveBotWorkspacePath("dedicated", "bot-1", "/home/rakazo/notes/x.md")).toBe(
+    expect(resolveBotWorkspacePath("dedicated", "bot-1", "/home/alexandria/notes/x.md")).toBe(
       "/notes/x.md",
     );
-    expect(resolveBotWorkspacePath("dedicated", "bot-1", "/home/rakazo")).toBe("/");
-    expect(resolveBotWorkspacePath("dedicated", "bot-1", String.raw`\home\rakazo\notes\x.md`)).toBe(
-      String.raw`\notes\x.md`,
+    expect(resolveBotWorkspacePath("dedicated", "bot-1", "/home/alexandria")).toBe("/");
+    expect(
+      resolveBotWorkspacePath("dedicated", "bot-1", String.raw`\home\alexandria\notes\x.md`),
+    ).toBe(String.raw`\notes\x.md`);
+    expect(resolveBotWorkspacePath("team", "bot-1", "/home/alexandriatest/file.txt")).toBe(
+      "home/alexandriatest/file.txt",
     );
-    expect(resolveBotWorkspacePath("team", "bot-1", "/home/rakazotest/file.txt")).toBe(
-      "home/rakazotest/file.txt",
-    );
-    expect(() => resolveBotWorkspacePath("team", "bot-1", "/home/rakazo/../x")).toThrow(
+    expect(() => resolveBotWorkspacePath("team", "bot-1", "/home/alexandria/../x")).toThrow(
       "Path escapes the computer workspace",
     );
   });
 
-  it("keeps root paths for a listing requested under /home/rakazo", () => {
-    expect(displayBotWorkspacePath("team", "bot-1", "/home/rakazo/bots", "bots/bot-1")).toBe(
+  it("keeps root paths for a listing requested under /home/alexandria", () => {
+    expect(displayBotWorkspacePath("team", "bot-1", "/home/alexandria/bots", "bots/bot-1")).toBe(
       "bots/bot-1",
     );
   });

@@ -1,7 +1,6 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { Collection, CollectionViewType } from "@rakazo/contracts";
-import { CALENDAR_COLLECTION_KIND } from "@rakazo/contracts";
-import { followStream } from "@rakazo/core";
+import type { Collection, CollectionViewType } from "@alexandria/contracts";
+import { CALENDAR_COLLECTION_KIND } from "@alexandria/contracts";
+import { followStream } from "@alexandria/core";
 import {
   Button,
   buttonVariants,
@@ -23,7 +22,8 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Calendar as CalendarIcon,
@@ -60,7 +60,7 @@ import {
   RecordDetailSheet,
 } from "./collection-dialogs";
 
-const LAST_COLLECTION_STORAGE_PREFIX = "rakazo:collections:last:";
+const LAST_COLLECTION_STORAGE_PREFIX = "alexandria:collections:last:";
 
 function lastCollectionStorageKey(userId: string | null, spaceId: string): string {
   return `${LAST_COLLECTION_STORAGE_PREFIX}${userId ?? ""}:${spaceId}`;

@@ -1,8 +1,8 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
-import type * as DbModule from "@rakazo/db";
-import type { PrismaClient } from "@rakazo/db";
-import { loadRunTurnState, retireIntroTurnCheckpoint } from "@rakazo/db";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
+import { toolEffectIdempotencyKey } from "@alexandria/core/node/approval-effect-key";
+import type * as DbModule from "@alexandria/db";
+import type { PrismaClient } from "@alexandria/db";
+import { loadRunTurnState, retireIntroTurnCheckpoint } from "@alexandria/db";
 import { expect, it, vi } from "vitest";
 import { namedAgentTools } from "../../runtime/pi/tools/pi-runtime-tools.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
@@ -15,7 +15,7 @@ import {
 } from "./run-context.js";
 
 const saved = vi.hoisted(() => ({ blob: "" }));
-vi.mock("@rakazo/db", async (importOriginal) => ({
+vi.mock("@alexandria/db", async (importOriginal) => ({
   ...(await importOriginal<typeof DbModule>()),
   saveRunTurnCheckpoint: async (...args: unknown[]) => {
     saved.blob = String(args[4]);

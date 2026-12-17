@@ -3,7 +3,7 @@ import type {
   ConnectionCatalogItem,
   McpSourcePreset,
   MessageBlock,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { sliceWellFormed } from "../primitives/utf8.js";
 import { connectionLabelFrom } from "./connection-catalog.js";
 import { featuredConnectorProvidersMatch } from "./featured-connectors.js";

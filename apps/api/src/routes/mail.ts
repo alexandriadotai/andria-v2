@@ -1,7 +1,7 @@
-import type { MailProvider } from "@rakazo/adapter-kit";
-import { BotMailProvider } from "@rakazo/adapters";
-import { ClientError } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import type { MailProvider } from "@alexandria/adapter-kit";
+import { BotMailProvider } from "@alexandria/adapters";
+import { ClientError } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import type { RouterContext } from "./context.js";
 
 export function mailRoutes(ctx: RouterContext) {

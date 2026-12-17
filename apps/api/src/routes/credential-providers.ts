@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { StoredCatalog, StoredConnection } from "@rakazo/adapters";
+import type { StoredCatalog, StoredConnection } from "@alexandria/adapters";
 import {
   canonicalProviderOrigin,
   catalogKind,
@@ -24,22 +24,22 @@ import {
   refreshProviderLogins,
   saveConnection,
   storeBotSecret,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import type {
   Actor,
   CredentialProviderConnection,
   ExternalLoginReference,
   ProviderLogin,
   SettingsScope,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   BotSecretAuth,
   CREDENTIAL_PROVIDER_LIMIT,
   encodeExternalLoginReference,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { recordSecurityEvent } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { recordSecurityEvent } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { RouterContext } from "./context.js";
 

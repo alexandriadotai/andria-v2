@@ -1,10 +1,10 @@
-import type { RealtimeFanout } from "@rakazo/adapter-kit";
+import type { RealtimeFanout } from "@alexandria/adapter-kit";
 import {
   isPendingTakeoverComputer,
   messagingChannelId,
   RELEASED_CONTROL,
   takeoverComputerSettledState,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import { draftRecordingsOfLeaseInTransaction } from "../bots/teaching-recordings.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { THREAD_LOCK_TRANSACTION_OPTIONS } from "../database/transaction-retry.js";

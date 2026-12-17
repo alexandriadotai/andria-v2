@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import type {
   Actor,
   AgentImportPlan,
@@ -7,13 +6,13 @@ import type {
   ConnectionCatalogItem,
   CreateRoutineInput as CreateRoutineInputType,
   MessageBlock,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   BOT_TEMPLATE_CHANGED,
   BOT_TEMPLATE_IMPORT_KEY_PREFIX,
   CreateRoutineInput,
   SHARED_BOT_TEMPLATE_PREFIX,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   appConnectCard,
   BOT_TEMPLATES,
@@ -21,8 +20,9 @@ import {
   buildSkillMd,
   findBotTemplate,
   renameSkillMd,
-} from "@rakazo/core";
-import { availableInSpace, Prisma, runAsSystemInTransaction } from "@rakazo/db";
+} from "@alexandria/core";
+import { availableInSpace, Prisma, runAsSystemInTransaction } from "@alexandria/db";
+import { ORPCError } from "@orpc/server";
 import type { AgentImportServices, Built } from "./agent-import.js";
 import { savedTimeZone, writeImportedBot } from "./agent-import.js";
 import { requestDigest } from "./agent-import-digest.js";

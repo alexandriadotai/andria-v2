@@ -3,9 +3,9 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AdapterContext, ComputerRef, ProcessEvent } from "@rakazo/adapter-kit";
-import { SandboxUnavailableError } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
+import type { AdapterContext, ComputerRef, ProcessEvent } from "@alexandria/adapter-kit";
+import { SandboxUnavailableError } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExecComputer } from "../../../computers/sandbox/exec-computer.js";
 import {
@@ -46,7 +46,7 @@ async function collect(events: AsyncIterable<ProcessEvent>) {
 
 describe("AppleContainerSandboxProvider", () => {
   it("exposes page tools and sends saved login fills to the screen helper on stdin", async () => {
-    const { provider, calls } = fakeCli({ "rakazo-1": { botId: "bot-a" } });
+    const { provider, calls } = fakeCli({ "alexandria-1": { botId: "bot-a" } });
     const browser = new ComputerBrowserProvider({ sandbox: provider });
     expect(browser.describe().capabilities.page).toBe(true);
 
@@ -60,18 +60,18 @@ describe("AppleContainerSandboxProvider", () => {
         field: "password",
       } as const,
     ];
-    await expect(browser.act(ref("rakazo-1"), { actions }, context)).resolves.toMatchObject({
+    await expect(browser.act(ref("alexandria-1"), { actions }, context)).resolves.toMatchObject({
       ok: true,
       completed: 1,
     });
 
     const helper = calls().find(({ argv }) =>
-      argv.some((arg) => arg.includes("/usr/local/bin/rakazo-page-browser act")),
+      argv.some((arg) => arg.includes("/usr/local/bin/alexandria-page-browser act")),
     );
     expect(helper?.argv).toContain("--interactive");
     expect(helper?.argv).not.toContain("--tty");
     expect(helper?.argv.at(-1)).toContain(
-      "DISPLAY=:20 RAKAZO_CDP_PORT=9241 HOME='/home/rakazo' RAKAZO_BROWSER_ARGS_STDIN=1",
+      "DISPLAY=:20 ALEXANDRIA_CDP_PORT=9241 HOME='/home/alexandria' ALEXANDRIA_BROWSER_ARGS_STDIN=1",
     );
     expect(helper?.argv.at(-1)).not.toContain(password);
     expect(helper?.stdin).toBe(`${JSON.stringify({ command: "act", actions })}\n`);
@@ -79,18 +79,18 @@ describe("AppleContainerSandboxProvider", () => {
 
   it("starts the image command as the image user without privilege escalation", () => {
     const args = new AppleContainerSandboxProvider({ computerImage: "computer:test" }).runArgs(
-      "rakazo-1",
+      "alexandria-1",
       "bot-a",
     );
     expect(args.slice(0, 8)).toEqual([
       "run",
       "--detach",
       "--name",
-      "rakazo-1",
+      "alexandria-1",
       "--network",
-      "rakazo-1",
+      "alexandria-1",
       "--label",
-      "rakazo.bot-id=bot-a",
+      "alexandria.bot-id=bot-a",
     ]);
     expect(args.slice(args.indexOf("--cap-drop"), args.indexOf("--cap-drop") + 4)).toEqual([
       "--cap-drop",
@@ -111,7 +111,7 @@ describe("AppleContainerSandboxProvider", () => {
       "/usr/bin/env",
       "-u",
       "LD_PRELOAD",
-      "/usr/local/bin/rakazo-computer",
+      "/usr/local/bin/alexandria-computer",
     ]);
   });
 
@@ -178,7 +178,7 @@ describe("AppleContainerSandboxProvider", () => {
       "list",
       "table",
       "inet",
-      "rakazo",
+      "alexandria",
     ]);
   });
 
@@ -219,22 +219,22 @@ describe("AppleContainerSandboxProvider", () => {
       "list",
       "table",
       "inet",
-      "rakazo",
+      "alexandria",
     ]);
     expect(fake.vms()[name]).toBeTruthy();
 
     const denied = spawnSync(
       fake.cli,
-      ["exec", "--uid", "0", "--gid", "0", "--workdir", "/home/rakazo", name, "nft", "-f", "-"],
+      ["exec", "--uid", "0", "--gid", "0", "--workdir", "/home/alexandria", name, "nft", "-f", "-"],
       { encoding: "utf8" },
     );
     expect(denied.status).toBe(13);
-    expect(denied.stderr).toContain("failed to change directory to '/home/rakazo'");
+    expect(denied.stderr).toContain("failed to change directory to '/home/alexandria'");
     expect(denied.stderr).toContain('Code=13 "Permission denied"');
 
     const inherited = spawnSync(
       fake.cli,
-      ["exec", "--uid", "0", "--gid", "0", name, "nft", "list", "table", "inet", "rakazo"],
+      ["exec", "--uid", "0", "--gid", "0", name, "nft", "list", "table", "inet", "alexandria"],
       { encoding: "utf8" },
     );
     expect(inherited.status).toBe(13);
@@ -242,7 +242,7 @@ describe("AppleContainerSandboxProvider", () => {
 
     const imageUser = spawnSync(
       fake.cli,
-      ["exec", "--uid", "1000", "--workdir", "/home/rakazo", name, "true"],
+      ["exec", "--uid", "1000", "--workdir", "/home/alexandria", name, "true"],
       { encoding: "utf8" },
     );
     expect(imageUser.status).not.toBe(13);
@@ -268,11 +268,11 @@ describe("AppleContainerSandboxProvider", () => {
 
   it("removes the VM when a root exec cannot change directory", async () => {
     const chdirDenied =
-      "Error: failed to change directory to '/home/rakazo' ... Code=13 \"Permission denied\"";
+      "Error: failed to change directory to '/home/alexandria' ... Code=13 \"Permission denied\"";
     const fake = fakeCli({}, false, {}, { rootStartError: chdirDenied });
     const provision = fake.provider.provision({ botId: "bot-a", homePath: "/unused" }, context);
     await expect(provision).rejects.toThrow(
-      /could not lock down its network: Error: failed to change directory to '\/home\/rakazo'/,
+      /could not lock down its network: Error: failed to change directory to '\/home\/alexandria'/,
     );
     await expect(provision).rejects.not.toThrow(/needs a computer image with nft/);
     const name = fake.calls().find((call) => call.argv[0] === "run")!.argv[3];
@@ -309,50 +309,61 @@ describe("AppleContainerSandboxProvider", () => {
   );
 
   it("re-applies the firewall when reusing a running VM of the same bot", async () => {
-    const fake = fakeCli({ "rakazo-old": { botId: "bot-a" } });
+    const fake = fakeCli({ "alexandria-old": { botId: "bot-a" } });
     const computer = await fake.provider.provision(
-      { botId: "bot-a", homePath: "/unused", providerKind: "local-vm", providerRef: "rakazo-old" },
+      {
+        botId: "bot-a",
+        homePath: "/unused",
+        providerKind: "local-vm",
+        providerRef: "alexandria-old",
+      },
       context,
     );
-    expect(computer).toMatchObject({ providerRef: "rakazo-old", fresh: false });
+    expect(computer).toMatchObject({ providerRef: "alexandria-old", fresh: false });
     expect(firewallCalls(fake.calls())).toHaveLength(2);
     expect(fake.calls().some((call) => call.argv[0] === "run")).toBe(false);
   });
 
   it("removes nothing when it cannot tell who owns a VM", async () => {
     const fake = fakeCli();
-    await expect(fake.provider.stop(ref("rakazo-unreadable"))).rejects.toThrow(/inspect failed/);
+    await expect(fake.provider.stop(ref("alexandria-unreadable"))).rejects.toThrow(
+      /inspect failed/,
+    );
     expect(fake.calls().some((call) => call.argv[0] === "rm")).toBe(false);
   });
 
   it("refuses a VM that belongs to another bot", async () => {
-    const fake = fakeCli({ "rakazo-other": { botId: "bot-b" } });
+    const fake = fakeCli({ "alexandria-other": { botId: "bot-b" } });
     await expect(
       fake.provider.provision(
         {
           botId: "bot-a",
           homePath: "/unused",
           providerKind: "local-vm",
-          providerRef: "rakazo-other",
+          providerRef: "alexandria-other",
         },
         context,
       ),
     ).rejects.toThrow(/belongs to another bot/);
-    await expect(fake.provider.stop(ref("rakazo-other"))).rejects.toThrow(/another bot/);
-    expect(Object.keys(fake.vms())).toEqual(["rakazo-other"]);
+    await expect(fake.provider.stop(ref("alexandria-other"))).rejects.toThrow(/another bot/);
+    expect(Object.keys(fake.vms())).toEqual(["alexandria-other"]);
   });
 
   it("removes VMs an earlier start left for the same bot only", async () => {
     const fake = fakeCli({
-      "rakazo-orphan": { botId: "bot-a", state: "stopped" },
-      "rakazo-other": { botId: "bot-b" },
+      "alexandria-orphan": { botId: "bot-a", state: "stopped" },
+      "alexandria-other": { botId: "bot-b" },
     });
     const computer = await fake.provider.provision(
       { botId: "bot-a", homePath: "/unused" },
       context,
     );
-    expect(Object.keys(fake.vms()).sort()).toEqual([computer.providerRef, "rakazo-other"].sort());
-    expect(fake.calls().map((call) => call.argv.join(" "))).toContain("network rm rakazo-orphan");
+    expect(Object.keys(fake.vms()).sort()).toEqual(
+      [computer.providerRef, "alexandria-other"].sort(),
+    );
+    expect(fake.calls().map((call) => call.argv.join(" "))).toContain(
+      "network rm alexandria-orphan",
+    );
   });
 
   it("fails closed and removes the VM and network when the image has no nft", async () => {
@@ -366,14 +377,14 @@ describe("AppleContainerSandboxProvider", () => {
   });
 
   it("removes a reused VM whose firewall cannot be applied", async () => {
-    const fake = fakeCli({ "rakazo-old": { botId: "bot-a" } }, true);
+    const fake = fakeCli({ "alexandria-old": { botId: "bot-a" } }, true);
     await expect(
       fake.provider.provision(
         {
           botId: "bot-a",
           homePath: "/unused",
           providerKind: "local-vm",
-          providerRef: "rakazo-old",
+          providerRef: "alexandria-old",
         },
         context,
       ),
@@ -382,9 +393,9 @@ describe("AppleContainerSandboxProvider", () => {
   });
 
   it("streams output and the exit code, and passes stdin", async () => {
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } });
+    const fake = fakeCli({ "alexandria-1": { botId: "bot-a" } });
     const events = await collect(
-      fake.provider.execute(ref("rakazo-1"), { argv: ["printf", "hello"] }, context),
+      fake.provider.execute(ref("alexandria-1"), { argv: ["printf", "hello"] }, context),
     );
     expect(events).toEqual([
       { type: "stdout", data: "out:hello" },
@@ -400,17 +411,17 @@ describe("AppleContainerSandboxProvider", () => {
       "--gid",
       "1000",
       "--workdir",
-      "/home/rakazo",
+      "/home/alexandria",
     ]);
-    expect(exec.slice(exec.indexOf("rakazo-1"), exec.indexOf("rakazo-1") + 4)).toEqual([
-      "rakazo-1",
+    expect(exec.slice(exec.indexOf("alexandria-1"), exec.indexOf("alexandria-1") + 4)).toEqual([
+      "alexandria-1",
       "setpriv",
       "--no-new-privs",
       "--",
     ]);
 
     await fake.provider.writeFile(
-      ref("rakazo-1"),
+      ref("alexandria-1"),
       { path: "notes.txt", content: new TextEncoder().encode("secret notes") },
       context,
     );
@@ -418,7 +429,7 @@ describe("AppleContainerSandboxProvider", () => {
   });
 
   it("pauses the container pipe while the reader is behind", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "rakazo-exec-pressure-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "alexandria-exec-pressure-"));
     const countPath = path.join(dir, "count");
     const cli = path.join(dir, "container");
     const chunkBytes = 1024 * 1024;
@@ -484,11 +495,11 @@ write();
   });
 
   it("ends an aborted command with exit 130", async () => {
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } });
+    const fake = fakeCli({ "alexandria-1": { botId: "bot-a" } });
     const controller = new AbortController();
     const running = collect(
       fake.provider.execute(
-        ref("rakazo-1"),
+        ref("alexandria-1"),
         { argv: ["sleep", "30"] },
         { ...context, signal: controller.signal },
       ),
@@ -499,23 +510,23 @@ write();
 
   it("refuses a file over a read's size limit by type and returns one at the limit", async () => {
     const content = new TextEncoder().encode("portable");
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } }, false, {
-      "/home/rakazo/notes/result.txt": content,
+    const fake = fakeCli({ "alexandria-1": { botId: "bot-a" } }, false, {
+      "/home/alexandria/notes/result.txt": content,
     });
-    await assertSandboxReadLimit(fake.provider, ref("rakazo-1"), context, {
+    await assertSandboxReadLimit(fake.provider, ref("alexandria-1"), context, {
       path: "notes/result.txt",
       content,
     });
   });
 
   it("removes the VM and its network when stopped", async () => {
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } });
-    await fake.provider.stop(ref("rakazo-1"));
+    const fake = fakeCli({ "alexandria-1": { botId: "bot-a" } });
+    await fake.provider.stop(ref("alexandria-1"));
     expect(fake.vms()).toEqual({});
     expect(fake.calls().map((call) => call.argv.join(" "))).toEqual(
-      expect.arrayContaining(["rm --force rakazo-1", "network rm rakazo-1"]),
+      expect.arrayContaining(["rm --force alexandria-1", "network rm alexandria-1"]),
     );
-    expect(await fake.provider.isRunning(ref("rakazo-1"), context)).toBe(false);
+    expect(await fake.provider.isRunning(ref("alexandria-1"), context)).toBe(false);
   });
 });
 

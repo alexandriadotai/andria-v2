@@ -1,12 +1,12 @@
-import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { ComputerStatus } from "@rakazo/contracts";
+import { useTimeout } from "@alexandria/chat-ui/hooks";
+import type { ComputerStatus } from "@alexandria/contracts";
 import {
   abortableDelay,
   createScreenReconnects,
   screenProbeUrl,
   waitForScreenPage,
-} from "@rakazo/core";
+} from "@alexandria/core";
+import { useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComputerScreenResult } from "../../../lib/computers/computer-screen";
@@ -232,15 +232,15 @@ export function useComputerState({
       if (event.source !== screenFrame.contentWindow) return;
       const message = screenFrameMessage(event.data);
       if (!message) return;
-      if (message.rakazoScreen !== "loading" && message.rakazoScreen !== "connecting") {
+      if (message.alexandriaScreen !== "loading" && message.alexandriaScreen !== "connecting") {
         setHeldScreen(null);
       }
       if (screenFrameStarted(message)) screenFrameReported.current = true;
-      if (message.rakazoScreen === "connected") screenConnected = true;
-      else if (message.rakazoScreen === "failed" || message.rakazoScreen === "disconnected")
+      if (message.alexandriaScreen === "connected") screenConnected = true;
+      else if (message.alexandriaScreen === "failed" || message.alexandriaScreen === "disconnected")
         screenConnected = false;
       const singleUse = Boolean(screen.singleUseSignIn);
-      if (singleUse && message.rakazoScreen === "connected") {
+      if (singleUse && message.alexandriaScreen === "connected") {
         // The screen page can rejoin by itself, and a fresh read would end that session again.
         clearTimeout(reconnect);
         // A reconnected screen releases a retry it kept queued; a read already out holds
@@ -249,13 +249,14 @@ export function useComputerState({
         liveSingleUseUrl.current = screenUrl;
       }
       if (
-        message.rakazoScreen === "connected" &&
+        message.alexandriaScreen === "connected" &&
         screenRefocus.current.connected(document.activeElement, screenFrame, document.body)
       ) {
         screenFrame.focus();
-        screenFrame.contentWindow?.postMessage({ rakazoScreenFocus: true }, "*");
+        screenFrame.contentWindow?.postMessage({ alexandriaScreenFocus: true }, "*");
       }
-      const ended = message.rakazoScreen === "failed" || message.rakazoScreen === "disconnected";
+      const ended =
+        message.alexandriaScreen === "failed" || message.alexandriaScreen === "disconnected";
       if (singleUse && ended) {
         // The sign-in works once, so a dropped session, such as one another viewer took over,
         // comes back only through a fresh read; remounting would replay the spent sign-in.
@@ -263,7 +264,7 @@ export function useComputerState({
         liveSingleUseUrl.current = null;
         if (
           document.visibilityState === "visible" &&
-          screenReconnect().report(message.rakazoScreen) === "reconnect"
+          screenReconnect().report(message.alexandriaScreen) === "reconnect"
         ) {
           if (reconnectPending) return;
           reconnectPending = true;
@@ -312,7 +313,7 @@ export function useComputerState({
         setScreenLoadError(screenFrameError(message, fallback));
         return;
       }
-      if (screenReconnect().report(message.rakazoScreen) === "reconnect") {
+      if (screenReconnect().report(message.alexandriaScreen) === "reconnect") {
         if (reconnectPending) return;
         reconnectPending = true;
         screenRefocus.current.dropped(document.activeElement === screenFrame);

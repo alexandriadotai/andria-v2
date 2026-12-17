@@ -1,9 +1,9 @@
-import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@rakazo/adapter-kit";
-import { historyCompactJob } from "@rakazo/adapter-kit";
-import { blocksToAgentHistoryText, botMessageContext, sliceWellFormed } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { recordUsage, runAsTenant, storedMessageBlocks } from "@rakazo/db";
-import { getLogger, unwrapJobPayload } from "@rakazo/logging";
+import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@alexandria/adapter-kit";
+import { historyCompactJob } from "@alexandria/adapter-kit";
+import { blocksToAgentHistoryText, botMessageContext, sliceWellFormed } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { recordUsage, runAsTenant, storedMessageBlocks } from "@alexandria/db";
+import { getLogger, unwrapJobPayload } from "@alexandria/logging";
 import type {
   ConfiguredMemoryProvider,
   MemoryProviderResolver,

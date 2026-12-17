@@ -18,7 +18,7 @@
 | `ENCRYPTION_KEY`           | `openssl rand -hex 32` | 加密静态存储的凭据                                   |
 | `SCREEN_PROXY_SECRET`      | `openssl rand -hex 32` | 签名短期的 `/novnc/*` 屏幕能力                       |
 | `SANDBOX_SUPERVISOR_TOKEN` | `openssl rand -hex 32` | API 与沙箱监督服务之间的认证                         |
-| `RAKAZO_UPDATER_TOKEN`     | `openssl rand -hex 32` | 专用更新器凭据；启用更新器 profile 前不会使用        |
+| `ALEXANDRIA_UPDATER_TOKEN` | `openssl rand -hex 32` | 专用更新器凭据；启用更新器 profile 前不会使用        |
 
 再次运行会**保留**现有 `.env`（不会轮换密钥）；只在旧 `.env` 缺少 `POSTGRES_APP_PASSWORD` 时追加。空的必需变量仍会在 Compose 校验时立即失败（`${VAR:?Set … in .env}`）。
 
@@ -31,7 +31,7 @@ openssl rand -hex 32   # BETTER_AUTH_SECRET、ENCRYPTION_KEY、SCREEN_PROXY_SECR
 
 源码检出版本的 `.env.example` 也要求 `POSTGRES_PASSWORD` 和 `POSTGRES_APP_PASSWORD`（同样是 `openssl rand -hex 16` 格式），用于 `infra/compose/docker-compose.yml`。使用可选 `docker-compose.postgres-host.yml` 叠加层时，请把它们放入宿主机侧的 `DATABASE_MIGRATION_URL` 和 `DATABASE_URL`。密码必须可安全放入 URI：Compose 会像镜像栈一样把它插值进 `DATABASE_URL`。`openssl rand` 生成的十六进制是安全的；`@ : / ? # %` 等字符不安全。
 
-已有的源码检出版本 `pgdata` 卷会保留首次初始化时的用户、密码和数据库（常见为旧的硬编码 `rakazo` / `rakazo`）。请把这些值保留在 `.env` 中，或用 `ALTER ROLE` / 重命名就地修改。只有在已有备份（或数据可丢弃）之后才应重建卷；`docker compose down -v` 会删除所有 Postgres 状态。
+已有的源码检出版本 `pgdata` 卷会保留首次初始化时的用户、密码和数据库（常见为旧的硬编码 `alexandria` / `alexandria`）。请把这些值保留在 `.env` 中，或用 `ALTER ROLE` / 重命名就地修改。只有在已有备份（或数据可丢弃）之后才应重建卷；`docker compose down -v` 会删除所有 Postgres 状态。
 
 源码检出版本的 `.env.example` 注释要求 64 位十六进制的 `ENCRYPTION_KEY`；已发布镜像安装器通过 `openssl rand -hex 32` 生成 32 字节（64 个十六进制字符）。无论采用哪种方式，都请使用足够长的独立随机值。不要在多个变量之间复用同一个字符串。
 
@@ -43,7 +43,7 @@ openssl rand -hex 32   # BETTER_AUTH_SECRET、ENCRYPTION_KEY、SCREEN_PROXY_SECR
 - `ENCRYPTION_KEY`
 - `SCREEN_PROXY_SECRET`
 - `SANDBOX_SUPERVISOR_TOKEN`
-- `RAKAZO_UPDATER_TOKEN`（仅在启用更新器时；至少 32 字符，且不同于上面四个）
+- `ALEXANDRIA_UPDATER_TOKEN`（仅在启用更新器时；至少 32 字符，且不同于上面四个）
 
 凭据已经存储后再轮换 `ENCRYPTION_KEY`，旧密文会变得不可读。除非有意清除加密数据，请为现有部署保留原始密钥。
 
@@ -58,7 +58,7 @@ openssl rand -hex 32   # BETTER_AUTH_SECRET、ENCRYPTION_KEY、SCREEN_PROXY_SECR
 | 变量                                                                      | 需要的场景                                                                                |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `OPENROUTER_API_KEY`                                                      | 部署级 OpenRouter 模型                                                                    |
-| `TYPESAFE_API_KEY`                                                        | 可选 TypeSafe Jev Auto Review 校验器（`RAKAZO_AUTO_REVIEW_PROVIDER=jev`）                 |
+| `TYPESAFE_API_KEY`                                                        | 可选 TypeSafe Jev Auto Review 校验器（`ALEXANDRIA_AUTO_REVIEW_PROVIDER=jev`）             |
 | `COMPOSIO_API_KEY`                                                        | Composio 托管目录                                                                         |
 | `DIGITALOCEAN_ACTION_GATEWAY_TOKEN`                                       | DigitalOcean Action Gateway 托管目录                                                      |
 | `E2B_API_KEY` / `DAYTONA_API_KEY` / `BOAT_API_KEY` / `DIGITALOCEAN_TOKEN` | `SANDBOX_PROVIDER` 不是 `docker` 时的远程计算机                                           |

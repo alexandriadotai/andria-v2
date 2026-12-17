@@ -1,7 +1,7 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@rakazo/core";
-import { personalOrManagedOrganizationItemIn } from "@rakazo/db";
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
+import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@alexandria/core";
+import { personalOrManagedOrganizationItemIn } from "@alexandria/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toHistory } from "../../runtime/pi/pi-runtime-history.js";
 import { createRunExecutor } from "./executor.js";
@@ -288,7 +288,7 @@ describe("message authors in the prompt", () => {
     expect(toHistory(request.history, request.prompt, request.sourceMessageId)).toContainEqual(
       expect.objectContaining({
         role: "user",
-        rakazoMessageId: "current",
+        alexandriaMessageId: "current",
         content: "Book the table",
       }),
     );

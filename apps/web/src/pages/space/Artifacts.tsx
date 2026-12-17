@@ -1,17 +1,15 @@
-import { t } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { Artifact, Bot } from "@rakazo/contracts";
-import { artifactPreviewKind } from "@rakazo/contracts";
-import type { ArtifactDateFilter } from "@rakazo/core";
+import { ChatMarkdown } from "@alexandria/chat-ui/web";
+import type { Artifact, Bot } from "@alexandria/contracts";
+import { artifactPreviewKind } from "@alexandria/contracts";
+import type { ArtifactDateFilter } from "@alexandria/core";
 import {
   artifactTypeLabel,
   firstDayOfWeek,
   localCalendarDay,
   matchesArtifactDateFilter,
   matchesArtifactQuery,
-} from "@rakazo/core";
-import { writeSaved } from "@rakazo/core/query";
+} from "@alexandria/core";
+import { writeSaved } from "@alexandria/core/query";
 import {
   BotAvatar,
   Button,
@@ -34,7 +32,9 @@ import {
   Spinner,
   ToggleGroup,
   ToggleGroupItem,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { t } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -84,7 +84,7 @@ import {
 
 type ViewMode = "grid" | "list";
 const viewModePreference = createStoredPreference<ViewMode>({
-  key: "rakazo:artifacts-view-mode",
+  key: "alexandria:artifacts-view-mode",
   parse: (raw) => (raw === "list" ? "list" : "grid"),
   serialize: (mode) => mode,
 });

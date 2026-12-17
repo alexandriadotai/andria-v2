@@ -1,6 +1,6 @@
+import type { MessageBlock, PhoneCallLine } from "@alexandria/contracts";
+import { transcriptTime } from "@alexandria/core";
 import { t } from "@lingui/core/macro";
-import type { MessageBlock, PhoneCallLine } from "@rakazo/contracts";
-import { transcriptTime } from "@rakazo/core";
 
 export type PhoneCallBlock = Extract<MessageBlock, { kind: "phone_call" }>;
 

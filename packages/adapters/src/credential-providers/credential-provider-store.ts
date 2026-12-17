@@ -1,11 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { ProviderCatalogItem } from "@rakazo/contracts";
-import { ProviderCatalogItem as CatalogItemSchema, ProviderConnectionId } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { HeldLease, PrismaClient } from "@rakazo/db";
-import { assertLeaseHeld } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { SecretStore } from "@alexandria/adapter-kit";
+import type { ProviderCatalogItem } from "@alexandria/contracts";
+import {
+  ProviderCatalogItem as CatalogItemSchema,
+  ProviderConnectionId,
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { HeldLease, PrismaClient } from "@alexandria/db";
+import { assertLeaseHeld } from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { z } from "zod";
 import { decodeBase64Url } from "./external-credentials.js";
 

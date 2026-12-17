@@ -1,8 +1,8 @@
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import { storedRoutinesStartedBy } from "@rakazo/adapters";
-import { INBOUND_ROUTINE_MAX } from "@rakazo/core";
-import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
-import { spacePaused } from "@rakazo/db";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import { storedRoutinesStartedBy } from "@alexandria/adapters";
+import { INBOUND_ROUTINE_MAX } from "@alexandria/core";
+import { hasValidBearerToken } from "@alexandria/core/node/secrets-guard";
+import { spacePaused } from "@alexandria/db";
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";

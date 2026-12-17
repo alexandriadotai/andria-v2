@@ -1,5 +1,4 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
+import { useTimeout } from "@alexandria/chat-ui/hooks";
 import type {
   ExternalConversation,
   MessagingAgentConnection,
@@ -7,7 +6,7 @@ import type {
   MessagingInstallationSummary,
   MessagingInstallationsStatus,
   MessagingStatus,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   abortableDelay,
   createMessagingLinkGuard,
@@ -16,8 +15,8 @@ import {
   messagingChatApps,
   messagingLinkUrl,
   messagingRequests,
-} from "@rakazo/core";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
+} from "@alexandria/core";
+import { fetchFresh, writeSaved } from "@alexandria/core/query";
 import {
   Button,
   buttonVariants,
@@ -33,7 +32,8 @@ import {
   DropdownMenuTrigger,
   SectionHeading,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";

@@ -1,10 +1,10 @@
+import type { MemoryDocument } from "@alexandria/contracts";
+import { isDeletableMemoryDocument } from "@alexandria/contracts/bot-memory";
+import { fetchFresh, writeSaved } from "@alexandria/core/query";
+import { Button, FormActions, SectionHeading, Skeleton, Textarea } from "@alexandria/ui-web";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@alexandria/ui-web/components/ui/tooltip";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import type { MemoryDocument } from "@rakazo/contracts";
-import { isDeletableMemoryDocument } from "@rakazo/contracts/bot-memory";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
-import { Button, FormActions, SectionHeading, Skeleton, Textarea } from "@rakazo/ui-web";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rakazo/ui-web/components/ui/tooltip";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";

@@ -3,10 +3,15 @@ import type {
   MessagingCapabilities,
   MessagingPlatformDescriptor,
   MessagingSurface,
-} from "@rakazo/adapter-kit";
-import { BOT_MESSAGE_MAX_HOPS, containsSecret, deadlineSignal, redactSecrets } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import {
+  BOT_MESSAGE_MAX_HOPS,
+  containsSecret,
+  deadlineSignal,
+  redactSecrets,
+} from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "../../runs/tools/run-tool-gate.js";
 import { MessagingSendError } from "../chat-sdk-surface.js";

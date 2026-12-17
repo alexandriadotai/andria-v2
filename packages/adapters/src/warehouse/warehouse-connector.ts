@@ -1,5 +1,5 @@
-import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
-import { bestEffort } from "@rakazo/logging";
+import type { AdapterContext, ConnectorTool } from "@alexandria/adapter-kit";
+import { bestEffort } from "@alexandria/logging";
 import { withAllowedConnections } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 export function asNumber(v: unknown): number {

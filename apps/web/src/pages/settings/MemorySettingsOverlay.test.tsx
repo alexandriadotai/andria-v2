@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { MemoryProviderDescriptor, SpaceMemoryConfig } from "@rakazo/contracts";
-import { flush } from "@rakazo/core/test-async";
+import type { MemoryProviderDescriptor, SpaceMemoryConfig } from "@alexandria/contracts";
+import { flush } from "@alexandria/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -32,7 +32,7 @@ vi.mock("./SharedNotesSettings", () => ({
   SpaceSharedNotesPage: () => null,
 }));
 
-import type { SettingsScope } from "@rakazo/contracts";
+import type { SettingsScope } from "@alexandria/contracts";
 import { MemoryProviderSettings } from "./MemorySettingsOverlay";
 
 const providers: MemoryProviderDescriptor[] = [

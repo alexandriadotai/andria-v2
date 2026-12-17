@@ -1,15 +1,15 @@
-import type { ArtifactStore } from "@rakazo/adapter-kit";
-import { createAdapterContext } from "@rakazo/adapter-kit";
-import { ImageMarkupError, renderImageMarkup } from "@rakazo/adapters";
-import type { Actor, ImageMark } from "@rakazo/contracts";
+import type { ArtifactStore } from "@alexandria/adapter-kit";
+import { createAdapterContext } from "@alexandria/adapter-kit";
+import { ImageMarkupError, renderImageMarkup } from "@alexandria/adapters";
+import type { Actor, ImageMark } from "@alexandria/contracts";
 import {
   ARTIFACT_NAME_MAX_LENGTH,
   attachmentMaxCount,
   isAttachmentImageMimeType,
-} from "@rakazo/contracts";
-import { attachmentExtensionForMimeType, ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { ChatMovedError } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { attachmentExtensionForMimeType, ClientError } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { ChatMovedError } from "@alexandria/db";
 import {
   createdArtifact,
   findClientArtifact,

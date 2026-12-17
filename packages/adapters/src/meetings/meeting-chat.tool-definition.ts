@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 import { z } from "zod";
 
 export const READ_MEETING_TRANSCRIPT = "read_meeting_transcript";

@@ -1,6 +1,6 @@
 # Linq messaging runbook
 
-Rakazo integrates Linq texting (`linq`: iMessage, RCS, and SMS) as a deployment-owned messaging provider. Both the API process (webhook intake and immediate replies) and the worker process (durable outbox retries) share the same encrypted configuration row in `integration_provider_configs`.
+Alexandria integrates Linq texting (`linq`: iMessage, RCS, and SMS) as a deployment-owned messaging provider. Both the API process (webhook intake and immediate replies) and the worker process (durable outbox retries) share the same encrypted configuration row in `integration_provider_configs`.
 
 ## Stage 1: Linq texting (`linq`)
 
@@ -20,7 +20,7 @@ Subscribe to:
 - `message.read`
 - `message.failed`
 
-Verify that Linq sends Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`) signed with the `whsec_...` signing secret stored in Rakazo.
+Verify that Linq sends Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`) signed with the `whsec_...` signing secret stored in Alexandria.
 
 ### Configure with encrypted deployment settings (recommended)
 
@@ -75,11 +75,11 @@ What happens while `linq` is paused:
 
 ### Rotating credentials or signing secrets
 
-Run `admin.js messaging set linq` with the new JSON payload. Rakazo encrypts the new payload into `integration_provider_configs`, invalidates the cached configuration, and cleans up the previous secret reference automatically.
+Run `admin.js messaging set linq` with the new JSON payload. Alexandria encrypts the new payload into `integration_provider_configs`, invalidates the cached configuration, and cleans up the previous secret reference automatically.
 
 ### Outage replay and retention recovery
 
-- If Rakazo returns `5xx` during an outage, Linq retries webhook delivery with exponential backoff. Rakazo deduplicates inbound turns by Linq message ID (`clientNonce`), so replayed deliveries never duplicate turns.
+- If Alexandria returns `5xx` during an outage, Linq retries webhook delivery with exponential backoff. Alexandria deduplicates inbound turns by Linq message ID (`clientNonce`), so replayed deliveries never duplicate turns.
 - If a webhook fails after Linq's retry window expires, recover missed events using Linq's webhook event replay/listing endpoints within Linq's retention window; re-delivering signed `message.received` or status webhooks to `/api/v1/messaging/webhook/linq` is safe and idempotent.
 - Outbound sends carry a deterministic `idempotency_key` derived from the outbox row ID, so retrying a send whose HTTP response was lost does not double-text the user.
 - API acceptance (`accepted`) is tracked separately from handset delivery (`sent`, `delivered`, `read`, `failed`) in `messaging_outbound` and `messaging_delivery_receipts`.
@@ -114,7 +114,7 @@ General-purpose AI assistants on the WhatsApp Business API are restricted by Met
 - **Brazil (`BR`)**
 - **Türkiye (`TR`)**
 
-Rakazo enforces eligibility on both inbound webhooks and outbound sends/retries:
+Alexandria enforces eligibility on both inbound webhooks and outbound sends/retries:
 
 - `allowedMarkets` is required and only accepts `"EEA"`, `"BR"`, `"TR"`, or individual EEA ISO-2 codes (for example `["FR", "DE", "BR"]`). Unpermitted countries are rejected at configuration time.
 - Only customers with `customer_kind === "phone_number"` are accepted; `username_identifier` and unknown kinds are rejected before linking or turn intake.
@@ -123,8 +123,8 @@ Rakazo enforces eligibility on both inbound webhooks and outbound sends/retries:
 ### 24-hour customer service window
 
 - Free-form replies are only sent within 24 hours of the customer's latest inbound message (`lastInboundAt`, advanced monotonically from provider message timestamps so delayed replays or status callbacks never reopen an expired window).
-- Replies queued after the 24-hour window closes are marked permanently failed without calling Linq; the assistant's answer remains available inside Rakazo, and the customer can reopen the window by sending a new WhatsApp message.
-- If Linq refuses a send with HTTP `422` (`error.code = 2036`, `outside_customer_window`), Rakazo classifies it as permanent and stops retrying.
+- Replies queued after the 24-hour window closes are marked permanently failed without calling Linq; the assistant's answer remains available inside Alexandria, and the customer can reopen the window by sending a new WhatsApp message.
+- If Linq refuses a send with HTTP `422` (`error.code = 2036`, `outside_customer_window`), Alexandria classifies it as permanent and stops retrying.
 
 ### Configure with encrypted deployment settings
 
@@ -158,5 +158,5 @@ rm -f linq-whatsapp-config.json
 
 ### Signing secret rotation and independent rollback
 
-- During webhook secret rotation, set `signingSecret` to the new secret and `previousSigningSecret` to the outgoing secret. Rakazo verifies Standard Webhooks signatures against both until you remove `previousSigningSecret`.
+- During webhook secret rotation, set `signingSecret` to the new secret and `previousSigningSecret` to the outgoing secret. Alexandria verifies Standard Webhooks signatures against both until you remove `previousSigningSecret`.
 - Pausing `linq-whatsapp` (`node apps/api/dist/cli/admin.js messaging pause linq-whatsapp`) toggles the encrypted deployment connection row, stopping WhatsApp intake (`404`) and holding pending WhatsApp sends while leaving `linq` texting completely operational on the same phone number. On an environment-only setup without a saved deployment row, unset the `LINQ_WHATSAPP_*` variables and restart (or save a paused deployment row with `"enabled": false` via `admin.js messaging set linq-whatsapp`, which overrides the environment fallback).

@@ -267,34 +267,34 @@ importers:
       '@orpc/server':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)(crossws@0.3.5)(ws@8.23.1)
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../../packages/adapter-kit
-      '@rakazo/adapters':
+      '@alexandria/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
-      '@rakazo/auth':
+      '@alexandria/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@rakazo/memory':
+      '@alexandria/memory':
         specifier: workspace:*
         version: link:../../packages/memory
-      '@rakazo/page-kit':
+      '@alexandria/page-kit':
         specifier: workspace:*
         version: link:../../packages/page-kit
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
       fflate:
@@ -325,10 +325,10 @@ importers:
 
   apps/cli:
     dependencies:
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
@@ -380,34 +380,34 @@ importers:
       '@orpc/tanstack-query':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)(@orpc/client@1.16.2(@opentelemetry/api@1.10.0))(@tanstack/query-core@5.107.1)
-      '@rakazo/adapters':
+      '@alexandria/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
-      '@rakazo/chat-ui':
+      '@alexandria/chat-ui':
         specifier: workspace:*
         version: link:../../packages/chat-ui
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@rakazo/i18n':
+      '@alexandria/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@rakazo/page-kit':
+      '@alexandria/page-kit':
         specifier: workspace:*
         version: link:../../packages/page-kit
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
-      '@rakazo/ui-web':
+      '@alexandria/ui-web':
         specifier: workspace:*
         version: link:../../packages/ui-web
       '@rolldown/plugin-babel':
@@ -471,7 +471,7 @@ importers:
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
-      '@rakazo/api':
+      '@alexandria/api':
         specifier: workspace:*
         version: link:../api
       '@types/babel__core':
@@ -498,28 +498,28 @@ importers:
 
   apps/worker:
     dependencies:
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../../packages/adapter-kit
-      '@rakazo/adapters':
+      '@alexandria/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
-      '@rakazo/auth':
+      '@alexandria/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@rakazo/memory':
+      '@alexandria/memory':
         specifier: workspace:*
         version: link:../../packages/memory
     devDependencies:
@@ -541,10 +541,10 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.24)
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../../../packages/core
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../../../packages/logging
       dockerode:
@@ -575,13 +575,13 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.24)
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../../packages/logging
       hono:
@@ -603,7 +603,7 @@ importers:
 
   packages/adapter-kit:
     dependencies:
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
       zod:
@@ -730,22 +730,22 @@ importers:
       '@photon-ai/chat-adapter-imessage':
         specifier: 3.2.0
         version: 3.2.0(chat@4.44.0(supports-color@8.1.1)(zod@4.6.7))(supports-color@8.1.1)(typescript@7.0.2)(zod@4.6.7)
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../db
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../logging
-      '@rakazo/page-kit':
+      '@alexandria/page-kit':
         specifier: workspace:*
         version: link:../page-kit
       '@stripe/link-sdk':
@@ -878,22 +878,22 @@ importers:
       '@better-auth/scim':
         specifier: 1.7.30
         version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.8)(kysely@0.29.5)(nanostores@1.4.2))(@better-auth/utils@0.5.2)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(mysql2@3.24.4(@types/node@24.19.2))(pg@8.23.1)(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../db
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../logging
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       better-auth:
@@ -924,19 +924,19 @@ importers:
 
   packages/chat-ui:
     dependencies:
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../logging
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
-      '@rakazo/ui-web':
+      '@alexandria/ui-web':
         specifier: workspace:*
         version: link:../ui-web
       katex:
@@ -1025,10 +1025,10 @@ importers:
       '@observablehq/plot':
         specifier: 0.6.19
         version: 0.6.19
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       '@tanstack/query-core':
@@ -1095,16 +1095,16 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2)
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../logging
       dotenv:
@@ -1135,10 +1135,10 @@ importers:
       '@lingui/core':
         specifier: 6.12.0
         version: 6.12.0(@babel/core@7.29.13(supports-color@8.1.1))
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -1173,14 +1173,14 @@ importers:
 
   packages/memory:
     dependencies:
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../db
     devDependencies:
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -1192,13 +1192,13 @@ importers:
 
   packages/page-kit:
     dependencies:
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       esbuild:
@@ -1244,25 +1244,25 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.7)
-      '@rakazo/adapter-kit':
+      '@alexandria/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@rakazo/adapters':
+      '@alexandria/adapters':
         specifier: workspace:*
         version: link:../adapters
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/db':
+      '@alexandria/db':
         specifier: workspace:*
         version: link:../db
-      '@rakazo/logging':
+      '@alexandria/logging':
         specifier: workspace:*
         version: link:../logging
-      '@rakazo/page-kit':
+      '@alexandria/page-kit':
         specifier: workspace:*
         version: link:../page-kit
       '@testcontainers/postgresql':
@@ -1284,10 +1284,10 @@ importers:
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
-      '@rakazo/api':
+      '@alexandria/api':
         specifier: workspace:*
         version: link:../../apps/api
-      '@rakazo/sandbox-supervisor':
+      '@alexandria/sandbox-supervisor':
         specifier: workspace:*
         version: link:../../infra/sandboxes/supervisor
       '@types/pngjs':
@@ -1317,13 +1317,13 @@ importers:
       '@base-ui/react':
         specifier: 1.9.0
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rakazo/contracts':
+      '@alexandria/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@rakazo/core':
+      '@alexandria/core':
         specifier: workspace:*
         version: link:../core
-      '@rakazo/ui-tokens':
+      '@alexandria/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       class-variance-authority:

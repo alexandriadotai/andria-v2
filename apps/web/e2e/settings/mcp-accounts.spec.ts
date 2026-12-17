@@ -1,5 +1,5 @@
+import type { McpServer } from "@alexandria/contracts";
 import { expect, test } from "@playwright/test";
-import type { McpServer } from "@rakazo/contracts";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -40,7 +40,7 @@ function gmail(
 }
 
 test("lists a server's accounts under it and adds one", async ({ page }, testInfo) => {
-  await signup(page, `mcp-accounts-${Date.now()}@rakazo.test`, "password12", "MCP Accounts");
+  await signup(page, `mcp-accounts-${Date.now()}@alexandria.test`, "password12", "MCP Accounts");
   await completeOnboarding(page);
 
   // Accounts are added from the server's own Space, so the listed servers live in this one.

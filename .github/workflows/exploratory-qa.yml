@@ -65,19 +65,19 @@ jobs:
           playwright: "true"
       - name: Install Chromium
         timeout-minutes: 5
-        run: pnpm --filter @rakazo/web exec playwright install chromium
+        run: pnpm --filter @alexandria/web exec playwright install chromium
       # The same image a pull request preview runs: Postgres, the app and emulated services,
       # with the public demo account and fake data only.
       - name: Build the preview stack
         timeout-minutes: 40
         run: |
-          docker build -f infra/compose/Dockerfile --build-arg GIT_SHA="$GITHUB_SHA" -t rakazo-server:preview .
-          docker build --build-arg SERVER_IMAGE=rakazo-server:preview -t rakazo-preview infra/preview
+          docker build -f infra/compose/Dockerfile --build-arg GIT_SHA="$GITHUB_SHA" -t alexandria-server:preview .
+          docker build --build-arg SERVER_IMAGE=alexandria-server:preview -t alexandria-preview infra/preview
       - name: Start the preview stack
         timeout-minutes: 5
         run: |
           docker run -d --name preview -p 127.0.0.1:8080:8080 \
-            -e PREVIEW_HOST=localhost:8080 -e PREVIEW_SCHEME=http rakazo-preview
+            -e PREVIEW_HOST=localhost:8080 -e PREVIEW_SCHEME=http alexandria-preview
           until [[ $(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/) == 200 ]]; do
             docker inspect -f '{{.State.Running}}' preview | grep -qx true || { docker logs preview; exit 1; }
             sleep 3

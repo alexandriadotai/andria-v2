@@ -1,8 +1,8 @@
-import type { AgentToolExecutionResult } from "@rakazo/adapter-kit";
-import { ModelOutputError } from "@rakazo/adapter-kit";
-import { FLEET_WRITE_TOOL_NAMES } from "@rakazo/contracts";
-import { APPROVED_ACTION_NOT_RUN_ERROR } from "@rakazo/core";
-import { APPROVAL_EXPIRED_RESULT } from "@rakazo/db";
+import type { AgentToolExecutionResult } from "@alexandria/adapter-kit";
+import { ModelOutputError } from "@alexandria/adapter-kit";
+import { FLEET_WRITE_TOOL_NAMES } from "@alexandria/contracts";
+import { APPROVED_ACTION_NOT_RUN_ERROR } from "@alexandria/core";
+import { APPROVAL_EXPIRED_RESULT } from "@alexandria/db";
 import { argumentGiven } from "../bots/update-bot-patch.js";
 
 export type ApprovalPausedToolResult = AgentToolExecutionResult & { terminate: true };

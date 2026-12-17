@@ -1,6 +1,5 @@
-import { implement, ORPCError } from "@orpc/server";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { CatalogReads } from "@rakazo/adapters";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import type { CatalogReads } from "@alexandria/adapters";
 import {
   adminDeploymentModel,
   applyCodexLiveCatalog,
@@ -46,7 +45,7 @@ import {
   validateConnectedModelChoice,
   validateCreditOfferingChoice,
   withLiveModelSettings,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import type {
   Actor,
   ModelCatalogEntry,
@@ -54,15 +53,15 @@ import type {
   ModelRoleChoice,
   ModelRoleView,
   SettingsScope,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   appContract,
   canonicalPiProviderId,
   hasLab,
   modelSupportsRole,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
 import {
   assertSpaceNotPaused,
   createGroupRepos,
@@ -70,8 +69,9 @@ import {
   recordSecurityEvent,
   runAsTenant,
   SpacePausedError,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
+import { implement, ORPCError } from "@orpc/server";
 import { procedureSecurityEvent } from "../auth/security-audit.js";
 import { createAgentImportServices } from "../bots/agent-import-services.js";
 import { createAgentSkillsService } from "../bots/agent-skills.js";
@@ -346,7 +346,7 @@ export function createRouterContext(deps: RouterDeps) {
           ? {
               ...entry,
               managed: true,
-              billing: runsOnHostedCredits(auth, entry) ? "Uses Rakazo credits" : entry.billing,
+              billing: runsOnHostedCredits(auth, entry) ? "Uses Alexandria credits" : entry.billing,
             }
           : entry,
       );

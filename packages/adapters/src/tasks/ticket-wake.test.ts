@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
 import { expect, it, vi } from "vitest";
 import { wakeTicketAssignee } from "./ticket-wake.js";
 

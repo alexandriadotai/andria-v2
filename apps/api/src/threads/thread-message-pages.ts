@@ -1,5 +1,5 @@
-import type { MessageAuthor, ThreadMessage, ThreadMessagePage } from "@rakazo/contracts";
-import { MessageBlock as MessageBlockSchema, peerReceiptMarksUnread } from "@rakazo/contracts";
+import type { MessageAuthor, ThreadMessage, ThreadMessagePage } from "@alexandria/contracts";
+import { MessageBlock as MessageBlockSchema, peerReceiptMarksUnread } from "@alexandria/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   BACKGROUND_RUN_TRIGGERS,
@@ -9,10 +9,10 @@ import {
   isPeerReceiptBlocks,
   isPeerReplyBlock,
   peerReceiptHasFiles,
-} from "@rakazo/core";
-import { messageReplyPreview } from "@rakazo/core/message-quote";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { loadMessageAuthors, storedMessageBlocks, storedReplyQuotes } from "@rakazo/db";
+} from "@alexandria/core";
+import { messageReplyPreview } from "@alexandria/core/message-quote";
+import type { Prisma, PrismaClient } from "@alexandria/db";
+import { loadMessageAuthors, storedMessageBlocks, storedReplyQuotes } from "@alexandria/db";
 
 type MessageDb = PrismaClient | Prisma.TransactionClient;
 

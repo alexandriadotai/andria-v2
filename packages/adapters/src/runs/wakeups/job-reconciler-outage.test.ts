@@ -1,8 +1,8 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
-import { DatabaseOutage } from "@rakazo/db";
-import type { LogEvent } from "@rakazo/logging";
-import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
+import type { JobPublisher } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
+import { DatabaseOutage } from "@alexandria/db";
+import type { LogEvent } from "@alexandria/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@alexandria/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createJobReconciler } from "./job-reconciler.js";
 

@@ -48,7 +48,7 @@ jobs:
           echo "core_version=$(node -p "require('./$pkg').dependencies['@earendil-works/pi-agent-core']")" >> "$GITHUB_OUTPUT"
       - name: Update pi packages to latest
         run: |
-          pnpm --filter @rakazo/adapters update "@earendil-works/pi-ai" "@earendil-works/pi-agent-core" --latest
+          pnpm --filter @alexandria/adapters update "@earendil-works/pi-ai" "@earendil-works/pi-agent-core" --latest
           pnpm install
       - name: Check for changes
         id: changed
@@ -64,11 +64,11 @@ jobs:
       - name: Typecheck and test adapters
         if: steps.changed.outputs.changed == 'true'
         env:
-          DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
+          DATABASE_URL: postgres://alexandria:alexandria@127.0.0.1:5433/alexandria
         run: |
           pnpm db:generate
-          pnpm --filter @rakazo/adapters check
-          pnpm --filter @rakazo/adapters test
+          pnpm --filter @alexandria/adapters check
+          pnpm --filter @alexandria/adapters test
       - name: Record bump patch
         if: steps.changed.outputs.changed == 'true'
         run: |
@@ -160,7 +160,7 @@ jobs:
 
           ## Tested
 
-          \`pnpm --filter @rakazo/adapters check\` and \`pnpm --filter @rakazo/adapters test\`
+          \`pnpm --filter @alexandria/adapters check\` and \`pnpm --filter @alexandria/adapters test\`
           pass in the update job. Review the pi release notes for renamed or removed
           models before merging.
           EOF

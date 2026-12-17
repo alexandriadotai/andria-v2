@@ -1,8 +1,8 @@
+import type { MemorySuggestion } from "@alexandria/contracts";
+import { MEMORY_SUGGESTION_MAX_LENGTH } from "@alexandria/contracts/bot-memory";
+import { writeSaved } from "@alexandria/core/query";
+import { Button, SectionHeading, Textarea } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { MemorySuggestion } from "@rakazo/contracts";
-import { MEMORY_SUGGESTION_MAX_LENGTH } from "@rakazo/contracts/bot-memory";
-import { writeSaved } from "@rakazo/core/query";
-import { Button, SectionHeading, Textarea } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, X } from "lucide-react";
 import { useState } from "react";

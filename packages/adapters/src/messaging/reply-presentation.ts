@@ -1,6 +1,6 @@
-import type { MessageBlock, ReplyPresentation } from "@rakazo/contracts";
-import { ReplyActionsSchema, ReplyChartSchema } from "@rakazo/contracts";
-import { containsSecret } from "@rakazo/core";
+import type { MessageBlock, ReplyPresentation } from "@alexandria/contracts";
+import { ReplyActionsSchema, ReplyChartSchema } from "@alexandria/contracts";
+import { containsSecret } from "@alexandria/core";
 import { z } from "zod";
 import { buildSlackChartMessageBlocks } from "../providers/messaging/slack/slack-charts.js";
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";

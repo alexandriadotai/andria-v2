@@ -1,7 +1,6 @@
-import { useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection } from "@rakazo/contracts";
-import type { SnoozePreset } from "@rakazo/core";
-import { SNOOZE_PRESETS, snoozePresetTime } from "@rakazo/core";
+import type { Bot, BotSection } from "@alexandria/contracts";
+import type { SnoozePreset } from "@alexandria/core";
+import { SNOOZE_PRESETS, snoozePresetTime } from "@alexandria/core";
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -9,7 +8,8 @@ import {
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
   Archive,
   Bell,

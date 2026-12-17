@@ -1,6 +1,6 @@
+import { formatSpeechRate, nextSpeechRate } from "@alexandria/core";
+import { Button } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { formatSpeechRate, nextSpeechRate } from "@rakazo/core";
-import { Button } from "@rakazo/ui-web";
 import { speechRate } from "../../lib/calls/speech-rate-preference";
 
 export function SpeechRateButton() {

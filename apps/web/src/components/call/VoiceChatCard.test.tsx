@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { VoiceChatGroup } from "@rakazo/core";
+import type { VoiceChatGroup } from "@alexandria/core";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

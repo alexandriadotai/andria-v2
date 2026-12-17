@@ -1,4 +1,4 @@
-import type { TransactionalEmailProvider } from "@rakazo/adapter-kit";
+import type { TransactionalEmailProvider } from "@alexandria/adapter-kit";
 import { ResendEmailProvider } from "../providers/email/resend/resend-email.js";
 import { SmtpEmailProvider } from "../providers/email/smtp/smtp-email.js";
 

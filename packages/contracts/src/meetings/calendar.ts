@@ -5,11 +5,11 @@ import { MeetingPlatformSchema } from "./meetings.js";
 export const MEETING_CALENDAR_CALLBACK_PATH = "/api/meetings/calendar/oauth/callback";
 export const MEETING_CALENDAR_RETURN_PARAM = "meeting-calendar";
 export const DESKTOP_MEETING_CALENDAR_LAUNCH_PATH = "/api/meetings/calendar/oauth/desktop";
-export const DESKTOP_MEETING_CALENDAR_DENIED = "rakazo-calendar-denied";
-export const DESKTOP_MEETING_CALENDAR_UNAVAILABLE = "rakazo-calendar-unavailable";
-export const DESKTOP_MEETING_CALENDAR_FAILED = "rakazo-calendar-failed";
-export const MOBILE_MEETING_CALENDAR_CALLBACK_URL = "rakazo://meeting-calendar-oauth";
-export const EXACT_MEETING_CALENDAR_CALLBACK_URL = "rakazo-exact://meeting-calendar-oauth";
+export const DESKTOP_MEETING_CALENDAR_DENIED = "alexandria-calendar-denied";
+export const DESKTOP_MEETING_CALENDAR_UNAVAILABLE = "alexandria-calendar-unavailable";
+export const DESKTOP_MEETING_CALENDAR_FAILED = "alexandria-calendar-failed";
+export const MOBILE_MEETING_CALENDAR_CALLBACK_URL = "alexandria://meeting-calendar-oauth";
+export const EXACT_MEETING_CALENDAR_CALLBACK_URL = "alexandria-exact://meeting-calendar-oauth";
 
 const MeetingCalendarOAuthErrorSchema = z.enum(["denied", "unavailable", "failed"]);
 export type MeetingCalendarOAuthError = z.infer<typeof MeetingCalendarOAuthErrorSchema>;

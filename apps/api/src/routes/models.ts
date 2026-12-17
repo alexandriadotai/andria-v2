@@ -1,10 +1,9 @@
-import { ORPCError } from "@orpc/server";
 import {
   isSignInRetryRequest,
   isTransientModelError,
   SecretStoreUnavailableError,
-} from "@rakazo/adapter-kit";
-import type { CatalogReads, PiOAuthPersist } from "@rakazo/adapters";
+} from "@alexandria/adapter-kit";
+import type { CatalogReads, PiOAuthPersist } from "@alexandria/adapters";
 import {
   assertModelProviderAllowed,
   assertPersonalCliAvailable,
@@ -27,17 +26,17 @@ import {
   storedOpenAiCompatibleProbeKey,
   subscriptionSignInChoice,
   UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
-} from "@rakazo/adapters";
-import type { Actor, ModelCredential, ThinkingLevel } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor, ModelCredential, ThinkingLevel } from "@alexandria/contracts";
 import {
   backupChoiceKey,
   ConnectionSetupError,
   canonicalPiProviderId,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   usableModelId,
-} from "@rakazo/contracts";
-import { ClientError, clampCatalogThinkingLevel } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { ClientError, clampCatalogThinkingLevel } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import {
   accountPreferencesChangesScope,
   appliedModelRole,
@@ -54,9 +53,10 @@ import {
   updateModelRole,
   withTransactionRetry,
   writeModelRole,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
-import { markExpectedFailure } from "@rakazo/logging/hono";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
+import { markExpectedFailure } from "@alexandria/logging/hono";
+import { ORPCError } from "@orpc/server";
 import {
   assertCompatibleDefaultChange,
   disconnectedModelChoices,

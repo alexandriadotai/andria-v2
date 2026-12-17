@@ -1,5 +1,5 @@
+import type { AccessGrant, CreditCodeSummary } from "@alexandria/contracts";
 import { expect, test } from "@playwright/test";
-import type { AccessGrant, CreditCodeSummary } from "@rakazo/contracts";
 import { captureScreenshot, completeOnboarding, makeAdmin, signup } from "../helpers/helpers";
 
 test.afterEach(async ({ page }) => {
@@ -9,7 +9,7 @@ test.afterEach(async ({ page }) => {
 
 test("an admin grants free access to an email", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  const admin = `access-admin-${stamp}@rakazo.test`;
+  const admin = `access-admin-${stamp}@alexandria.test`;
   await signup(page, admin, "password12", `Access Admin ${stamp}`);
   await completeOnboarding(page);
 
@@ -29,7 +29,7 @@ test("an admin grants free access to an email", async ({ page }, testInfo) => {
   const codes: CreditCodeSummary[] = [
     {
       code: "GIFT-7QK2M9XA",
-      url: "https://app.rakazo.test/redeem/GIFT-7QK2M9XA",
+      url: "https://app.alexandria.test/redeem/GIFT-7QK2M9XA",
       creditCents: 1000,
       claims: 4,
       maxClaims: 50,
@@ -71,7 +71,7 @@ test("an admin grants free access to an email", async ({ page }, testInfo) => {
   await page.goto("/admin/access");
   const creditLinks = page.getByTestId("credit-codes");
   await expect(creditLinks.getByRole("listitem", { name: "GIFT-7QK2M9XA" })).toContainText(
-    "https://app.rakazo.test/redeem/GIFT-7QK2M9XA",
+    "https://app.alexandria.test/redeem/GIFT-7QK2M9XA",
   );
   await expect(creditLinks.getByRole("listitem", { name: "GIFT-7QK2M9XA" })).toContainText(
     "4 / 50 claimed",

@@ -24,7 +24,7 @@ describe.skipIf(!databaseUrl)("raw routes", () => {
   beforeEach(stubFeatureEnv);
 
   beforeAll(async () => {
-    dataDir = await mkdtemp(join(tmpdir(), "rakazo-raw-routes-"));
+    dataDir = await mkdtemp(join(tmpdir(), "alexandria-raw-routes-"));
     stubFeatureEnv();
     // Every optional feature that mounts a raw route is switched on.
     handles = await createApp({
@@ -36,7 +36,7 @@ describe.skipIf(!databaseUrl)("raw routes", () => {
       firstAccountSetup: true,
       signupsEnabled: "false",
       scimBearerToken: "raw-routes-directory-token-0123456789",
-      inboundEmail: { domain: "bots.rakazo.test", secret: "raw-routes-inbound-email-secret" },
+      inboundEmail: { domain: "bots.alexandria.test", secret: "raw-routes-inbound-email-secret" },
       slackClientId: "raw-routes-client-id",
       slackClientSecret: "raw-routes-client-secret",
       slackSigningSecret: "raw-routes-signing-secret",

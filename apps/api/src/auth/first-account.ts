@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { Auth } from "@rakazo/auth";
-import { checkBreachedPassword } from "@rakazo/auth";
-import { isMessagingEmail, MAX_PASSWORD_LENGTH } from "@rakazo/core";
-import type { Db, HeldLease } from "@rakazo/db";
+import type { Auth } from "@alexandria/auth";
+import { checkBreachedPassword } from "@alexandria/auth";
+import { isMessagingEmail, MAX_PASSWORD_LENGTH } from "@alexandria/core";
+import type { Db, HeldLease } from "@alexandria/db";
 import {
   assertLeaseHeld,
   bootstrapUserSpace,
@@ -11,7 +11,7 @@ import {
   recordSecurityEvent,
   runAsSystem,
   withLease,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env.js";
@@ -106,7 +106,7 @@ export function mountFirstAccount(
       try {
         const claim = await withLease(
           prisma,
-          "rakazo:first-account",
+          "alexandria:first-account",
           { ttlMs: 30_000 },
           async (lease) => {
             const context = await auth.$context;

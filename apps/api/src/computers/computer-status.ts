@@ -3,11 +3,11 @@ import {
   diskUsedPercent,
   holdsUserControl,
   sandboxKindCapabilities,
-} from "@rakazo/adapters";
-import type { ComputerStatus } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { runsOnComputer } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { ComputerStatus } from "@alexandria/contracts";
+import { ACTIVE_RUN_STATUSES } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { runsOnComputer } from "@alexandria/db";
 
 /** What this bot is doing with its computer: which run holds it, and whether one waits for a person. */
 export async function resolveComputerWork(

@@ -1,5 +1,4 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { canDeleteOrganization } from "@rakazo/core";
+import { canDeleteOrganization } from "@alexandria/core";
 import {
   Button,
   Dialog,
@@ -15,7 +14,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { CircleUserRound } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "../../lib/auth/auth";

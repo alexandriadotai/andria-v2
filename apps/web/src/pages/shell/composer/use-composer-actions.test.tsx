@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
+import type { Bot, ComputerStatus, Me, ThreadMessage, ThreadSnapshot } from "@alexandria/contracts";
+import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@alexandria/contracts";
+import { deferred, flush as flushTimer } from "@alexandria/core/test-async";
 import { i18n } from "@lingui/core";
-import type { Bot, ComputerStatus, Me, ThreadMessage, ThreadSnapshot } from "@rakazo/contracts";
-import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@rakazo/contracts";
-import { deferred, flush as flushTimer } from "@rakazo/core/test-async";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { composerHoldsUnsavedWork } from "../../../lib/composer/composer-draft";

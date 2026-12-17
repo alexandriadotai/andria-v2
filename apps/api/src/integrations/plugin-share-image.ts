@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deadlineSignal } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { deadlineSignal } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import * as z from "zod";
 
 const Pixels = z.number().int().nonnegative();

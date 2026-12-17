@@ -1,4 +1,4 @@
-import type { Prisma } from "@rakazo/db";
+import type { Prisma } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { pickReplyQuotes } from "./reply-quotes.js";
 

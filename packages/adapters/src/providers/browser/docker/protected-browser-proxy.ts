@@ -2,9 +2,9 @@ import { lookup } from "node:dns/promises";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
 import { connect } from "node:net";
-import { isCloudMetadataHost, isInternalHostname } from "@rakazo/contracts";
+import { isCloudMetadataHost, isInternalHostname } from "@alexandria/contracts";
 
-import { deadlineSignal } from "@rakazo/core";
+import { deadlineSignal } from "@alexandria/core";
 import { allowsPublicAddresses } from "../../../network/public-addresses.js";
 
 const SETUP_TIMEOUT_MS = 10_000;

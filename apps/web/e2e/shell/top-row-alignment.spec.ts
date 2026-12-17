@@ -68,12 +68,12 @@ async function openGroupSettings(page: Page) {
 async function setUp(page: Page, shell: boolean) {
   if (shell) {
     await page.addInitScript(() => {
-      Object.defineProperty(window, "rakazoDesktop", {
+      Object.defineProperty(window, "alexandriaDesktop", {
         value: { platform: "darwin", nativeWindowFrame: false, window: {} },
       });
     });
   }
-  await signup(page, `top-row-${randomUUID()}@rakazo.test`, "password12", "Sample");
+  await signup(page, `top-row-${randomUUID()}@alexandria.test`, "password12", "Sample");
   await completeOnboarding(page);
   const botId = activeBotId(page);
   await rpc(page, "onboarding/dismissFocus", { botId });

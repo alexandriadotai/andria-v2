@@ -1,8 +1,12 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { isModelImageBlock, modelRoleConnectionId } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@rakazo/core";
-import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
+import { isModelImageBlock, modelRoleConnectionId } from "@alexandria/contracts";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isAppConnectionFollowUp,
+  redactSecrets,
+} from "@alexandria/core";
+import { isDatabaseUnavailable, recordUsage } from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { buildAgentMemoryPrompt } from "../../memory/memory-context.prompt.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";

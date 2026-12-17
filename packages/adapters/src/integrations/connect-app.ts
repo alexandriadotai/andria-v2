@@ -2,17 +2,17 @@ import type {
   AdapterContext,
   ConnectorCatalogItem,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
-import type { McpSourcePreset } from "@rakazo/contracts";
-import { spaceToolKey } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import type { McpSourcePreset } from "@alexandria/contracts";
+import { spaceToolKey } from "@alexandria/contracts";
 import {
   appConnectCard,
   matchAppCatalog,
   matchesAppConnection,
   mcpPresetCatalogItem,
   presetsOutsideCatalog,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   appendEventInTransaction,
   assertToolAllowed,
@@ -21,8 +21,8 @@ import {
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   ToolNotAllowedError,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
 

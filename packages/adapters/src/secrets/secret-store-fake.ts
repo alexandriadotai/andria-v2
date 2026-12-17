@@ -44,7 +44,7 @@ export function infisicalFake() {
     expect(headers.get("authorization")).toMatch(/^Bearer token-[1-9][0-9]*$/);
     expect(Number(headers.get("authorization")?.split("-").at(-1))).toBeLessThanOrEqual(logins);
     expect(url.pathname).toMatch(
-      /^\/api\/v4\/secrets\/(rakazo_[a-f0-9]{24}_[a-f0-9-]{36}|rakazo_start_check)$/,
+      /^\/api\/v4\/secrets\/(rakazo_[a-f0-9]{24}_[a-f0-9-]{36}|alexandria_start_check)$/,
     );
     const key = url.pathname.split("/").at(-1)!;
     const method = init?.method as keyof typeof errorNames;

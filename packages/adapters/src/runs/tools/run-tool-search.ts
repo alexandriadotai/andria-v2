@@ -1,4 +1,4 @@
-import type { ToolSearchRequest, ToolSearchResult } from "@rakazo/adapter-kit";
+import type { ToolSearchRequest, ToolSearchResult } from "@alexandria/adapter-kit";
 import { mcpPresetCatalogItems } from "../../integrations/connect-app.js";
 import { connectableApps, withAllowedConnections } from "../../integrations/connection-context.js";
 import { PAID_SERVICE_SEARCH_LIMIT } from "../../payments/paid-service-tools.js";

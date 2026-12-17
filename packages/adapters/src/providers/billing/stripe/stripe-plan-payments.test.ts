@@ -19,7 +19,7 @@ function provider(routes: Record<string, unknown>) {
   return { stripe, paths };
 }
 
-const plan = { subscription_details: { metadata: { rakazo_plan: "byok" } } };
+const plan = { subscription_details: { metadata: { alexandria_plan: "byok" } } };
 const since = new Date(1_790_000_000_000);
 
 describe("Stripe own-key plan payments", () => {

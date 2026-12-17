@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { evaluateCreativeEnrichment } from "@rakazo/core";
+import { evaluateCreativeEnrichment } from "@alexandria/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   executiveChartSources,

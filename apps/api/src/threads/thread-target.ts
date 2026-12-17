@@ -1,23 +1,22 @@
-import { ORPCError } from "@orpc/server";
 import type {
   JobPublisher,
   NotificationProvider,
   ProductAnalytics,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
-import { notifyMemberMessage, wakeRun } from "@rakazo/adapters";
+} from "@alexandria/adapter-kit";
+import { notifyMemberMessage, wakeRun } from "@alexandria/adapters";
 import type {
   Actor,
   GroupMember,
   MessageBlock,
   ReplyPreview,
   ReplyQuoteInput,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   GROUP_MEMBER_MIN,
   MessageBlock as MessageBlockSchema,
   resolveBotAvatarSet,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
@@ -31,9 +30,9 @@ import {
   QUEUE_HOLDING_RUN_STATUSES,
   resolveGroupTargetBotIds,
   runReadsThreadHistory,
-} from "@rakazo/core";
-import { messageReplyPreview } from "@rakazo/core/message-quote";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import { messageReplyPreview } from "@alexandria/core/message-quote";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   answerWaitingRunWithTextInTransaction,
   appendEventInTransaction,
@@ -54,8 +53,9 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
+import { ORPCError } from "@orpc/server";
 import {
   buildSendPrompt,
   buildUserMessageBlocks,

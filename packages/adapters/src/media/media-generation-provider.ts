@@ -5,10 +5,10 @@ import type {
   MediaGenerationInput,
   MediaGenerationProvider,
   MediaVideoJob,
-} from "@rakazo/adapter-kit";
-import { MediaGenerationError } from "@rakazo/adapter-kit";
-import { ATTACHMENT_MAX_BYTES } from "@rakazo/contracts";
-import { deadlineSignal, ResponseTooLargeError } from "@rakazo/core";
+} from "@alexandria/adapter-kit";
+import { MediaGenerationError } from "@alexandria/adapter-kit";
+import { ATTACHMENT_MAX_BYTES } from "@alexandria/contracts";
+import { deadlineSignal, ResponseTooLargeError } from "@alexandria/core";
 import { z } from "zod";
 import type { ResolveHostname } from "../web/web-ssrf.js";
 import { fetchSafeWebBytes } from "../web/web-ssrf.js";

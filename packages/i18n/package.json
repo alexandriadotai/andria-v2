@@ -1,5 +1,5 @@
 {
-  "name": "@rakazo/i18n",
+  "name": "@alexandria/i18n",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
@@ -45,8 +45,8 @@
   },
   "dependencies": {
     "@lingui/core": "6.12.0",
-    "@rakazo/contracts": "workspace:*",
-    "@rakazo/core": "workspace:*"
+    "@alexandria/contracts": "workspace:*",
+    "@alexandria/core": "workspace:*"
   },
   "devDependencies": {
     "typescript": "7.0.2",

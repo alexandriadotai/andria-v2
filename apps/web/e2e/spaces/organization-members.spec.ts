@@ -21,7 +21,7 @@ test("an owner invites someone to the organization, who joins with a private Spa
   const ownerPage = await owner.newPage();
   const inviteePage = await invitee.newPage();
   const stamp = Date.now();
-  const inviteeEmail = `org-invitee-${stamp}@rakazo.test`;
+  const inviteeEmail = `org-invitee-${stamp}@alexandria.test`;
   const emailApi = process.env.API_URL ?? "http://127.0.0.1:3110";
   // Workers share one outbox, so read only this address's mail.
   async function lastEmailTo(to: string, subject: RegExp) {
@@ -39,7 +39,7 @@ test("an owner invites someone to the organization, who joins with a private Spa
     return (await matching()).at(-1)!;
   }
 
-  const ownerEmail = `org-owner-${stamp}@rakazo.test`;
+  const ownerEmail = `org-owner-${stamp}@alexandria.test`;
   await signup(ownerPage, ownerEmail, "password12", "Ada Owner");
   await completeOnboarding(ownerPage);
   // Invitations are emailed only by someone whose own address is verified.
@@ -95,7 +95,7 @@ test("an owner invites someone to the organization, who joins with a private Spa
   const acme = joined.organizations.find((organization) => organization.name === "Acme")!;
   expect(acme.role).toBe("member");
   expect(acme.defaultSpaceId).not.toBe(activeOrganizationId);
-  expect(await inviteePage.evaluate(() => localStorage.getItem("rakazo:space-id"))).toBe(
+  expect(await inviteePage.evaluate(() => localStorage.getItem("alexandria:space-id"))).toBe(
     acme.defaultSpaceId,
   );
 
@@ -109,9 +109,9 @@ test("an owner invites someone to the organization, who joins with a private Spa
 
   await test.step("the owner limits who can join to an allowed domain", async () => {
     const membersPage = settings.getByTestId("organization-members");
-    await membersPage.getByRole("textbox", { name: "Allowed domain" }).fill("rakazo.test");
+    await membersPage.getByRole("textbox", { name: "Allowed domain" }).fill("alexandria.test");
     await membersPage.getByRole("button", { name: "Add", exact: true }).click();
-    const remove = membersPage.getByRole("button", { name: "Remove rakazo.test" });
+    const remove = membersPage.getByRole("button", { name: "Remove alexandria.test" });
     await expect(remove).toBeVisible();
     await expect(
       membersPage.getByText("Only email addresses on these domains can join."),
@@ -171,13 +171,13 @@ test("an owner invites someone to the organization, who joins with a private Spa
   await ownerPage.getByRole("menuitem", { name: "Bob Invitee" }).click();
   await expect(spaceSettings.getByText("Bob Invitee")).toBeVisible();
   const teamMembers = await ownerPage.request.post("/rpc/spaces/members/list", {
-    headers: { "x-rakazo-space-id": team.id },
+    headers: { "x-alexandria-space-id": team.id },
     data: { json: { spaceId: team.id } },
   });
   expect(JSON.stringify(await teamMembers.json())).toContain("Bob Invitee");
 
   // Someone from outside is invited by email, told first that they will see this Space alone.
-  const outsiderEmail = `space-guest-${stamp}@rakazo.test`;
+  const outsiderEmail = `space-guest-${stamp}@alexandria.test`;
   await spaceSettings.getByRole("button", { name: "Invite", exact: true }).click();
   await ownerPage.getByRole("menuitem", { name: "Invite by email" }).click();
   await spaceSettings.getByRole("textbox", { name: "Email" }).fill(outsiderEmail);

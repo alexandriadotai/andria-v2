@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Bot, Group } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { Bot, Group } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,7 +9,7 @@ import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { ArchivedChats } from "./archived-chats";
 
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   BotAvatar: () => null,
   GroupAvatar: () => null,
   Button: ({ children, onClick, "aria-label": label }: ComponentProps<"button">) => (

@@ -1,6 +1,6 @@
 import type { PageAbility } from "../artifacts/page-abilities.js";
 import type { AppIcon } from "./app-icons.js";
-import type { RakazoDesktopPhoneAccess } from "./phone-pairing.js";
+import type { AlexandriaDesktopPhoneAccess } from "./phone-pairing.js";
 
 /**
  * `unsupported` covers an unpackaged build and a repository with no published releases, which is
@@ -27,7 +27,7 @@ export interface DesktopUpdateState {
   checkedAt: string | null;
 }
 
-export interface RakazoDesktopUpdate {
+export interface AlexandriaDesktopUpdate {
   state: () => Promise<DesktopUpdateState>;
   check: () => Promise<DesktopUpdateState>;
   download: () => Promise<DesktopUpdateState>;
@@ -35,20 +35,20 @@ export interface RakazoDesktopUpdate {
   install: () => Promise<DesktopUpdateState>;
 }
 
-export interface RakazoDesktopOAuthCallback {
+export interface AlexandriaDesktopOAuthCallback {
   code: string;
   state?: string;
 }
 
 /** A single sign-on attempt the desktop app started: the nonce names it, the challenge rides on its return link. */
-interface RakazoDesktopSsoAttempt {
+interface AlexandriaDesktopSsoAttempt {
   nonce: string;
   /** Hash of the verifier the app keeps, which alone can swap the code the return carries. */
   challenge: string;
 }
 
 /** Where a single sign-in the app started in the browser ended: an app page, `error` included. */
-interface RakazoDesktopSsoResult {
+interface AlexandriaDesktopSsoResult {
   nonce: string;
   /** Same origin as the page that started the sign-in. */
   url: string;
@@ -58,17 +58,17 @@ interface RakazoDesktopSsoResult {
  * A per-server MCP sign-in window is named this prefix plus its server id, so
  * the desktop shell can give it that server's own browser session.
  */
-export const MCP_SIGNIN_WINDOW_PREFIX = "rakazo-mcp-signin:";
+export const MCP_SIGNIN_WINDOW_PREFIX = "alexandria-mcp-signin:";
 
 /** A code the app's own MCP callback page carried, captured before that page loads. */
-export interface RakazoDesktopMcpOAuthCallback {
+export interface AlexandriaDesktopMcpOAuthCallback {
   serverId: string;
   /** Null when the provider refused or the user declined. */
   code: string | null;
   state: string;
 }
 
-interface RakazoDesktopDevice {
+interface AlexandriaDesktopDevice {
   /** Null until paired. */
   deviceId: string | null;
   name: string;
@@ -80,7 +80,7 @@ interface RakazoDesktopDevice {
  * `result` carries the session's whole text so far, `error` a Web Speech error code,
  * and `end` always comes last.
  */
-export type RakazoDesktopSpeechEvent =
+export type AlexandriaDesktopSpeechEvent =
   | { session: number; type: "result"; text: string }
   | { session: number; type: "error"; error: string }
   | { session: number; type: "end" };
@@ -108,13 +108,13 @@ export function isDesktopMenuCommand(value: unknown): value is DesktopMenuComman
   return (DESKTOP_MENU_COMMANDS as readonly unknown[]).includes(value);
 }
 
-export interface RakazoDesktopPageApp {
+export interface AlexandriaDesktopPageApp {
   appId: string;
   pageId: string;
   title: string;
 }
 
-export interface RakazoDesktopPageAppInstall extends RakazoDesktopPageApp {
+export interface AlexandriaDesktopPageAppInstall extends AlexandriaDesktopPageApp {
   /** The app's own token from `pageApps.install`; only the desktop's main process keeps it. */
   token: string;
   abilities: PageAbility[];
@@ -132,7 +132,7 @@ export interface DesktopRecentBot {
   icon?: string;
 }
 
-export interface RakazoDesktop {
+export interface AlexandriaDesktop {
   /** Optional for older desktop releases. Returns false when the native write is refused. */
   clipboard?: {
     writeText: (text: string) => Promise<boolean>;
@@ -164,9 +164,9 @@ export interface RakazoDesktop {
   /** Optional for compatibility with older desktop releases. */
   device?: {
     /** Null when the app shows its own local server. */
-    state: () => Promise<RakazoDesktopDevice | null>;
+    state: () => Promise<AlexandriaDesktopDevice | null>;
     /** Turning it on asks with a native prompt the page cannot answer. */
-    setAllowed: (allowed: boolean) => Promise<RakazoDesktopDevice | null>;
+    setAllowed: (allowed: boolean) => Promise<AlexandriaDesktopDevice | null>;
     /** The native app confirms approved sites before granting the bot a browser route. */
     setBrowserEgress?: (botId: string, hosts: string[]) => Promise<string | null>;
   };
@@ -189,8 +189,8 @@ export interface RakazoDesktop {
    */
   pageApps?: {
     /** False when the app could not be made; nothing is left behind then. */
-    install: (input: RakazoDesktopPageAppInstall) => Promise<boolean>;
-    installed: () => Promise<RakazoDesktopPageApp[]>;
+    install: (input: AlexandriaDesktopPageAppInstall) => Promise<boolean>;
+    installed: () => Promise<AlexandriaDesktopPageApp[]>;
     open: (appId: string) => Promise<boolean>;
     /** Removes the app and revokes its token. */
     uninstall: (appId: string) => Promise<boolean>;
@@ -201,10 +201,10 @@ export interface RakazoDesktop {
     rpIds: () => Promise<string[]>;
   };
   /** Absent on older desktop releases or remote servers; manages explicit phone access for This computer. */
-  phoneAccess?: RakazoDesktopPhoneAccess;
+  phoneAccess?: AlexandriaDesktopPhoneAccess;
   /** Absent on older desktop releases. */
   server?: {
-    /** Opens the desktop setup window to pick another Rakazo server. */
+    /** Opens the desktop setup window to pick another Alexandria server. */
     change: () => Promise<void>;
     /** Origins of the other servers this app has used, most recent first. Absent on older releases. */
     saved?: () => Promise<string[]>;
@@ -226,7 +226,7 @@ export interface RakazoDesktop {
     /** Ends the utterance: its final text and `end` still arrive. */
     stop: (session: number) => Promise<void>;
     abort: (session: number) => Promise<void>;
-    onEvent: (listener: (event: RakazoDesktopSpeechEvent) => void) => () => void;
+    onEvent: (listener: (event: AlexandriaDesktopSpeechEvent) => void) => () => void;
   };
   /**
    * The browser each MCP server signs in through. Every server gets its own
@@ -240,7 +240,9 @@ export interface RakazoDesktop {
      * Codes captured from that browser's redirect to the app callback, which has
      * no app session of its own. Returns an unsubscribe function.
      */
-    onOAuthCallback: (listener: (callback: RakazoDesktopMcpOAuthCallback) => void) => () => void;
+    onOAuthCallback: (
+      listener: (callback: AlexandriaDesktopMcpOAuthCallback) => void,
+    ) => () => void;
   };
   platform: string;
   /** Absent on older frameless releases, which still need in-app controls. */
@@ -256,7 +258,7 @@ export interface RakazoDesktop {
     toggleMaximize: () => Promise<void>;
     state: () => Promise<{ minimized: boolean; maximized: boolean; fullScreen: boolean }>;
   };
-  update: RakazoDesktopUpdate;
+  update: AlexandriaDesktopUpdate;
   oauth: {
     /**
      * Open system-browser auth. A redirect_uri must be HTTP loopback with state;
@@ -268,11 +270,11 @@ export interface RakazoDesktop {
      * Authorization codes captured from the system browser or a legacy popup.
      * Returns an unsubscribe function.
      */
-    onCallback: (listener: (callback: RakazoDesktopOAuthCallback) => void) => () => void;
+    onCallback: (listener: (callback: AlexandriaDesktopOAuthCallback) => void) => () => void;
   };
   /**
    * Single sign-on through the user's browser, where an identity provider's passkey prompt can
-   * complete: the in-app popup cannot serve a passkey for a domain other than Rakazo's own.
+   * complete: the in-app popup cannot serve a passkey for a domain other than Alexandria's own.
    * Absent on older desktop releases, which sign in through the popup.
    */
   sso?: {
@@ -280,18 +282,18 @@ export interface RakazoDesktop {
      * Starts a sign-in attempt. The app keeps the verifier that answers the challenge, so this page
      * cannot swap the one-time code the return carries for a session.
      */
-    prepare: () => Promise<RakazoDesktopSsoAttempt>;
+    prepare: () => Promise<AlexandriaDesktopSsoAttempt>;
     /** Opens the provider's sign-in in the default browser for a prepared attempt. The result arrives through `onComplete`. */
     open: (authorizationUrl: string, nonce: string) => Promise<void>;
     /** Ends the attempt, so a return that arrives afterwards is ignored. */
     cancel: (nonce: string) => Promise<void>;
     /** The browser returned to the app with the finished sign-in. Returns an unsubscribe function. */
-    onComplete: (listener: (result: RakazoDesktopSsoResult) => void) => () => void;
+    onComplete: (listener: (result: AlexandriaDesktopSsoResult) => void) => () => void;
   };
 }
 
 /**
- * How the desktop app was pointed at a Rakazo server during first-run setup.
+ * How the desktop app was pointed at an Alexandria server during first-run setup.
  * `new` is the Docker Compose stack this app installs and runs on the same computer.
  */
 type DesktopInstanceMode = "new" | "existing";
@@ -305,7 +307,7 @@ interface DesktopSetup {
 
 interface DesktopSetupState {
   defaultLocalUrl: string;
-  /** Hosted Rakazo origin, saved as an `existing` server when chosen. */
+  /** Hosted Alexandria origin, saved as an `existing` server when chosen. */
   cloudUrl: string;
   saved: DesktopSetup | null;
   /** Present when a saved or newly selected server could not be reopened. */
@@ -362,9 +364,9 @@ type DesktopSetupLink = "docker-download";
 
 /**
  * Bridge exposed only to the first-run setup window. The app window keeps the
- * narrower `rakazoDesktop` bridge so a connected server can never re-point the app.
+ * narrower `alexandriaDesktop` bridge so a connected server can never re-point the app.
  */
-interface RakazoSetup {
+interface AlexandriaSetup {
   /** Used only to reserve space for native window controls in the local setup UI. */
   platform: string;
   /** False where the app cannot run its own server, so setup offers only a remote one. */

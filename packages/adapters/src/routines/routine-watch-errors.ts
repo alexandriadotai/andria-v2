@@ -1,4 +1,4 @@
-import { isAbandonedRequest } from "@rakazo/core";
+import { isAbandonedRequest } from "@alexandria/core";
 import { isEgressRefused } from "../network/network-address.js";
 
 /** Thrown when a check cannot be completed; the routine is paused and the bot says why. */

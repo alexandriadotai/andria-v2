@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import type { FleetPrepareDeps } from "../tools/fleet-tools.js";
 import { childSettingsGiven, prepareChildBotUpdate, updateChildBot } from "./child-bot-settings.js";

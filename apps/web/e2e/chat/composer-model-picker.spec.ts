@@ -1,5 +1,5 @@
+import { MODEL_REQUIRED_SEND_ERROR } from "@alexandria/core";
 import { expect, test } from "@playwright/test";
-import { MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -11,7 +11,12 @@ import {
 type BotRow = { id: string; name: string; modelProvider: string | null; modelId: string | null };
 
 test("a missing model opens Models in account Settings from chat", async ({ page }, testInfo) => {
-  await signup(page, `composer-connect-${Date.now()}@rakazo.test`, "password12", "Connect Model");
+  await signup(
+    page,
+    `composer-connect-${Date.now()}@alexandria.test`,
+    "password12",
+    "Connect Model",
+  );
   await completeOnboarding(page);
   await page.route("**/rpc/me", async (route) => {
     const response = await route.fetch();
@@ -60,7 +65,7 @@ test("the chat's model can be changed from the message box once turned on", asyn
   page,
 }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `composer-model-${stamp}@rakazo.test`, "password12", "Composer Model");
+  await signup(page, `composer-model-${stamp}@alexandria.test`, "password12", "Composer Model");
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
@@ -141,7 +146,7 @@ test("the chat's model can be changed from the message box once turned on", asyn
 
 test("the message box lists each model's newest version first", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `composer-model-order-${stamp}@rakazo.test`, "password12", "Model Order");
+  await signup(page, `composer-model-order-${stamp}@alexandria.test`, "password12", "Model Order");
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
@@ -189,7 +194,12 @@ test("the message box lists each connection of a provider on its own", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `composer-model-connections-${stamp}@rakazo.test`, "password12", "Two Keys");
+  await signup(
+    page,
+    `composer-model-connections-${stamp}@alexandria.test`,
+    "password12",
+    "Two Keys",
+  );
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);

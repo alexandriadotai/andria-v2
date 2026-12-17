@@ -4,13 +4,13 @@ import type {
   IntegrationCatalogSurface,
   McpServer,
   McpSourcePreset,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   CATALOG_SEARCH_QUERY_MAX_LENGTH,
   CATALOG_SEARCH_QUERY_MIN_LENGTH,
   isLoopbackHost,
   McpRemoteEndpointSchema,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { MCP_SOURCE_PRESETS } from "./mcp-source-presets.js";
 
 /** The presets a deployment at `webOrigin` can connect, given the integration providers it has

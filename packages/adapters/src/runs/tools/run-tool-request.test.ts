@@ -1,5 +1,5 @@
-import { ROUTINE_NAME_MAX_LENGTH } from "@rakazo/contracts";
-import { REDACTED_MARKER } from "@rakazo/core";
+import { ROUTINE_NAME_MAX_LENGTH } from "@alexandria/contracts";
+import { REDACTED_MARKER } from "@alexandria/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { relabelVaultItem, resolveLoginFill, storeBotSecret } from "../../secrets/bot-secrets.js";

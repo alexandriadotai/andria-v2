@@ -1,19 +1,19 @@
-import type { SettingsScope, VaultPolicy } from "@rakazo/contracts";
+import type { SettingsScope, VaultPolicy } from "@alexandria/contracts";
 import {
   BLOCKED_ITEM_ANSWER,
   BotSecretAuth,
   FULL_VAULT_ANSWER,
   otherSiteOrigin,
   UNCHOSEN_ITEM_ANSWER,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 import {
   currentDbContext,
   lockSpaceSettings,
   runAsSystemInTransaction,
   settingsTarget,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { accountVaultSpaces } from "./vault-spaces.js";
 
 /**

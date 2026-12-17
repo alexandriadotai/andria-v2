@@ -1,19 +1,19 @@
-import { planLimitsReader, readMemberPlanLimits } from "@rakazo/adapters";
-import type { UsageRecord } from "@rakazo/contracts";
+import { planLimitsReader, readMemberPlanLimits } from "@alexandria/adapters";
+import type { UsageRecord } from "@alexandria/contracts";
 import {
   ACCOUNT_EXPORT_PAGE_PATH,
   ACCOUNT_IMPORT_PAGE_PATH,
   attachmentMaxBytes,
   attachmentMaxCount,
-} from "@rakazo/contracts";
-import { AttachmentValidationError, ClientError } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { AttachmentValidationError, ClientError } from "@alexandria/core";
 import {
   IsolationError,
   LISTED_ARTIFACT,
   MEDIA_OPERATION_KINDS,
   memberVisibleWhere,
   readUsageBreakdown,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import { exportBotManifest } from "../bots/bot-export.js";
 import { markUpArtifact } from "../content/artifact-markup.js";

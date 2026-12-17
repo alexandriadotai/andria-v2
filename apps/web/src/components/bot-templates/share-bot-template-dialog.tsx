@@ -1,5 +1,4 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { BotTemplateSharing } from "@rakazo/contracts";
+import type { BotTemplateSharing } from "@alexandria/contracts";
 import {
   Button,
   Dialog,
@@ -12,7 +11,8 @@ import {
   FieldLabel,
   Spinner,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";

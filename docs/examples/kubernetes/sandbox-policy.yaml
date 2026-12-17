@@ -2,15 +2,15 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: rakazo-example-computers
+  name: alexandria-example-computers
   labels:
-    rakazo.example/phase: foundation
+    alexandria.example/phase: foundation
 spec:
   failurePolicy: Fail
   matchConstraints:
     namespaceSelector:
       matchLabels:
-        kubernetes.io/metadata.name: rakazo-sandboxes
+        kubernetes.io/metadata.name: alexandria-sandboxes
     resourceRules:
       - apiGroups:
           - ""
@@ -69,10 +69,10 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: rakazo-example-computers
+  name: alexandria-example-computers
   labels:
-    rakazo.example/phase: foundation
+    alexandria.example/phase: foundation
 spec:
-  policyName: rakazo-example-computers
+  policyName: alexandria-example-computers
   validationActions:
     - Deny

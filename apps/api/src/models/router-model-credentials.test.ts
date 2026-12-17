@@ -1,10 +1,10 @@
+import type { PiOAuthConnected, PiOAuthPersist } from "@alexandria/adapters";
+import * as adapters from "@alexandria/adapters";
+import { ModelSignInError } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { MODEL_KEY_FORMAT_ERROR } from "@alexandria/contracts";
+import { accountPreferencesChangesScope } from "@alexandria/db";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { PiOAuthConnected, PiOAuthPersist } from "@rakazo/adapters";
-import * as adapters from "@rakazo/adapters";
-import { ModelSignInError } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { MODEL_KEY_FORMAT_ERROR } from "@rakazo/contracts";
-import { accountPreferencesChangesScope } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";
@@ -20,7 +20,7 @@ describe("model credential persistence", () => {
   const actor = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@alexandria.test",
     isDeploymentOwner: true,
   } satisfies Actor;
 
@@ -979,7 +979,7 @@ describe("model disconnect", () => {
   const actor = {
     spaceId: "space-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@alexandria.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const connection = (id: string) => ({

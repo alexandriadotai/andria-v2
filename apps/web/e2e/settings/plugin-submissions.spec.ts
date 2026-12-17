@@ -1,5 +1,5 @@
+import type { PluginSubmission } from "@alexandria/contracts";
 import { expect, test } from "@playwright/test";
-import type { PluginSubmission } from "@rakazo/contracts";
 import { captureScreenshot, completeOnboarding, makeAdmin, signup } from "../helpers/helpers";
 
 test.afterEach(async ({ page }) => {
@@ -32,7 +32,12 @@ test("an admin reviews plugin submissions from the emailed admin link", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `plugin-admin-${stamp}@rakazo.test`, "password12", `Plugin Admin ${stamp}`);
+  await signup(
+    page,
+    `plugin-admin-${stamp}@alexandria.test`,
+    "password12",
+    `Plugin Admin ${stamp}`,
+  );
   await completeOnboarding(page);
 
   let submissions = [
@@ -109,7 +114,9 @@ test("an admin reviews plugin submissions from the emailed admin link", async ({
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText("github.com/example/planning-notes");
   const claim = panel.getByRole("listitem", { name: "Planning", exact: true });
-  await expect(claim).toContainText("rakazo.com/integrations/planning");
+  await expect(claim).toContainText(
+    "github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md?integration=planning",
+  );
   await expect(claim).toContainText("github.com/example/planning-notes");
   await expect(rows.first()).toContainText("Page claim awaiting review");
   await expect(claim.getByRole("button", { name: "Reviewer notes" })).toHaveCount(0);

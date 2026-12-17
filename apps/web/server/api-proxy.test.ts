@@ -7,7 +7,7 @@ import {
   BROWSER_EGRESS_BROWSER_PATH,
   BROWSER_EGRESS_DESKTOP_PATH,
   USER_DEVICE_CONNECT_PATH,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import type { PreviewServer } from "vite";
 import { preview } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
@@ -37,7 +37,7 @@ async function startPreview(
   target: string,
   allowedHosts: string[] | true = ["app.example.test", ".team.example.test"],
 ) {
-  const root = await mkdtemp(path.join(tmpdir(), "rakazo-api-proxy-"));
+  const root = await mkdtemp(path.join(tmpdir(), "alexandria-api-proxy-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "dist"));
   await writeFile(path.join(root, "dist", "index.html"), "<!doctype html>");

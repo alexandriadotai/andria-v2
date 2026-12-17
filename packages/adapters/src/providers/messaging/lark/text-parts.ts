@@ -6,17 +6,17 @@ export interface LarkTextPart {
 }
 
 type LarkRootData = NonNullable<Root["data"]> & {
-  rakazoLarkParts?: LarkTextPart[];
+  alexandriaLarkParts?: LarkTextPart[];
 };
 
 export function setLarkTextParts(root: Root, parts: LarkTextPart[]): void {
-  const data: LarkRootData = { ...root.data, rakazoLarkParts: parts };
+  const data: LarkRootData = { ...root.data, alexandriaLarkParts: parts };
   root.data = data;
 }
 
 export function getLarkTextParts(root: Root): LarkTextPart[] | undefined {
-  const data = root.data as { rakazoLarkParts?: unknown } | undefined;
-  const parts = data?.rakazoLarkParts;
+  const data = root.data as { alexandriaLarkParts?: unknown } | undefined;
+  const parts = data?.alexandriaLarkParts;
   if (
     Array.isArray(parts) &&
     parts.every(

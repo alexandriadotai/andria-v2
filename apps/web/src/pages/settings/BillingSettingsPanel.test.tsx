@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
+import { flush } from "@alexandria/core/test-async";
 import { i18n } from "@lingui/core";
-import { flush } from "@rakazo/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createQueryRoot as createRoot } from "../../lib/query/query-root.test-support";
 
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@alexandria/ui-web", () => {
   const Button = ({
     variant: _variant,
     size: _size,
@@ -94,13 +94,13 @@ let trialEnded = false;
 beforeEach(() => {
   i18n.activate("en");
   trialEnded = false;
-  localStorage.setItem("rakazo:space-id", "space-a");
+  localStorage.setItem("alexandria:space-id", "space-a");
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request, init?: RequestInit) => {
       requests.push({
         url: request.url,
-        spaceId: new Headers(init?.headers ?? request.headers).get("x-rakazo-space-id"),
+        spaceId: new Headers(init?.headers ?? request.headers).get("x-alexandria-space-id"),
       });
       if (request.url.endsWith("/billing/endTrial")) {
         trialEnded = true;
@@ -163,9 +163,9 @@ it("sends the panel's confirmations to the space it opened for", async () => {
 
   // Another tab selects another organization while this panel stays open.
   await vi.waitFor(() => expect(container.textContent).toContain("Hours by computer"));
-  localStorage.setItem("rakazo:space-id", "space-b");
+  localStorage.setItem("alexandria:space-id", "space-b");
   act(() => {
-    window.dispatchEvent(new StorageEvent("storage", { key: "rakazo:space-id" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "alexandria:space-id" }));
   });
 
   await act(async () => {
@@ -197,7 +197,7 @@ it("acts on the window's space when another tab switched before the panel opened
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   // This window shows space-a; another tab selected space-b before Billing opened here.
   const client = createSpaceRpc("space-a");
-  localStorage.setItem("rakazo:space-id", "space-b");
+  localStorage.setItem("alexandria:space-id", "space-b");
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -233,7 +233,7 @@ it("opens the billing portal of the window's space, and says so when it cannot",
     vi.fn(async (request: Request, init?: RequestInit) => {
       requests.push({
         url: request.url,
-        spaceId: new Headers(init?.headers ?? request.headers).get("x-rakazo-space-id"),
+        spaceId: new Headers(init?.headers ?? request.headers).get("x-alexandria-space-id"),
       });
       if (request.url.endsWith("/billing/portal") && portalFails)
         return Response.json({ json: { message: "down" } }, { status: 500 });
@@ -244,7 +244,7 @@ it("opens the billing portal of the window's space, and says so when it cannot",
   );
   const assign = vi.fn();
   vi.stubGlobal("location", { ...window.location, assign });
-  localStorage.setItem("rakazo:space-id", "space-b");
+  localStorage.setItem("alexandria:space-id", "space-b");
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);

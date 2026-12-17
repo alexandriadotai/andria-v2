@@ -1,5 +1,5 @@
-import type { ListSearchOptions } from "@rakazo/core";
-import { listSearch } from "@rakazo/core";
+import type { ListSearchOptions } from "@alexandria/core";
+import { listSearch } from "@alexandria/core";
 import { useEffect, useEffectEvent, useState } from "react";
 
 /**

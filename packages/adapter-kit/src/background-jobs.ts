@@ -1,4 +1,4 @@
-import { LifecycleEmailKind } from "@rakazo/contracts";
+import { LifecycleEmailKind } from "@alexandria/contracts";
 import { z } from "zod";
 import type { UnreferencedMachine } from "./computers.js";
 import type { TransactionalEmail } from "./notifications.js";

@@ -3,8 +3,8 @@ import type {
   RealtimeVoiceEvent,
   RealtimeVoiceSession,
   RealtimeVoiceSessionRequest,
-} from "@rakazo/adapter-kit";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { getLogger } from "@alexandria/logging";
 import WebSocket from "ws";
 import {
   VoiceProviderUnavailableError,

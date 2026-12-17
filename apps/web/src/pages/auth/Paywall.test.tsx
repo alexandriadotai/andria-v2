@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
+import { flush } from "@alexandria/core/test-async";
 import { i18n } from "@lingui/core";
-import { flush } from "@rakazo/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,7 +30,7 @@ vi.mock("./Auth", () => ({
     onSubmit: (event: { preventDefault: () => void }) => void;
   }) => <form onSubmit={(event) => onSubmit(event)}>{children}</form>,
 }));
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@alexandria/ui-web", () => {
   const Button = ({
     variant: _variant,
     size: _size,

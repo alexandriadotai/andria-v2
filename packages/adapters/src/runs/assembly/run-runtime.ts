@@ -10,8 +10,8 @@ import type {
   MessagingSurface,
   SecretStore,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import type { LabFeature } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import type { LabFeature } from "@alexandria/contracts";
 import {
   attachmentCountFromEnv,
   availableChatApps,
@@ -19,9 +19,9 @@ import {
   messagingProviderName,
   phoneCallSettings,
   uploadSizeFromEnv,
-} from "@rakazo/core";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import { resolveEncryptionKey } from "@alexandria/core/node/secrets-guard";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   chatHistoryRetentionDays,
   createChatHistoryPruner,
@@ -29,7 +29,7 @@ import {
   createSecurityEventPruner,
   pruneRoutineItems,
   securityEventRetentionDays,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { cliModelRuntime } from "../../cli-models/runtime.js";
 import { reconcileCloudAgents } from "../../cloud-agents/cloud-agent-service.js";
 import { browserEgressRouteIssuer } from "../../computers/browser-egress-run.js";

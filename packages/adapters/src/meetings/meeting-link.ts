@@ -1,4 +1,4 @@
-import { ClientError, meetingPlatformNames } from "@rakazo/core";
+import { ClientError, meetingPlatformNames } from "@alexandria/core";
 import { googleMeetLink } from "../providers/meeting-link/google-meet/google-meet-link.js";
 import { microsoftTeamsLink } from "../providers/meeting-link/microsoft-teams/microsoft-teams-link.js";
 import { zoomMeetingLink } from "../providers/meeting-link/zoom/zoom-link.js";

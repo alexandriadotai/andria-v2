@@ -2,7 +2,7 @@ import { once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { AdapterContext, RealtimeVoiceEvent } from "@rakazo/adapter-kit";
+import type { AdapterContext, RealtimeVoiceEvent } from "@alexandria/adapter-kit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";

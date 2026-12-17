@@ -1,5 +1,5 @@
-import type { RakazoBotImport } from "@rakazo/contracts";
-import { AGENT_IMPORT_MAX_FILES, RakazoBotImportSchema } from "@rakazo/contracts";
+import type { AlexandriaBotImport } from "@alexandria/contracts";
+import { AGENT_IMPORT_MAX_FILES, AlexandriaBotImportSchema } from "@alexandria/contracts";
 import { isRecord } from "../primitives/records.js";
 import { GrokBotExportError } from "./bot-export-error.js";
 
@@ -18,7 +18,7 @@ function parseExportJson(source: string): unknown {
  * A bot's Export file, read on the device: only what an import uses is kept, and whether the
  * export also had workspace files or chat history.
  */
-export function readRakazoBotExport(source: string): RakazoBotImport {
+export function readAlexandriaBotExport(source: string): AlexandriaBotImport {
   const document = parseExportJson(source.replace(/^\uFEFF/, ""));
   if (
     !isRecord(document) ||
@@ -38,12 +38,12 @@ export function readRakazoBotExport(source: string): RakazoBotImport {
     const items = document[key];
     return Array.isArray(items) && items.length > 0;
   });
-  const parsed = RakazoBotImportSchema.safeParse({ ...document, leftOut });
+  const parsed = AlexandriaBotImportSchema.safeParse({ ...document, leftOut });
   if (!parsed.success) throw new GrokBotExportError("not_export");
   return parsed.data;
 }
 
-export function readRakazoBotImportJson(source: string): RakazoBotImport | null {
-  const parsed = RakazoBotImportSchema.safeParse(parseExportJson(source));
+export function readAlexandriaBotImportJson(source: string): AlexandriaBotImport | null {
+  const parsed = AlexandriaBotImportSchema.safeParse(parseExportJson(source));
   return parsed.success ? parsed.data : null;
 }

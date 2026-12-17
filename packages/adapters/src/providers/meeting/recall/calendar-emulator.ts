@@ -12,7 +12,7 @@ const oauthCode = "offline-calendar-code";
 type CalendarState = "connecting" | "connected" | "disconnected";
 type CalendarFixture = {
   id: string;
-  metadata: { rakazoConnectionRef: string };
+  metadata: { alexandriaConnectionRef: string };
   created_at: string;
   status_changes: [{ status: CalendarState; created_at: string }];
 };
@@ -177,10 +177,10 @@ export class RecallCalendarEmulator {
             oauth_client_id: z.literal("offline-calendar-client"),
             oauth_client_secret: z.literal("offline-calendar-secret"),
             oauth_refresh_token: z.literal("offline-refresh"),
-            metadata: z.object({ rakazoConnectionRef: z.string().min(1) }),
+            metadata: z.object({ alexandriaConnectionRef: z.string().min(1) }),
           })
           .parse(await request.json());
-        const calendarId = body.metadata.rakazoConnectionRef.split(".", 1)[0]!;
+        const calendarId = body.metadata.alexandriaConnectionRef.split(".", 1)[0]!;
         const events = [
           this.event(
             calendarId,

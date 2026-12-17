@@ -1,7 +1,7 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, canRetryRun } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { JobPublisher } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import { ACTIVE_RUN_STATUSES, ClientError, canRetryRun } from "@alexandria/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   appendEventInTransaction,
   findNewerReplyInput,
@@ -12,7 +12,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import * as z from "zod";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import type { ThreadTarget } from "./thread-target.js";

@@ -1,7 +1,6 @@
-import { ORPCError } from "@orpc/server";
-import { MessagingInstallRefusedError } from "@rakazo/adapter-kit";
-import { ClientError, displayName } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+import { MessagingInstallRefusedError } from "@alexandria/adapter-kit";
+import { ClientError, displayName } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import {
   crossSpaceCommunicationAllowed,
   formatMessagingLinkCode,
@@ -13,7 +12,8 @@ import {
   runAsSystem,
   sharedBotMessagingIdentity,
   spaceIsShared,
-} from "@rakazo/db";
+} from "@alexandria/db";
+import { ORPCError } from "@orpc/server";
 import type { RouterContext } from "./context.js";
 
 export function messagingRoutes(ctx: RouterContext) {

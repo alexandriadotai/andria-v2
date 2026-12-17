@@ -17,9 +17,17 @@ function compose(args: string[], options?: Parameters<typeof execFileSync>[2]) {
   return execFileSync("docker", [...composeBaseArgs(repoRoot), ...args], options);
 }
 
-const psql = (sqlArgs: string[]) => ["exec", "-T", "postgres", "psql", "-U", "rakazo", ...sqlArgs];
+const psql = (sqlArgs: string[]) => [
+  "exec",
+  "-T",
+  "postgres",
+  "psql",
+  "-U",
+  "alexandria",
+  ...sqlArgs,
+];
 
-const SIDE_DATABASE = `rakazo_restore_${randomUUID().replaceAll("-", "")}`;
+const SIDE_DATABASE = `alexandria_restore_${randomUUID().replaceAll("-", "")}`;
 
 function createSideDatabase() {
   compose(psql(["-d", "postgres", "-c", `CREATE DATABASE ${SIDE_DATABASE}`]), {
@@ -65,9 +73,9 @@ describeBackup("compose backup and restore", () => {
       execSync(`${path.join(repoRoot, "scripts/backup.sh")} ${stamp}`, {
         stdio: "pipe",
         timeout: 60_000,
-        env: { ...process.env, RAKAZO_BACKUP_SKIP_HOMES: "1" },
+        env: { ...process.env, ALEXANDRIA_BACKUP_SKIP_HOMES: "1" },
       });
-      const dump = path.join(repoRoot, "backups", stamp, "rakazo.sql");
+      const dump = path.join(repoRoot, "backups", stamp, "alexandria.sql");
       expect(existsSync(dump)).toBe(true);
       const sql = readFileSync(dump, "utf8");
       expect(sql).toMatch(/CREATE TABLE|CREATE TABLE IF NOT EXISTS/i);

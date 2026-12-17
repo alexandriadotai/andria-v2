@@ -1,4 +1,4 @@
-import type { RunErrorKind } from "@rakazo/contracts";
+import type { RunErrorKind } from "@alexandria/contracts";
 import {
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
@@ -8,7 +8,7 @@ import {
   COMPUTER_UNRESPONSIVE_ERROR,
   isComputerAllowanceUsed,
   providerQuotaResetAt,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { stuckWorkStatusMessages } from "./stuck-work.js";
 
 export const MISSING_TOOL_FINAL_RESPONSE_ERROR =
@@ -44,15 +44,15 @@ export const MISSING_MODEL_RUN_ERROR = "Connect a model in Settings before runni
 export const MODEL_SIGN_IN_EXPIRED_ERROR =
   "The sign-in token expired or was revoked. Connect that model provider again.";
 
-/** A deployment model run while the organization has not chosen Rakazo credits. */
+/** A deployment model run while the organization has not chosen Alexandria credits. */
 export const HOSTED_MODEL_CREDITS_REQUIRED_ERROR =
-  "Connect your own API key in Models or choose Rakazo credits in Billing.";
+  "Connect your own API key in Models or choose Alexandria credits in Billing.";
 
-/** A metered model call the organization's Rakazo credits cannot cover. */
+/** A metered model call the organization's Alexandria credits cannot cover. */
 export const MODEL_CREDITS_EXHAUSTED_ERROR =
   "Not enough model credits. Add credits in Billing or connect your own API key.";
 
-/** A model Rakazo credits cannot price, so only the member's own key can run it. */
+/** A model Alexandria credits cannot price, so only the member's own key can run it. */
 export const MODEL_UNPRICED_FOR_CREDITS_ERROR =
   "This model has no reliable price. Connect your own API key to use it.";
 

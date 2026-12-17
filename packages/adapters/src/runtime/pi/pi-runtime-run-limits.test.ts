@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import type { AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, AgentRuntimeEvent } from "@alexandria/adapter-kit";
 import { expect, it, vi } from "vitest";
 import { WRAP_UP_PROMPT } from "../../runs/assembly/continuation.prompt.js";
 import { HELPER_RUN_LIMITS } from "../../tasks/background-helpers.js";

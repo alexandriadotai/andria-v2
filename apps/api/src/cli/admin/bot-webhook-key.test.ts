@@ -1,10 +1,10 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
+import type { SecretStore } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const storeBotWebhookKey = vi.hoisted(() => vi.fn());
-vi.mock("@rakazo/adapters", () => ({ storeBotWebhookKey }));
-vi.mock("@rakazo/db", () => ({ recordSecurityEvent: vi.fn() }));
+vi.mock("@alexandria/adapters", () => ({ storeBotWebhookKey }));
+vi.mock("@alexandria/db", () => ({ recordSecurityEvent: vi.fn() }));
 
 const { botWebhookKey } = await import("./bot-webhook-key.js");
 

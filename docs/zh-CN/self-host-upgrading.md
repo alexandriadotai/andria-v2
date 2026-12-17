@@ -23,7 +23,7 @@ bash install-images.sh
 
 ## 生产 Compose
 
-先把 `.env` 中的 `RAKAZO_IMAGE_TAG` 改为目标发布标签，再拉取并重建应用服务：
+先把 `.env` 中的 `ALEXANDRIA_IMAGE_TAG` 改为目标发布标签，再拉取并重建应用服务：
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull api worker web
@@ -48,7 +48,7 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env -f infra/compose/do
 然后重启 API 和 worker。
 
 更新器容器（sidecar）使用自己的镜像和标签，因此升级应用时不会重建执行更新的进程。
-需要升级更新器时，明确把 `RAKAZO_UPDATER_IMAGE_TAG` 设为完整的 `sha-<提交号>` 标签，再运行：
+需要升级更新器时，明确把 `ALEXANDRIA_UPDATER_IMAGE_TAG` 设为完整的 `sha-<提交号>` 标签，再运行：
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull updater
@@ -80,7 +80,7 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
 先[备份并演练](./self-host-backups.md)，再在生产服务器运行：
 
 ```bash
-cd /srv/rakazo
+cd /srv/alexandria
 git pull --ff-only
 sudo infra/compose/upgrade-postgres.sh
 ```
@@ -89,10 +89,10 @@ sudo infra/compose/upgrade-postgres.sh
 例如源码版：
 
 ```bash
-sudo RAKAZO_DEPLOY_DIR="$PWD" infra/compose/upgrade-postgres.sh infra/compose/docker-compose.yml
+sudo ALEXANDRIA_DEPLOY_DIR="$PWD" infra/compose/upgrade-postgres.sh infra/compose/docker-compose.yml
 ```
 
-受限网络需设置旧版镜像的 `RAKAZO_POSTGRES_16_IMAGE`，此时 `POSTGRES_IMAGE` 应指向 Postgres 18。
+受限网络需设置旧版镜像的 `ALEXANDRIA_POSTGRES_16_IMAGE`，此时 `POSTGRES_IMAGE` 应指向 Postgres 18。
 脚本会停止服务、复制角色和数据库，并验证权限、策略、序列、行数和应用角色登录后才切换。
 整个复制过程会停机。可用磁盘空间至少为旧数据库数据目录占用量的 125%，再加 1 GiB，
 即一份完整副本、其大小的 25% 余量，以及额外 1 GiB，与升级脚本的容量检查一致。
@@ -149,17 +149,17 @@ WHERE "connectorId" = 'pipedream' AND "status" = 'connected' AND "providerRef" =
 `.github/workflows/publish-server-image.yml` 将镜像发布到 `ghcr.io/<owner>/<repo>/…`，由 `${{ github.repository }}` 推导，
 因此 fork 的 CI 会写入 fork 自己的命名空间。本仓库为：
 
-| 镜像                              | 内容                                                |
-| --------------------------------- | --------------------------------------------------- |
-| `ghcr.io/elie222/rakazo/app`      | api、worker、web 与沙箱监督进程，同一镜像、不同命令 |
-| `ghcr.io/elie222/rakazo/computer` | 用作各机器人计算机的 Linux 桌面                     |
-| `ghcr.io/elie222/rakazo/updater`  | 更新器 sidecar，并包含 Docker CLI                   |
+| 镜像                                           | 内容                                                |
+| ---------------------------------------------- | --------------------------------------------------- |
+| `ghcr.io/anvil-studios-mvp/andria-v2/app`      | api、worker、web 与沙箱监督进程，同一镜像、不同命令 |
+| `ghcr.io/anvil-studios-mvp/andria-v2/computer` | 用作各机器人计算机的 Linux 桌面                     |
+| `ghcr.io/anvil-studios-mvp/andria-v2/updater`  | 更新器 sidecar，并包含 Docker CLI                   |
 
 `infra/compose/docker-compose.images.yml` 是无需检出仓库即可使用上述应用与计算机标签以及 Postgres 的路径。
 监督进程从应用镜像在内部网络运行（无单独发布的监督镜像，也不映射主机端口）。生产 Compose（`docker-compose.prod.yml`）
-在将 `RAKAZO_IMAGE_TAG` 设为已发布标签后也可拉取相同应用标签。
+在将 `ALEXANDRIA_IMAGE_TAG` 设为已发布标签后也可拉取相同应用标签。
 
-从自己的 fork 部署时，将 `RAKAZO_IMAGE` 与 `RAKAZO_UPDATER_IMAGE` 指向自己的命名空间；
+从自己的 fork 部署时，将 `ALEXANDRIA_IMAGE` 与 `ALEXANDRIA_UPDATER_IMAGE` 指向自己的命名空间；
 fork 的 CI 无法发布到他人的命名空间。
 
 | 标签                 | 何时发布                           | 是否会移动                      |
@@ -182,7 +182,7 @@ fork 的 CI 无法发布到他人的命名空间。
 ## 更新器 sidecar
 
 生产 Compose 提供可选的 `updater` profile，运行在私有 `control` 网络。默认部署不启动它，也不需要其凭据。
-启用时设置独立的 `RAKAZO_UPDATER_TOKEN` 并显式启动 profile：
+启用时设置独立的 `ALEXANDRIA_UPDATER_TOKEN` 并显式启动 profile：
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
@@ -190,14 +190,14 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
 ```
 
 在 `http://updater:7092` 暴露 `/health`、`/state`、`/plan`、`/apply`、`/rollback`，
-使用 `RAKAZO_UPDATER_TOKEN` 认证。上述命令行升级不需要 sidecar；它用于通过私有 HTTP API 自动应用/回滚。
+使用 `ALEXANDRIA_UPDATER_TOKEN` 认证。上述命令行升级不需要 sidecar；它用于通过私有 HTTP API 自动应用/回滚。
 仅部署工具应调用这些接口；应用账号没有更新端点，应用 API 也不会收到更新器令牌。
 
 API 无法自行更新：其镜像内没有 `.git`，容器内也没有机制重启自身。因此工作在独立的 `updater` 容器中完成：
 
 - _官方仓库：_ 用 `git ls-remote --tags` 解析最新稳定发布及其源码提交，在 `.env` 中固定完整 `sha-<提交号>`
-  镜像标签，将旧标签保存在 `RAKAZO_IMAGE_TAG_PREVIOUS`，显式拉取新镜像后执行 `up -d --wait --pull never`；服务器上不构建。
-- _Fork（高级）：_ fork 没有已发布镜像，sidecar 在 `RAKAZO_DEPLOY_DIR` 中快进检出并执行 `up -d --build`，
+  镜像标签，将旧标签保存在 `ALEXANDRIA_IMAGE_TAG_PREVIOUS`，显式拉取新镜像后执行 `up -d --wait --pull never`；服务器上不构建。
+- _Fork（高级）：_ fork 没有已发布镜像，sidecar 在 `ALEXANDRIA_DEPLOY_DIR` 中快进检出并执行 `up -d --build`，
   需数分钟。仅指向你控制且已审查的 fork，因为 sidecar 通过 root 等价的 Docker 套接字运行该 Compose 文件。
 
 更新与回滚串行执行。拉取失败不影响正在运行的服务；重建失败会恢复先前的环境固定值并尝试部署缓存中的旧镜像。
@@ -214,18 +214,18 @@ Fork 构建失败也会恢复更新前的分支与提交。数据库迁移不会
 
 ```dotenv
 COMPOSE_PROFILES=updater
-RAKAZO_DEPLOY_DIR=/srv/rakazo
-RAKAZO_AUTO_UPDATE_INTERVAL_HOURS=6
+ALEXANDRIA_DEPLOY_DIR=/srv/alexandria
+ALEXANDRIA_AUTO_UPDATE_INTERVAL_HOURS=6
 ```
 
-`RAKAZO_DEPLOY_DIR` 使用 Docker 守护进程可见的绝对路径；Docker Desktop 见下文「部署目录」一节。
-新安装由安装器生成 `RAKAZO_UPDATER_TOKEN`；旧安装可追加专用令牌（勿打印到终端）：
+`ALEXANDRIA_DEPLOY_DIR` 使用 Docker 守护进程可见的绝对路径；Docker Desktop 见下文「部署目录」一节。
+新安装由安装器生成 `ALEXANDRIA_UPDATER_TOKEN`；旧安装可追加专用令牌（勿打印到终端）：
 
 ```bash
-printf '\nRAKAZO_UPDATER_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
+printf '\nALEXANDRIA_UPDATER_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
 ```
 
-若堆栈使用叠加文件，将 `RAKAZO_COMPOSE_FILE` 设为与手工操作时相同的文件列表，例如
+若堆栈使用叠加文件，将 `ALEXANDRIA_COMPOSE_FILE` 设为与手工操作时相同的文件列表，例如
 `docker-compose.images.yml:docker-compose.override.yml`。镜像堆栈会拉取计算机镜像并默认重建一次性拉取桩与监督进程；
 已有机器人计算机保持运行。随后在部署目录启动更新器：
 
@@ -249,22 +249,22 @@ docker compose --env-file .env -f docker-compose.images.yml logs --tail 50 updat
 **定时更新跟随稳定源码提交，不跟随注册表摘要变化。** 同一提交的镜像重建或重新发布不会触发部署；
 需从新提交发布新的稳定版本才会自动滚动。
 
-暂停调度：在 `.env` 中设 `RAKAZO_AUTO_UPDATE_INTERVAL_HOURS=0` 后执行相同的 `up -d updater`。
+暂停调度：在 `.env` 中设 `ALEXANDRIA_AUTO_UPDATE_INTERVAL_HOURS=0` 后执行相同的 `up -d updater`。
 手工回滚前应先暂停，否则下一次定时检查会再次应用较新发布。`/state` 报告 `autoUpdateIntervalHours` 与上次更新结果；
 调度关闭时仍可使用 `/apply` 与 `/rollback`。计算机桩使用 `pull_policy: missing`，因此普通拉取与安装器重跑会复用本地缓存的回滚镜像。
 详情与容器内调用示例见[英文升级指南](../self-host-upgrading.md#scheduled-stable-updates)。
 
 ## 部署目录必须是同一路径
 
-`RAKAZO_DEPLOY_DIR` 以相同路径绑定挂载进更新器（`${RAKAZO_DEPLOY_DIR}:${RAKAZO_DEPLOY_DIR}`），这是负载相关而非仅为整洁。
-生产 Compose 默认两侧为 `/srv/rakazo`；其他布局须显式设置。更新器在容器内执行 `docker compose` 时，
+`ALEXANDRIA_DEPLOY_DIR` 以相同路径绑定挂载进更新器（`${ALEXANDRIA_DEPLOY_DIR}:${ALEXANDRIA_DEPLOY_DIR}`），这是负载相关而非仅为整洁。
+生产 Compose 默认两侧为 `/srv/alexandria`；其他布局须显式设置。更新器在容器内执行 `docker compose` 时，
 本文件中的相对绑定挂载（`../../.env`、`./Caddyfile.prod` 等）相对该路径展开；守护进程必须能解析相同字符串，
-否则会静默创建空目录。须将 `COMPOSE_PROJECT_NAME` 传入更新器；独立 sidecar 可设 `RAKAZO_COMPOSE_PROJECT_NAME`，
-否则回退为 `rakazo-prod`。
+否则会静默创建空目录。须将 `COMPOSE_PROJECT_NAME` 传入更新器；独立 sidecar 可设 `ALEXANDRIA_COMPOSE_PROJECT_NAME`，
+否则回退为 `alexandria-prod`。
 
-- **Linux：** 守护进程与宿主共享文件系统，检出路径即可，例如 `/srv/rakazo`。
+- **Linux：** 守护进程与宿主共享文件系统，检出路径即可，例如 `/srv/alexandria`。
 - **Docker Desktop（Windows/macOS）：** 守护进程在虚拟机中，`C:` 在 Windows 上常映射为 `/run/desktop/mnt/host/c`，
-  因此 `C:\\Users\\you\\rakazo` 应设为 `RAKAZO_DEPLOY_DIR=/run/desktop/mnt/host/c/Users/you/rakazo`。
+  因此 `C:\\Users\\you\\alexandria` 应设为 `ALEXANDRIA_DEPLOY_DIR=/run/desktop/mnt/host/c/Users/you/alexandria`。
   勿用 Windows 原生路径（盘符冒号会导致 `mount denied`），勿用 `/mnt/c/...`（可能静默为空目录）。
 
 部署前验证：
@@ -272,22 +272,22 @@ docker compose --env-file .env -f docker-compose.images.yml logs --tail 50 updat
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater run --rm updater \
-  sh -c 'git -C "$RAKAZO_DEPLOY_DIR" log --oneline -1'
+  sh -c 'git -C "$ALEXANDRIA_DEPLOY_DIR" log --oneline -1'
 ```
 
 须打印检出目录的当前 HEAD。宿主 Git 的 `core.autocrlf=true` 不阻止 `/apply`（更新器忽略仅 CR 差异）。
 
 ## 叠加 Compose 文件
 
-`RAKAZO_COMPOSE_FILE` 接受列表，分隔符与 Compose 的 `COMPOSE_FILE` 相同（默认 `:`，或由 `COMPOSE_PATH_SEPARATOR` 指定）。
+`ALEXANDRIA_COMPOSE_FILE` 接受列表，分隔符与 Compose 的 `COMPOSE_FILE` 相同（默认 `:`，或由 `COMPOSE_PATH_SEPARATOR` 指定）。
 每项成为独立的 `--file`，顺序与配置一致，使更新器调和与运维手工相同的堆栈：
 
 ```env
-RAKAZO_COMPOSE_FILE=infra/compose/docker-compose.prod.yml:ops/compose/overlay.yml
+ALEXANDRIA_COMPOSE_FILE=infra/compose/docker-compose.prod.yml:ops/compose/overlay.yml
 ```
 
-每项单独校验且须位于 `RAKAZO_DEPLOY_DIR` 内。若叠加文件新增由应用镜像构建的服务，
-在逗号分隔的 `RAKAZO_UPDATE_SERVICES` 中命名（例如 `supervisor`），以便随应用一起拉取、重建与回滚。
+每项单独校验且须位于 `ALEXANDRIA_DEPLOY_DIR` 内。若叠加文件新增由应用镜像构建的服务，
+在逗号分隔的 `ALEXANDRIA_UPDATE_SERVICES` 中命名（例如 `supervisor`），以便随应用一起拉取、重建与回滚。
 这些名称**追加**到内置的 `api`、`worker`、`web`，不会替换它们。
 
 ## 更新器的权限
@@ -300,6 +300,6 @@ RAKAZO_COMPOSE_FILE=infra/compose/docker-compose.prod.yml:ops/compose/overlay.ym
 - 进程环境仅含更新器设置；应用密钥留在 Compose 读取的挂载 `.env` 中，不加载进本容器。
 - Docker CLI 仅存在于更新器镜像；api、worker、web 保持 `cap_drop: ALL` 且无套接字。
 
-启用 `updater` profile 要求 `RAKAZO_UPDATER_TOKEN` 为独立随机值（生产至少 32 字符），
+启用 `updater` profile 要求 `ALEXANDRIA_UPDATER_TOKEN` 为独立随机值（生产至少 32 字符），
 且不同于 `BETTER_AUTH_SECRET`、`SANDBOX_SUPERVISOR_TOKEN` 与 `SCREEN_PROXY_SECRET`。
 若不愿授予该能力，请保持 profile 关闭。

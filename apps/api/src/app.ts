@@ -13,7 +13,7 @@ import type {
   SandboxProvider,
   TransactionalEmailProvider,
   WebProvider,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import type {
   ComposioProvider,
   ConnectorRegistry,
@@ -23,7 +23,7 @@ import type {
   RemoteConnectorDependencies,
   RunRuntimeEnv,
   UserDeviceGateway,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import {
   BillingEmulator,
   CodexCatalogCache,
@@ -69,12 +69,12 @@ import {
   unwrapObjectAgentHomeStore,
   verifyModelServesAgents,
   withHostComputerScreen,
-} from "@rakazo/adapters";
-import { createAuth, emailCopyAvailable, isBlockedAuthPath } from "@rakazo/auth";
-import type { ModelCredential } from "@rakazo/contracts";
-import { isLocalhostOrLoopbackIp, SERVER_BUILD_HEADER } from "@rakazo/contracts";
-import { encryptionKeyWarning } from "@rakazo/core/node/secrets-guard";
-import type { Pool, PrismaClient } from "@rakazo/db";
+} from "@alexandria/adapters";
+import { createAuth, emailCopyAvailable, isBlockedAuthPath } from "@alexandria/auth";
+import type { ModelCredential } from "@alexandria/contracts";
+import { isLocalhostOrLoopbackIp, SERVER_BUILD_HEADER } from "@alexandria/contracts";
+import { encryptionKeyWarning } from "@alexandria/core/node/secrets-guard";
+import type { Pool, PrismaClient } from "@alexandria/db";
 import {
   configureProviderTransactionPool,
   createBoardEvents,
@@ -83,17 +83,17 @@ import {
   databaseOutage,
   parsePositiveInteger,
   runAsSystem,
-} from "@rakazo/db";
-import type { Logger } from "@rakazo/logging";
+} from "@alexandria/db";
+import type { Logger } from "@alexandria/logging";
 import {
   bestEffort,
   createServiceLogger,
   getLogger,
   installLogger,
   SERVICE_NAMES,
-} from "@rakazo/logging";
-import { requestLogging } from "@rakazo/logging/hono";
-import { MarkdownMemoryStore } from "@rakazo/memory";
+} from "@alexandria/logging";
+import { requestLogging } from "@alexandria/logging/hono";
+import { MarkdownMemoryStore } from "@alexandria/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { finishStalledOrganizationDeletions } from "./account/account-deletion.js";
@@ -262,7 +262,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     ? { prisma: prismaOverride, pool: undefined }
     : createDb(env.databaseUrl, {
         poolMax,
-        applicationName: "rakazo-api",
+        applicationName: "alexandria-api",
         keyProvider: contentKeyProviderFromEnv(),
         encryptContent: env.contentEncryption,
         onQuerySuccess: () => databaseOutage.querySucceeded(),
@@ -298,7 +298,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   if (!inMemoryJobs && !created.pool) {
     ownedJobPool = createPool(env.databaseUrl, {
       poolMax: parsePositiveInteger(process.env.DB_POOL_MAX, 4),
-      applicationName: "rakazo-api-jobs",
+      applicationName: "alexandria-api-jobs",
     });
   }
   const jobPool = created.pool ?? ownedJobPool;

@@ -1,6 +1,6 @@
-import { routineWakeupJob, SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import { MISSING_MODEL_RUN_ERROR, ONCE_ROUTINE_CRON } from "@rakazo/core";
-import { Prisma } from "@rakazo/db";
+import { routineWakeupJob, SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import { MISSING_MODEL_RUN_ERROR, ONCE_ROUTINE_CRON } from "@alexandria/core";
+import { Prisma } from "@alexandria/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { McpEventRequestError } from "../mcp/events/event-client.js";
 import {

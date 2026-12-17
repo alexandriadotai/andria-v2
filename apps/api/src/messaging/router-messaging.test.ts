@@ -1,8 +1,8 @@
+import type { Actor } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
 import type { InferRouterInitialContext } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { Actor } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -345,7 +345,7 @@ function messagingDeps(
       openSignup: false,
       channelBot: overrides.channelBot,
     },
-    dataDir: "/tmp/rakazo-router-test",
+    dataDir: "/tmp/alexandria-router-test",
     ...(overrides.workspaceProvider && {
       messagingInstallations: { provider: { provider: overrides.workspaceProvider } },
     }),
@@ -353,7 +353,7 @@ function messagingDeps(
   const actor = {
     spaceId: "ws-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@alexandria.test",
     isDeploymentOwner: false,
   } satisfies Actor;
   return {

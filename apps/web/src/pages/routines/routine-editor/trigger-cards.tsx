@@ -1,14 +1,12 @@
-import { plural } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   Routine,
   RoutineEmailSenders,
   RoutineEventTrigger,
   RoutineEventWhere,
-} from "@rakazo/contracts";
-import { RESTOCK_VARIANT_MAX, ROUTINE_WATCH_MIN_MINUTES } from "@rakazo/contracts";
-import { mcpEventLabel } from "@rakazo/core/routine-presets";
-import { routineEventFieldText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+} from "@alexandria/contracts";
+import { RESTOCK_VARIANT_MAX, ROUTINE_WATCH_MIN_MINUTES } from "@alexandria/contracts";
+import { mcpEventLabel } from "@alexandria/core/routine-presets";
+import { routineEventFieldText, routineMessageTriggerLabel } from "@alexandria/i18n/routine-event";
 import {
   Button,
   cn,
@@ -22,7 +20,9 @@ import {
   OptionSelect,
   Switch,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { plural } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Check,
   ChevronUp,

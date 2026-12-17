@@ -1,5 +1,5 @@
-import { ModelAccountError, ModelOutputError, TransientModelError } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
+import { ModelAccountError, ModelOutputError, TransientModelError } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   backOffRoutineAfterAccountError,

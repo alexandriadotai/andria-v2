@@ -1,5 +1,5 @@
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import { expect, it, vi } from "vitest";
 import {
   botTemplateDraft,
@@ -13,7 +13,7 @@ import {
 const actor: Actor = {
   spaceId: "space-1",
   userId: "user-1",
-  email: "user@rakazo.test",
+  email: "user@alexandria.test",
   isDeploymentOwner: false,
 };
 
@@ -54,7 +54,7 @@ function fakeDb(instructions: string, onLock: () => string = () => instructions)
 }
 
 const listing = { summary: "A digest" };
-const adminEmails = ["admin@rakazo.test"];
+const adminEmails = ["admin@alexandria.test"];
 
 it("refuses to share a bot that changed after its owner reviewed it, even while the send waits", async () => {
   const { db: reviewedDb } = fakeDb("Write calm digests.");

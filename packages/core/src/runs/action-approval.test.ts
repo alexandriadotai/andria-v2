@@ -1,4 +1,4 @@
-import { connectionToolRuleValue } from "@rakazo/contracts";
+import { connectionToolRuleValue } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import type { ActionApprovalRule, ApprovalMode } from "./approval/action-approval.js";
 import {

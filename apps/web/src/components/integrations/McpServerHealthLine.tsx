@@ -1,7 +1,7 @@
+import type { McpServerHealth } from "@alexandria/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@alexandria/contracts";
+import { Disclosure, Spinner } from "@alexandria/ui-web";
 import { Trans } from "@lingui/react/macro";
-import type { McpServerHealth } from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
-import { Disclosure, Spinner } from "@rakazo/ui-web";
 import { CircleDashed, TriangleAlert } from "lucide-react";
 
 /**

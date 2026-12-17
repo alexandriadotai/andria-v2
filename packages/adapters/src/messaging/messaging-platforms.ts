@@ -1,6 +1,6 @@
-import type { MessagingOutbound } from "@rakazo/adapter-kit";
-import { isVitestRuntime } from "@rakazo/core/node/test-runtime";
-import { getLogger } from "@rakazo/logging";
+import type { MessagingOutbound } from "@alexandria/adapter-kit";
+import { isVitestRuntime } from "@alexandria/core/node/test-runtime";
+import { getLogger } from "@alexandria/logging";
 import { parseMarkdown } from "chat";
 import { inboundOrigin } from "../ingress/ingress-factory.js";
 import { larkMessaging } from "../providers/messaging/lark/lark-messaging.js";

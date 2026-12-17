@@ -1,9 +1,9 @@
+import type { SecretStore } from "@alexandria/adapter-kit";
+import type { ThinkingLevel } from "@alexandria/contracts";
+import { ThinkingLevelSchema } from "@alexandria/contracts";
+import { isTimeoutError, readResponseWithin } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import type { OAuthCredential } from "@earendil-works/pi-ai";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { ThinkingLevel } from "@rakazo/contracts";
-import { ThinkingLevelSchema } from "@rakazo/contracts";
-import { isTimeoutError, readResponseWithin } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
 import type { StoredModelSecret } from "../../../models/model-secret.js";
 import { parseModelSecret } from "../../../models/model-secret.js";
 import { listAvailablePiCatalog } from "./pi-catalog-availability.js";
@@ -97,7 +97,7 @@ export async function fetchCodexCatalog(
       headers: {
         authorization: `Bearer ${accessToken}`,
         "chatgpt-account-id": accountId,
-        originator: "rakazo",
+        originator: "alexandria",
         accept: "application/json",
       },
       redirect: "error",

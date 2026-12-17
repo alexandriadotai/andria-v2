@@ -3,7 +3,7 @@ import { captureScreenshot, signup } from "../helpers/helpers";
 
 test("an account owner redeems a credit code from a link", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `redeem-${stamp}@rakazo.test`, "password12", `Redeem ${stamp}`);
+  await signup(page, `redeem-${stamp}@alexandria.test`, "password12", `Redeem ${stamp}`);
   const redeemed: unknown[] = [];
   await page.route("**/rpc/billing/redeemCreditCode", async (route) => {
     redeemed.push(route.request().postDataJSON().json);
@@ -22,7 +22,7 @@ test("an unverified account is sent a code to verify its email before redeeming"
   page,
 }, testInfo) => {
   const stamp = Date.now();
-  const email = `redeem-verify-${stamp}@rakazo.test`;
+  const email = `redeem-verify-${stamp}@alexandria.test`;
   await signup(page, email, "password12", `Verify ${stamp}`);
   await page.route("**/rpc/billing/redeemCreditCode", (route) =>
     route.fulfill({

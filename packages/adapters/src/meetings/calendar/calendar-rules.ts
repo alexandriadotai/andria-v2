@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { MeetingCalendarEvent } from "@rakazo/adapter-kit";
-import type { Prisma } from "@rakazo/db";
+import type { MeetingCalendarEvent } from "@alexandria/adapter-kit";
+import type { Prisma } from "@alexandria/db";
 
 export type CalendarRule = { scope: string; targetId: string; botId: string | null };
 

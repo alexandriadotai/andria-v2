@@ -12,7 +12,7 @@ let sent: Array<[string, string | null]>;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // Another tab has moved to Space Y since this one opened a chat in Space X.
-  localStorage.setItem("rakazo:space-id", "space-y");
+  localStorage.setItem("alexandria:space-id", "space-y");
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -20,7 +20,7 @@ beforeEach(() => {
       const procedure = new URL(request.url).pathname.slice("/rpc/".length);
       sent.push([
         procedure,
-        new Headers(init?.headers ?? request.headers).get("x-rakazo-space-id"),
+        new Headers(init?.headers ?? request.headers).get("x-alexandria-space-id"),
       ]);
       return Response.json({
         json: {

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { AdminCommandError } from "./admin-command.js";
 import { backfillBillingCustomerIds } from "./billing-analytics-backfill.js";

@@ -1,6 +1,6 @@
-import { ReplyPresentationSchema } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+import { ReplyPresentationSchema } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { storedMessageBlocks } from "@alexandria/db";
 import type { LaneRow } from "./outbound-lane.js";
 export async function replyPresentation(prisma: PrismaClient, row: LaneRow, provider: string) {
   // Only the first part owns the visual, including on a durable retry.

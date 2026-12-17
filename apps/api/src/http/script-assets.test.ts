@@ -1,10 +1,10 @@
-import { CHART_RUNTIME_PATH, PAGE_RUNTIME_PATH } from "@rakazo/core/page-viewer";
-import { buildPageRuntime } from "@rakazo/page-kit/runtime-build";
+import { CHART_RUNTIME_PATH, PAGE_RUNTIME_PATH } from "@alexandria/core/page-viewer";
+import { buildPageRuntime } from "@alexandria/page-kit/runtime-build";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { DIAGRAM_SCRIPT_PATH, mountScriptAssets } from "./script-assets.js";
 
-vi.mock(import("@rakazo/page-kit/runtime-build"), async (actual) => {
+vi.mock(import("@alexandria/page-kit/runtime-build"), async (actual) => {
   const runtime = await actual();
   return { ...runtime, buildPageRuntime: vi.fn(runtime.buildPageRuntime) };
 });
@@ -30,7 +30,7 @@ describe("script asset routes", () => {
       /^"mermaid-\d+\.\d+\.\d+"$/,
       'globalThis["mermaid"]',
     ],
-    [PAGE_RUNTIME_PATH, "public, no-cache", /^"page-runtime-[\w-]{22}"$/, "RakazoPage"],
+    [PAGE_RUNTIME_PATH, "public, no-cache", /^"page-runtime-[\w-]{22}"$/, "AlexandriaPage"],
     [CHART_RUNTIME_PATH, "public, no-cache", /^"chart-runtime-[\w-]{22}"$/, "chart-data"],
   ])("serves %s as a cacheable public script", async (path, cacheControl, etag, global) => {
     const response = await app.request(path);

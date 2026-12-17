@@ -1,6 +1,8 @@
-# Contributing to Rakazo
+# Contributing to Alexandria
 
-Thanks for helping improve Rakazo. Keep changes focused and testable.
+Describe the workflow your change improves and how to reproduce it with synthetic data.
+For Slack and web changes, keep permissions and decisions consistent across both surfaces.
+When changing agent behavior, include a replay or evaluation that exercises the full task.
 
 ## Run locally
 
@@ -13,7 +15,7 @@ The main checkout is the original clone, located through `git worktree list` rat
 a fixed directory or branch name.
 Worktrees attached to a bare repository skip copying because there is no original checkout.
 The source must be a Git-ignored regular file; symbolic links are rejected.
-Settings such as `RAKAZO_DEV_TAILNET=1` are inherited only when you enabled them locally;
+Settings such as `ALEXANDRIA_DEV_TAILNET=1` are inherited only when you enabled them locally;
 the setup command does not enable sharing or change any settings. If the main checkout
 has no `.env`, development uses its usual defaults.
 
@@ -128,10 +130,6 @@ capability config, fixtures, logs, or snapshots; use the encrypted secret store 
 - Title and describe it as [AGENTS.md](AGENTS.md) says: a plain-sentence title, then What, Why, Changes and Tested (the PR template has the headings).
 - Link related issues when applicable.
 
-## Contact
+## Reporting security issues
 
-| Address                                           | Use for                                               |
-| ------------------------------------------------- | ----------------------------------------------------- |
-| [security@rakazo.com](mailto:security@rakazo.com) | Vulnerabilities only — see [SECURITY.md](SECURITY.md) |
-| [support@rakazo.com](mailto:support@rakazo.com)   | User and support questions                            |
-| [elie@rakazo.com](mailto:elie@rakazo.com)         | Maintainer                                            |
+Follow the [private reporting instructions](SECURITY.md) for sensitive findings.

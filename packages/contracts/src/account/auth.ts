@@ -28,14 +28,14 @@ export const signInProviderSchema = z.object({
 });
 export type SignInProvider = z.infer<typeof signInProviderSchema>;
 
-/** Where a sign-in in the browser returns to the Exact alpha, which installs beside the Rakazo app. */
-export const EXACT_SIGN_IN_CALLBACK_URL = "rakazo-exact://sign-in";
+/** Where a sign-in in the browser returns to the Exact alpha, which installs beside the Alexandria app. */
+export const EXACT_SIGN_IN_CALLBACK_URL = "alexandria-exact://sign-in";
 
 /** Where the desktop app's single sign-on returns from the user's browser with a one-time code. */
-export const DESKTOP_SSO_RETURN_URL = "rakazo://sso";
+export const DESKTOP_SSO_RETURN_URL = "alexandria://sso";
 
 /** Readable by the sign-in page; set only after a sign-in succeeds. Holds a provider id or `email`. */
-export const LAST_SIGN_IN_COOKIE = "rakazo_last_sign_in";
+export const LAST_SIGN_IN_COOKIE = "alexandria_last_sign_in";
 
 /** The chooser button a remembered sign-in method belongs to: a provider id, or `email`. */
 export function lastSignInChoice(method: string | null | undefined): string | null {

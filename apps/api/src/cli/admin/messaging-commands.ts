@@ -1,9 +1,9 @@
-import type { AdapterContext, JobPublisher } from "@rakazo/adapter-kit";
+import type { AdapterContext, JobPublisher } from "@alexandria/adapter-kit";
 import {
   DeploymentMessagingSettings,
   GraphileJobPublisher,
   registeredDeploymentMessagingCodecs,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import type { AdminCommand, AdminContext, AdminResult } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 

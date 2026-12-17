@@ -5,10 +5,10 @@ import type {
   ConnectorEvent,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
-import { readResponseWithin } from "@rakazo/core";
-import { isVitestRuntime } from "@rakazo/core/node/test-runtime";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { readResponseWithin } from "@alexandria/core";
+import { isVitestRuntime } from "@alexandria/core/node/test-runtime";
+import { getLogger } from "@alexandria/logging";
 import { catalogToolPrefix } from "../../../approvals/approval-effect.js";
 import {
   approvedAccounts,
@@ -107,7 +107,7 @@ class DigitalOceanHttpError extends Error {
 
 /**
  * DigitalOcean Action Gateway: connections keyed by an actor id we derive per user and Space,
- * and tool calls through one endpoint per actor that allows every call, since Rakazo asks for
+ * and tool calls through one endpoint per actor that allows every call, since Alexandria asks for
  * approval itself.
  */
 export class DigitalOceanConnector implements ManagedConnectorProvider {

@@ -3,7 +3,7 @@ import {
   createModelProbe,
   initialModelProbeState,
   MODEL_DISCOVERY_DELAY_MS,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTimeout } from "./hooks.js";
 

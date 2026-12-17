@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { AES_GCM_OVERHEAD_BYTES, openAesGcm, sealAesGcm } from "@rakazo/core/node/aes-gcm";
+import { AES_GCM_OVERHEAD_BYTES, openAesGcm, sealAesGcm } from "@alexandria/core/node/aes-gcm";
 
 const MAX_CONTEXT_BYTES = 1_600;
 const MAX_TOKEN_LENGTH = Math.ceil(((MAX_CONTEXT_BYTES + AES_GCM_OVERHEAD_BYTES) * 4) / 3);

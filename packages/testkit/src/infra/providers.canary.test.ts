@@ -7,10 +7,10 @@ import {
   E2BSandboxProvider,
   NovitaSandboxProvider,
   PiAgentRuntime,
-} from "@rakazo/adapters";
-import type { RunStatus } from "@rakazo/contracts";
-import { isTerminal } from "@rakazo/core";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
+} from "@alexandria/adapters";
+import type { RunStatus } from "@alexandria/contracts";
+import { isTerminal } from "@alexandria/core";
+import { loadRootEnv } from "@alexandria/core/node/load-root-env";
 import { afterAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 
@@ -248,7 +248,7 @@ describeExe("live exe.dev canary", () => {
       expect((await run(["id", "-u"])).trim()).toBe("1000");
       // Nothing of the image's desktop is left running as root.
       expect(await run(["bash", "-c", "ps -o user= -C Xvfb,x11vnc,websockify | sort -u"])).toBe(
-        "rakazo\n",
+        "alexandria\n",
       );
       await sandbox.writeFile(
         computer,
@@ -265,7 +265,7 @@ describeExe("live exe.dev canary", () => {
       expect((await fetch(screen.url!, { redirect: "manual" })).status).not.toBe(200);
       expect((await fetch(screen.url!, { headers: screen.headers })).status).toBe(200);
 
-      // The workspace survives a stop because Rakazo saves it; the VM itself is deleted.
+      // The workspace survives a stop because Alexandria saves it; the VM itself is deleted.
       const workspace: { path: string; content: Uint8Array; executable?: boolean }[] = [];
       for await (const file of sandbox.exportWorkspace(computer, ctx)) {
         if ("content" in file) workspace.push(file);
@@ -453,8 +453,8 @@ describePiApp("live OpenRouter product journey", () => {
   });
 
   it("completes a bot turn through the API with the live model", async () => {
-    const { createApp } = await import("@rakazo/api/app");
-    dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-pi-"));
+    const { createApp } = await import("@alexandria/api/app");
+    dataDir = mkdtempSync(path.join(tmpdir(), "alexandria-pi-"));
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
@@ -463,7 +463,7 @@ describePiApp("live OpenRouter product journey", () => {
     });
     stop = handles.stop;
     const stamp = Date.now();
-    const email = `pi-${stamp}@rakazo.test`;
+    const email = `pi-${stamp}@alexandria.test`;
     const signup = await handles.app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },

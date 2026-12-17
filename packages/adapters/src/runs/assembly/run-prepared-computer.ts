@@ -1,12 +1,12 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";
+import type { MessageBlock } from "@alexandria/contracts";
+import { BACKGROUND_HELPER_TRIGGER } from "@alexandria/core";
 import {
   hasActiveComputerControl,
   PrivateChatComputerOffError,
   parseComputerMode,
   storedMessageBlocks,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { recordComputerDisk } from "../../computers/computer-disk.js";
 import { routineSleepNotAfter, scheduleComputerSleep } from "../../computers/computer-idle.js";
 import {

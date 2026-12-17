@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify operators when a production backup fails
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/alexandria-host-alert backup-failure "Nightly backup failed. Inspect alexandria-backup.service on the server."
+StateDirectory=alexandria/alerts
+StateDirectoryMode=0700
+ProtectSystem=strict
+ReadWritePaths=/var/lib/alexandria/alerts
+PrivateTmp=true

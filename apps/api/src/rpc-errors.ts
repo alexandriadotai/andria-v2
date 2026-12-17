@@ -1,4 +1,3 @@
-import { ORPCError, ValidationError } from "@orpc/server";
 import {
   BillingPaymentNotCompletedError,
   ConnectorAuthUnavailableError,
@@ -9,13 +8,14 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   VoiceAccountError,
-} from "@rakazo/adapter-kit";
-import { ComputerRecoveryRequiredError } from "@rakazo/adapters";
-import { ConnectionSetupError } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { databaseOutage, IsolationError, ProviderTransactionBusyError } from "@rakazo/db";
-import { enrichLogContext, getLogContext, getLogger, wasReportedError } from "@rakazo/logging";
-import { markExpectedFailure } from "@rakazo/logging/hono";
+} from "@alexandria/adapter-kit";
+import { ComputerRecoveryRequiredError } from "@alexandria/adapters";
+import { ConnectionSetupError } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { databaseOutage, IsolationError, ProviderTransactionBusyError } from "@alexandria/db";
+import { enrichLogContext, getLogContext, getLogger, wasReportedError } from "@alexandria/logging";
+import { markExpectedFailure } from "@alexandria/logging/hono";
+import { ORPCError, ValidationError } from "@orpc/server";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { clientErrorStatus } from "./client-error-status.js";

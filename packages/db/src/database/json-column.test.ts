@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import type { MessageBlock } from "@alexandria/contracts";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -18,7 +18,7 @@ const warnings = () =>
   sink.events.map(({ level, table, column, id }) => ({ level, table, column, id }));
 beforeEach(() => {
   sink = createTestSink();
-  installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+  installLogger(createLogger({ service: "alexandria-api", sinks: [sink], level: "debug" }));
 });
 
 describe("readJsonColumn", () => {

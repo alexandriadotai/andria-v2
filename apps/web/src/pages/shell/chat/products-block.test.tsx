@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+
+import { RemoteImagesContext } from "@alexandria/chat-ui/web";
+import type { ProductItem } from "@alexandria/contracts";
 import { i18n } from "@lingui/core";
-import { RemoteImagesContext } from "@rakazo/chat-ui/web";
-import type { ProductItem } from "@rakazo/contracts";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

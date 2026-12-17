@@ -2,22 +2,22 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rakazo-bootstrap
+  name: alexandria-bootstrap
   labels:
-    rakazo.example/phase: bootstrap
-  namespace: rakazo
+    alexandria.example/phase: bootstrap
+  namespace: alexandria
 spec:
   backoffLimit: 1
   template:
     metadata:
       labels:
-        app: rakazo-bootstrap
+        app: alexandria-bootstrap
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
       containers:
         - name: bootstrap
-          image: ghcr.io/elie222/rakazo/app@sha256:cec37eeb8230131ebf3e8aaf752e09439558d05e3581c6990734e8b4b515adeb
+          image: ghcr.io/anvil-studios-mvp/andria-v2/app@sha256:cec37eeb8230131ebf3e8aaf752e09439558d05e3581c6990734e8b4b515adeb
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -41,26 +41,26 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: rakazo-secrets
+                  name: alexandria-secrets
                   key: DATABASE_URL
             - name: ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
-                  name: rakazo-secrets
+                  name: alexandria-secrets
                   key: ENCRYPTION_KEY
             - name: BETTER_AUTH_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: rakazo-secrets
+                  name: alexandria-secrets
                   key: BETTER_AUTH_SECRET
             - name: OWNER_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: rakazo-secrets
+                  name: alexandria-secrets
                   key: OWNER_PASSWORD
           envFrom:
             - configMapRef:
-                name: rakazo-config
+                name: alexandria-config
           command:
             - node
             - dist/cli/bootstrap-owner.js

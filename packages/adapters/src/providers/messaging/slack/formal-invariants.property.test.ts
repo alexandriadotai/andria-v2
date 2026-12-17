@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { VisualChartSpec, VisualChartType } from "@rakazo/core/visual-planner";
+import type { VisualChartSpec, VisualChartType } from "@alexandria/core/visual-planner";
 import {
   analyzeVisualDataShape,
   detectExplicitChartType,
   planVisual,
-} from "@rakazo/core/visual-planner";
+} from "@alexandria/core/visual-planner";
 import {
   clearThreadVisualsForTest,
   getLastThreadQuestion,
@@ -14,7 +14,7 @@ import {
   recordThreadQuestion,
   recordThreadVisual,
   reviseThreadVisual,
-} from "@rakazo/core/visual-thread-state";
+} from "@alexandria/core/visual-thread-state";
 import { describe, expect, it } from "vitest";
 import {
   inferReadOnlyFromToolName,

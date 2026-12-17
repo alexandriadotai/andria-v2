@@ -1,4 +1,4 @@
-import { OFFICIAL_REPO_URL } from "@rakazo/core";
+import { OFFICIAL_REPO_URL } from "@alexandria/core";
 import { describe, expect, it, vi } from "vitest";
 import { createUpdaterClient } from "./updater-client.js";
 

@@ -1,11 +1,11 @@
-import type { ImageMark, ImageMarkPoint } from "@rakazo/contracts";
+import type { ImageMark, ImageMarkPoint } from "@alexandria/contracts";
 import {
   ATTACHMENT_MAX_BYTES,
   IMAGE_MARK_COLOR,
   IMAGE_MARK_EDGE_COLOR,
   imageMarkAnchor,
   imageMarkBox,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import type Sharp from "sharp";
 
 /** The most pixels a picture may have for a copy to be made of it. */

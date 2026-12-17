@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@rakazo/db";
-import { JsonColumnMismatchError, reportJsonColumnOnce, runAsSystem } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
+import { JsonColumnMismatchError, reportJsonColumnOnce, runAsSystem } from "@alexandria/db";
 import { MEDIA_JOB_KIND, savedMediaCharge } from "./media-generation-tools.js";
 import { MEDIA_POLL_DEADLINE_MS } from "./media-video-poll.js";
 

@@ -3,8 +3,8 @@ import type {
   CredentialProxyProvider,
   CredentialProxySession,
   CredentialProxySignUp,
-} from "@rakazo/adapter-kit";
-import { CredentialProxyRefused, CredentialProxySignUpEnded } from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
+import { CredentialProxyRefused, CredentialProxySignUpEnded } from "@alexandria/adapter-kit";
 
 /** OneCLI caps an agent's name at this many characters. */
 const AGENT_NAME_MAX_LENGTH = 64;
@@ -50,7 +50,7 @@ export class OneCliCredentialProxy implements CredentialProxyProvider {
   async signUp(request: { name: string }): Promise<CredentialProxySignUp> {
     const { OneCLI, OneCLIApiError, OneCLIError } = await import("@onecli-sh/sdk");
     const signup = await OneCLI.signUp(
-      { name: agentName(request.name), kind: "rakazo" },
+      { name: agentName(request.name), kind: "alexandria" },
       { url: this.options.baseUrl },
     );
     const expiresAt = new Date(signup.expiresAt);

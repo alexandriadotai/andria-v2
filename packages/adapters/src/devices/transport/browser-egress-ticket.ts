@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { BrowserEgressApproval, Id } from "@rakazo/contracts";
+import { BrowserEgressApproval, Id } from "@alexandria/contracts";
 import { z } from "zod";
 
 const browserTicket = BrowserEgressApproval.extend({

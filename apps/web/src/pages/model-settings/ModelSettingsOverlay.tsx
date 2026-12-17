@@ -1,20 +1,20 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { ModelSignInCancelReason, SettingsScope } from "@rakazo/contracts";
+import type { ModelSignInCancelReason, SettingsScope } from "@alexandria/contracts";
 import {
   modelConnectionNames,
   modelRoleChoiceKey,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   savedCompatibleEndpointMatches,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   catalogEntryFor,
   connectionModels,
   connectionServesModel,
   isFirstModelConnection,
   popularModelProvidersFirst,
-} from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import { Button, DropdownMenuItem, FormActions, SectionHeading, Spinner } from "@rakazo/ui-web";
+} from "@alexandria/core";
+import { localizeModelEntry } from "@alexandria/i18n/model-provider";
+import { Button, DropdownMenuItem, FormActions, SectionHeading, Spinner } from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";

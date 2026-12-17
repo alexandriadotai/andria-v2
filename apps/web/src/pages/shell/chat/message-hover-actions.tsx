@@ -1,15 +1,13 @@
-import { i18n } from "@lingui/core";
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { MessageReaction, ThreadMessage } from "@rakazo/contracts";
-import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@rakazo/contracts";
+import type { MessageReaction, ThreadMessage } from "@alexandria/contracts";
+import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@alexandria/contracts";
 import {
   canMarkMessageUnread,
   canPinMessage,
   copyableMessageText,
   formatTimeSeparator,
   skippableMessageImages,
-} from "@rakazo/core";
-import { imageSkipActionLabel, imageSkipFailedLabel } from "@rakazo/i18n/image-skip";
+} from "@alexandria/core";
+import { imageSkipActionLabel, imageSkipFailedLabel } from "@alexandria/i18n/image-skip";
 import {
   CopyTextFallback,
   DropdownMenu,
@@ -20,7 +18,9 @@ import {
   PopoverContent,
   PopoverTrigger,
   useCopyText,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { i18n } from "@lingui/core";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Check,
   Copy,

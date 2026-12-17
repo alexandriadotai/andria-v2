@@ -1,4 +1,4 @@
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { readBrandOntology, submitOntologyProposal } from "./brand-ontology-store.js";
 import type { BrandTableManifestEntry } from "./brand-warehouse.js";
 import { writeBrandParquetTable } from "./brand-warehouse.js";

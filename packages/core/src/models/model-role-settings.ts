@@ -7,8 +7,8 @@ import type {
   RpcOutput,
   SettingsScope,
   ThinkingLevel,
-} from "@rakazo/contracts";
-import { modelRoleChoiceKey } from "@rakazo/contracts";
+} from "@alexandria/contracts";
+import { modelRoleChoiceKey } from "@alexandria/contracts";
 
 /** The same model on another connection is another row. */
 export function sameModelRoleChoice(left: ModelRoleChoice, right: ModelRoleChoice): boolean {

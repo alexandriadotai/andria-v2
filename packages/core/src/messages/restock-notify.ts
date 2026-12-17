@@ -1,4 +1,4 @@
-import type { ProductItem } from "@rakazo/contracts";
+import type { ProductItem } from "@alexandria/contracts";
 import { flatProductText, restockWatchUrl } from "./product-text.js";
 
 /**

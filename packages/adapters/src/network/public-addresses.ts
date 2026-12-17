@@ -1,6 +1,6 @@
 import { BlockList } from "node:net";
 import { networkInterfaces } from "node:os";
-import { isNonPublicAddress } from "@rakazo/contracts";
+import { isNonPublicAddress } from "@alexandria/contracts";
 
 /** Reject non-public addresses and public addresses assigned to this machine. */
 export function allowsPublicAddresses(

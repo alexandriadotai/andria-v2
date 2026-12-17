@@ -1,4 +1,7 @@
-import { BillingNoMonthlyCreditsError, BillingPaymentNotCompletedError } from "@rakazo/adapter-kit";
+import {
+  BillingNoMonthlyCreditsError,
+  BillingPaymentNotCompletedError,
+} from "@alexandria/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { byokTierOf, StripeBillingProvider } from "./stripe-billing.js";
 
@@ -131,7 +134,7 @@ describe("Stripe prepaid model credits", () => {
     });
     const created = requests.find((r) => r.path === "/v1/prices" && r.params.has("unit_amount"));
     expect(created?.params.get("recurring[interval]")).toBe("year");
-    expect(created?.params.get("lookup_key")).toBe("rakazo_byok_yearly_14400");
+    expect(created?.params.get("lookup_key")).toBe("alexandria_byok_yearly_14400");
   });
   it("names the tier in the price's lookup key, keeping Standard's keys", async () => {
     const { provider, requests } = fixture();
@@ -143,13 +146,13 @@ describe("Stripe prepaid model credits", () => {
       cancelUrl: "https://example.test/app",
     });
     const created = requests.find((r) => r.path === "/v1/prices" && r.params.has("unit_amount"));
-    expect(created?.params.get("lookup_key")).toBe("rakazo_byok_pro_monthly_4900");
+    expect(created?.params.get("lookup_key")).toBe("alexandria_byok_pro_monthly_4900");
     expect(created?.params.get("recurring[interval]")).toBe("month");
-    expect(byokTierOf("rakazo_byok_pro_monthly_4900")).toBe("pro");
-    expect(byokTierOf("rakazo_byok_max_yearly_142800")).toBe("max");
-    expect(byokTierOf("rakazo_byok_ultra_monthly_19900")).toBe("ultra");
-    expect(byokTierOf("rakazo_byok_monthly_1500")).toBe("standard");
-    expect(byokTierOf("rakazo_byok_yearly_14400")).toBe("standard");
+    expect(byokTierOf("alexandria_byok_pro_monthly_4900")).toBe("pro");
+    expect(byokTierOf("alexandria_byok_max_yearly_142800")).toBe("max");
+    expect(byokTierOf("alexandria_byok_ultra_monthly_19900")).toBe("ultra");
+    expect(byokTierOf("alexandria_byok_monthly_1500")).toBe("standard");
+    expect(byokTierOf("alexandria_byok_yearly_14400")).toBe("standard");
     expect(byokTierOf(null)).toBe("standard");
   });
   it("leaves a plan alone when it is not the live monthly plan, or credits have started", async () => {
@@ -177,13 +180,13 @@ describe("Stripe prepaid model credits", () => {
     const { provider, requests } = fixture({
       "GET /v1/subscriptions": {
         data: [
-          plan("sub_active", "active", { rakazo_plan: "byok" }),
-          plan("sub_unpaid", "canceled", { rakazo_plan: "byok" }),
-          plan("sub_yearly", "active", { rakazo_plan: "byok" }, "year"),
-          plan("sub_overdue", "past_due", { rakazo_plan: "byok" }),
-          plan("sub_cheap", "active", { rakazo_plan: "byok" }, "month", 1000),
+          plan("sub_active", "active", { alexandria_plan: "byok" }),
+          plan("sub_unpaid", "canceled", { alexandria_plan: "byok" }),
+          plan("sub_yearly", "active", { alexandria_plan: "byok" }, "year"),
+          plan("sub_overdue", "past_due", { alexandria_plan: "byok" }),
+          plan("sub_cheap", "active", { alexandria_plan: "byok" }, "month", 1000),
           (() => {
-            const quarterly = plan("sub_quarterly", "active", { rakazo_plan: "byok" });
+            const quarterly = plan("sub_quarterly", "active", { alexandria_plan: "byok" });
             quarterly.items.data[0]!.price.recurring = {
               interval: "month",
               interval_count: 3,
@@ -191,12 +194,12 @@ describe("Stripe prepaid model credits", () => {
             return quarterly;
           })(),
           (() => {
-            const seats = plan("sub_seats", "active", { rakazo_plan: "byok" });
+            const seats = plan("sub_seats", "active", { alexandria_plan: "byok" });
             seats.items.data[0]!.quantity = 2;
             return seats;
           })(),
           {
-            ...plan("sub_cancelling", "active", { rakazo_plan: "byok" }),
+            ...plan("sub_cancelling", "active", { alexandria_plan: "byok" }),
             cancel_at_period_end: true,
           },
         ],
@@ -218,7 +221,7 @@ describe("Stripe prepaid model credits", () => {
     const withCredits = fixture({
       "GET /v1/subscriptions": {
         data: [
-          plan("sub_active", "active", { rakazo_plan: "byok" }),
+          plan("sub_active", "active", { alexandria_plan: "byok" }),
           plan("sub_credits", "active", { rakazo_credit_cents: "3000" }),
         ],
         has_more: false,
@@ -237,7 +240,7 @@ describe("Stripe prepaid model credits", () => {
           {
             id: "sub_byok",
             status: "active",
-            metadata: { rakazo_plan: "byok" },
+            metadata: { alexandria_plan: "byok" },
             created: 1,
             items: {
               data: [
@@ -270,7 +273,7 @@ describe("Stripe prepaid model credits", () => {
     const yearly = (status: string, cancellation: Record<string, unknown>) => ({
       id: "sub_byok",
       status,
-      metadata: { rakazo_plan: "byok" },
+      metadata: { alexandria_plan: "byok" },
       created: 1,
       ...cancellation,
       items: {
@@ -313,7 +316,7 @@ describe("Stripe prepaid model credits", () => {
     const subscription = (lookupKey: string, unitAmount: number) => ({
       id: "sub_byok",
       status: "active",
-      metadata: { rakazo_plan: "byok" },
+      metadata: { alexandria_plan: "byok" },
       created: 1,
       items: {
         data: [
@@ -332,7 +335,7 @@ describe("Stripe prepaid model credits", () => {
     });
     const { provider, requests } = fixture({
       "GET /v1/subscriptions": {
-        data: [subscription("rakazo_byok_pro_monthly_4900", 4900)],
+        data: [subscription("alexandria_byok_pro_monthly_4900", 4900)],
         has_more: false,
       },
       "POST /v1/subscriptions/sub_byok": { id: "sub_byok" },
@@ -359,12 +362,12 @@ describe("Stripe prepaid model credits", () => {
     expect(update.get("proration_behavior")).toBe("always_invoice");
     expect(update.get("payment_behavior")).toBe("error_if_incomplete");
     const created = requests.find((r) => r.path === "/v1/prices" && r.params.has("unit_amount"));
-    expect(created?.params.get("lookup_key")).toBe("rakazo_byok_max_monthly_14900");
+    expect(created?.params.get("lookup_key")).toBe("alexandria_byok_max_monthly_14900");
     expect(created?.params.get("recurring[interval]")).toBe("month");
 
     const declined = fixture({
       "/v1/subscriptions": {
-        data: [subscription("rakazo_byok_pro_monthly_4900", 4900)],
+        data: [subscription("alexandria_byok_pro_monthly_4900", 4900)],
         has_more: false,
       },
       "POST /v1/subscriptions/sub_byok": Response.json(
@@ -383,7 +386,7 @@ describe("Stripe prepaid model credits", () => {
           {
             id: "sub_byok",
             status: "active",
-            metadata: { rakazo_plan: "byok" },
+            metadata: { alexandria_plan: "byok" },
             created: 1,
             items: {
               data: [
@@ -645,7 +648,7 @@ describe("Stripe prepaid model credits", () => {
     expect(body.get("payment_behavior")).toBe("error_if_incomplete");
     expect(body.get("metadata[rakazo_credit_cents]")).toBe("2000");
     expect(requests.find((r) => r.params.has("product_data[name]"))?.params.get("lookup_key")).toBe(
-      "rakazo_monthly_credits_2000",
+      "alexandria_monthly_credits_2000",
     );
   });
   it("names a change to an ended monthly plan as having no plan to change", async () => {

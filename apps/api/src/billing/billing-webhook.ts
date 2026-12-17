@@ -1,7 +1,7 @@
-import type { BillingProvider } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import { EXACT_BILLING_CALLBACK_URL, MOBILE_BILLING_CALLBACK_URL } from "@rakazo/contracts";
-import { getLogger } from "@rakazo/logging";
+import type { BillingProvider } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import { EXACT_BILLING_CALLBACK_URL, MOBILE_BILLING_CALLBACK_URL } from "@alexandria/contracts";
+import { getLogger } from "@alexandria/logging";
 import type { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";
 import type { BillingService } from "./billing.js";
