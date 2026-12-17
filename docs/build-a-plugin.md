@@ -111,24 +111,22 @@ preview again.
 
 ### 5. Submit to the marketplace
 
-1. Open [Submit a plugin](https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/build-a-plugin.md), also linked from Integrations.
-2. Enter the public GitHub repository or folder URL and your email. Review the name and
-   description from the manifest and fill in anything missing.
-3. Add reviewer notes if access requires an invitation or there is a particular action to try.
-   To claim an existing integration page at the same time, paste its Alexandria URL and enter
-   a website to link and an email at that domain.
+In **Integrations**, **Submit a plugin** opens this section. Send the request to the
+Alexandria deployment where you want the plugin listed. Each deployment reviews its own catalog.
 
-Every submission is reviewed and the result is emailed to you. Approval checks the plugin
-preview and remote endpoint safety, requires at least one skill or MCP server, and refuses
-unsupported or invalid parts. Approval lists the exact commit reviewed; later pushes do not
-automatically update the listing. Test changes and resubmit through the same form.
+1. Send a JSON object with the public GitHub repository or folder URL in `source` to
+   `POST /api/v1/plugin-submissions/preview`. Review the returned plugin information.
+2. Send `source`, `email`, `name` and `description` as JSON to `POST /api/v1/plugin-submissions`.
+   Use `testing` for reviewer instructions. See the [submission schema](../packages/contracts/src/integrations/plugins.ts)
+   for optional fields.
+3. After you update a listed plugin, test it and submit again. Approval covers the reviewed commit.
 
 ## Skills-only plugins
 
 For a plugin without tools, copy the [hello world example](../examples/plugins/hello-world/README.md).
 Keep `plugin.json` and at least one `skills/<name>/SKILL.md`; omit `mcp.json`. Publish and
 preview it through the same GitHub flow, choose **Add**, then try the skill with a bot.
-Submit through the same marketplace form.
+Use the same [submission steps](#5-submit-to-the-marketplace).
 
 Optional `commands/<name>.md` files become skills invoked with `/name`; `$ARGUMENTS` is the
 text after the command. Optional `agents/<name>.md` files use skill-style frontmatter and

@@ -230,7 +230,7 @@ node dist/cli/admin.js billing refund person@example.test EXAMPLE-0001 --confirm
 
 ## 报告问题
 
-镜像版可以生成诊断报告，附到[自托管问题](https://github.com/anvil-studios-mvp/andria-v2/issues/new?template=self-host.yml)中：
+使用以下命令生成诊断报告，并根据[故障排查指南](../troubleshooting.md#what-to-send-when-asking-for-help)将摘要发送给部署管理员。
 
 ```bash
 docker compose -f docker-compose.images.yml exec api node dist/cli/diagnostics.js

@@ -123,7 +123,7 @@ export const INTEGRATION_CLAIMS_PATH = "/api/v1/integration-claims";
 /** Opened from the email that proves a claimant reads mail at the app's domain. */
 export const INTEGRATION_CLAIM_CONFIRM_PATH = "/api/v1/integration-claims/confirm";
 export const SUBMIT_PLUGIN_URL =
-  "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/build-a-plugin.md";
+  "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/build-a-plugin.md#5-submit-to-the-marketplace";
 export const INTEGRATIONS_DIRECTORY_URL =
   "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/integrations.md";
 export const integrationPageUrl = (slug: string) =>

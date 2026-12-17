@@ -296,7 +296,7 @@ node dist/cli/admin.js billing refund person@example.test EXAMPLE-0001 --confirm
 
 ## Reporting a problem
 
-Attach a diagnostics report to a [self-host issue](https://github.com/anvil-studios-mvp/andria-v2/issues/new?template=self-host.yml):
+When asking your deployment operator for help, include a [diagnostic summary](./troubleshooting.md#what-to-send-when-asking-for-help). Generate the report with the following command.
 
 ```bash
 docker compose -f docker-compose.images.yml exec api node dist/cli/diagnostics.js

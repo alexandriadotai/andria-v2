@@ -1,4 +1,4 @@
-# Vaultwarden credential provider
+# Vaultwarden credential provider for Alexandria
 
 A self-hosted [external credential provider](../../docs/external-credentials.md) gateway for
 **Vaultwarden** and **Bitwarden** speaking Alexandria's `ecp1` protocol. It runs next to your

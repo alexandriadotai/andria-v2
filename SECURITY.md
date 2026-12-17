@@ -2,7 +2,7 @@
 
 ## Reporting vulnerabilities
 
-Use [GitHub private vulnerability reporting](https://github.com/anvil-studios-mvp/andria-v2/security/advisories/new) when available. Otherwise, contact the maintainers privately through your organization’s support channel. Include the affected revision, a minimal reproduction with synthetic data, the impact and whether the issue is already public. Keep secrets and customer data out of the report.
+Contact the maintainers privately through your organization’s support channel. Include the affected revision, a minimal reproduction with synthetic data, the impact and whether the issue is already public. Keep secrets and customer data out of the report.
 
 ## Scope
 

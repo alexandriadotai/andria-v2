@@ -1,7 +1,7 @@
-# Hello world plugin
+# Hello world plugin for Alexandria
 
 A minimal Alexandria plugin: a manifest and one skill. Copy this folder to start your own, then read
-[Build a plugin](https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/build-a-plugin.md).
+[Build a plugin](../../../docs/build-a-plugin.md).
 
 For hosted tools, start with the [MCP server example](../mcp-server/README.md).
 

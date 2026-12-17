@@ -1,4 +1,6 @@
-# Dependency patches
+# Alexandria dependency patches
+
+[Workspace configuration](../pnpm-workspace.yaml)
 
 `pnpm patch` overrides wired through `patches:` in `pnpm-workspace.yaml`. Each
 one exists because the locked release ships a bug this repository hits; each

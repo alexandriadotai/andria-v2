@@ -15,9 +15,8 @@ More in [Bots and chats](./bots-and-chats.md).
 
 ## Connect your apps
 
-Bots work in the apps you already use: Gmail, Slack, Notion, GitHub, and
-[1,400+ more](/integrations/). Ask a bot to connect one and approve the sign-in it sends you. See
-[Connect apps](./integrations.md).
+[Connect Slack](./messaging-apps.md#slack) to work with Chief in a thread. To use Gmail, Notion,
+GitHub or [other integrations](./integrations.md), ask Chief to connect the app and approve the sign-in.
 
 ## Give it a schedule
 

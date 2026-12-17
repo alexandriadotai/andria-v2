@@ -6,4 +6,6 @@ Alexandria là trợ lý AI trên Slack cho các nhóm hợp tác với nhà sá
 
 > Chọn năm nhà sáng tạo phù hợp với chiến dịch tiếp theo. Nêu căn cứ cho từng lựa chọn, chỉ ra dữ liệu còn thiếu và chờ nhóm duyệt trước khi liên hệ.
 
-[Cài đặt cục bộ](README.md#local-development-source-checkout) · [CONTRIBUTING](CONTRIBUTING.md) · [LICENSE](LICENSE) · [NOTICE](NOTICE)
+[Bắt đầu](docs/getting-started.md) · [Kết nối Slack](docs/messaging-apps.md#slack) · [Cài đặt cục bộ](README.md#local-development-source-checkout) · [Tự lưu trữ](docs/self-host.md) · [Khắc phục sự cố](docs/troubleshooting.md)
+
+[Hướng dẫn đóng góp](CONTRIBUTING.md) · [Bảo mật](SECURITY.md) · [Giấy phép](LICENSE) · [Thông báo bản quyền](NOTICE)

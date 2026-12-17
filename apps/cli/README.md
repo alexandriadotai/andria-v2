@@ -4,10 +4,12 @@ Chat with your [Alexandria](https://github.com/anvil-studios-mvp/andria-v2) bots
 
 ## Install
 
-Requires Node.js 24 or later.
+Use the [Alexandria source checkout](https://github.com/anvil-studios-mvp/andria-v2#local-development-source-checkout). From the repository root, build the CLI and install the local bundle.
 
 ```sh
-npm install --global @alexandria/cli
+pnpm install --frozen-lockfile
+pnpm --filter @alexandria/cli build
+npm install --global ./apps/cli/dist
 ```
 
 ## Connect to Alexandria

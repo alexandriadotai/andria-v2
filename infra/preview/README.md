@@ -1,7 +1,7 @@
-# Pull request previews
+# Alexandria pull request previews
 
-Every pull request that changes the app gets its own live copy at `https://alexandria-pr-<number>.fly.dev`,
-linked from a comment on the pull request and updated on each push. Sign in with
+When Fly previews are configured, the [deployment workflow](../../.github/workflows/preview-deploy.yml)
+posts the Alexandria preview URL on the pull request. Use that link to open the latest build. Sign in with
 `preview@example.com` / `alexandria-preview-demo` (the sign-in page has a button for it), or sign up.
 
 A preview is one Fly.io machine holding Postgres and the whole app, with every outside service

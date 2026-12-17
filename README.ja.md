@@ -6,4 +6,6 @@ Alexandria はクリエイターとの協業やブランド運営を支える AI
 
 > 次のキャンペーンに合うクリエイターを5人選び、推薦理由と不足しているデータを示してください。連絡はチームの確認後にしてください。
 
-[ローカル環境の構築](README.md#local-development-source-checkout) · [CONTRIBUTING](CONTRIBUTING.md) · [LICENSE](LICENSE) · [NOTICE](NOTICE)
+[はじめに](docs/getting-started.md) · [Slack を接続](docs/messaging-apps.md#slack) · [ローカル環境の構築](README.md#local-development-source-checkout) · [セルフホスト](docs/self-host.md) · [トラブルシューティング](docs/troubleshooting.md)
+
+[貢献ガイド](CONTRIBUTING.md) · [セキュリティ](SECURITY.md) · [ライセンス](LICENSE) · [著作権表示](NOTICE)
