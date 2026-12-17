@@ -270,9 +270,31 @@ describe("P5 engine primitives: outcome scoreboard, event reducers, and meta-loo
       expect(webhookBlocker.action).toBe("enqueue_inbox");
       expect(webhookBlocker.inboxItemId).toBeTruthy();
 
+      const scheduleBlocker = await processSpaceEvent(
+        {
+          eventId: "routine-paused:rt-1:2026-12-17T03:00:00.000Z",
+          spaceId: "brand-alpha",
+          source: "schedule",
+          eventType: "routine.paused_after_failures",
+          payload: {
+            routineId: "rt-1",
+            routineName: "Daily Creative Digest",
+            summary: "PostHog MCP token expired",
+            ownerId: "owner-1",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(scheduleBlocker.duplicate).toBe(false);
+      expect(scheduleBlocker.action).toBe("enqueue_inbox");
+      expect(scheduleBlocker.inboxItemId).toBeTruthy();
+
       const updatedBoard = await computeOutcomeScoreboard("brand-alpha", dir);
       expect(updatedBoard.pendingReconnects).toBe(2);
-      expect(updatedBoard.pendingBlockers).toBe(1);
+      expect(updatedBoard.pendingBlockers).toBe(2);
 
       // 3. Meta-Loop Compression: 3 repeated multi-step runs -> reject accuracy regression, promote 75% token reduction
       const steps = ["query_brand_warehouse", "posthog_query", "export_workbook"];

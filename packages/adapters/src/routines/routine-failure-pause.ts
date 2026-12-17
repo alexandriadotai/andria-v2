@@ -1,6 +1,7 @@
 import { isServerRunError, normalizeRunError } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
+import { DEFAULT_SPACE_EVENT_RULES, processSpaceEvent } from "../engine/event-reducer.js";
 import type { RoutineRunRef } from "./routine-backoff.js";
 import { routineHomeThreadId } from "./routine-thread.js";
 import { postRoutineWatchMessage } from "./routine-watch.js";
@@ -115,6 +116,30 @@ export async function pauseRoutineAfterRepeatedFailures(
   );
   // The chat its next run would use, as a scheduled tick picks it.
   const threadId = await routineHomeThreadId(deps.prisma, paused.routine, run.botId);
+  if (!paused.routine.memberUserId) {
+    await bestEffort(
+      "process routine failure pause event",
+      processSpaceEvent(
+        {
+          eventId: `routine-paused:${run.routineId}:${now.toISOString()}`,
+          spaceId: run.spaceId,
+          source: "schedule",
+          eventType: "routine.paused_after_failures",
+          ...(threadId ? { threadId } : {}),
+          payload: {
+            routineId: run.routineId,
+            routineName: paused.name,
+            failureCount: ROUTINE_FAILURE_PAUSE_AFTER,
+            failureKind: kind ?? "unclassified",
+            summary,
+            ownerId: paused.routine.userId,
+          },
+          occurredAt: now.toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+      ),
+    );
+  }
   if (!threadId) return;
   await postRoutineWatchMessage(deps, {
     spaceId: run.spaceId,
