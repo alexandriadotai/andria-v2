@@ -37,6 +37,14 @@ import {
   extractRawMetaActions,
 } from "./warehouse-insights.js";
 import { fetchMetaReport } from "./warehouse-meta-report.js";
+/** Direct Meta Ads Manager deep link for an ad, or empty string if either ID is missing. */
+export function metaAdManagerUrl(accountId: string, adId: string): string {
+  const numericAccount = accountId.replace(/^act_/, "").trim();
+  const cleanAdId = adId.trim();
+  if (!numericAccount || !cleanAdId) return "";
+  return `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${encodeURIComponent(numericAccount)}&selected_ad_ids=${encodeURIComponent(cleanAdId)}`;
+}
+
 export async function syncZernioMetaToWarehouse(
   helper: DiscoveredConnectorHelper,
   spaceId: string,
@@ -372,7 +380,9 @@ export async function syncZernioMetaToWarehouse(
     }
 
     return {
+      account_id: accountId,
       ad_id: asset.adId,
+      ad_url: metaAdManagerUrl(accountId, asset.adId),
       asset_key: assetKey,
       landing_page: landingPageKey(asset.linkUrl),
       campaign_id: String(r.campaign_id ?? r.campaignId ?? ""),
