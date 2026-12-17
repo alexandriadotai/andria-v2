@@ -8,7 +8,7 @@ import {
 import { INBOUND_ROUTINE_MAX } from "@rakazo/core";
 import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
 import { spacePaused } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
@@ -137,26 +137,23 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       DEFAULT_SPACE_EVENT_RULES.some(
         (rule) => rule.source === "webhook" && rule.eventType === declaredEventType,
       )
-        ? await bestEffort(
-            "process webhook space event",
-            processSpaceEvent(
-              {
-                eventId: `webhook:${target.bot.id}:${idempotencyKey ?? createHash("sha256").update(raw).digest("hex")}`,
-                spaceId: target.bot.spaceId,
-                source: "webhook",
+        ? await processSpaceEvent(
+            {
+              eventId: `webhook:${target.bot.id}:${idempotencyKey ?? createHash("sha256").update(raw).digest("hex")}`,
+              spaceId: target.bot.spaceId,
+              source: "webhook",
+              eventType: declaredEventType,
+              threadId: target.threadId,
+              payload: {
                 eventType: declaredEventType,
-                threadId: target.threadId,
-                payload: {
-                  eventType: declaredEventType,
-                  botId: target.bot.id,
-                  ...(typeof payload.title === "string" ? { title: payload.title } : {}),
-                  ...(typeof payload.summary === "string" ? { summary: payload.summary } : {}),
-                  ...(typeof payload.ownerId === "string" ? { ownerId: payload.ownerId } : {}),
-                },
-                occurredAt: new Date().toISOString(),
+                botId: target.bot.id,
+                ...(typeof payload.title === "string" ? { title: payload.title } : {}),
+                ...(typeof payload.summary === "string" ? { summary: payload.summary } : {}),
+                ...(typeof payload.ownerId === "string" ? { ownerId: payload.ownerId } : {}),
               },
-              DEFAULT_SPACE_EVENT_RULES,
-            ),
+              occurredAt: new Date().toISOString(),
+            },
+            DEFAULT_SPACE_EVENT_RULES,
           )
         : undefined;
 
