@@ -323,7 +323,12 @@ export function selectBuiltinToolsForRun(options: {
         !["prepare_reply_chart", "prepare_reply_actions"].includes(tool.name)) &&
       (ownChatRun ||
         Boolean(options.spaceScopedToolsAllowed) ||
-        !["correct_brand_classification", "set_brand_metric_definition"].includes(tool.name)) &&
+        ![
+          "correct_brand_classification",
+          "set_brand_metric_definition",
+          "space_ontology_manage",
+          "space_inbox_manage",
+        ].includes(tool.name)) &&
       (options.computerAvailable !== false || !COMPUTER_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== BACKGROUND_HELPER_TRIGGER || !SUBAGENT_HIDDEN_TOOLS.has(tool.name)) &&

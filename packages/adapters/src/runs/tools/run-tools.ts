@@ -17,6 +17,7 @@ import {
 } from "../../credential-proxy/credential-proxy-tools.js";
 import { phoneAppUsage } from "../../devices/tools/phone-app-usage.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
+import { spaceEngineToolHandlers } from "../../engine/space-engine-tools.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
   meetingTranscriptArgs,
@@ -113,6 +114,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(secretTools),
   ...Object.entries(credentialProxyTools),
   ...Object.entries(brandWarehouseToolHandlers),
+  ...Object.entries(spaceEngineToolHandlers),
   ...Object.entries(presentationHandlers),
   ...Object.entries(fleetTools),
   ["user_computer_list", userComputerList],
