@@ -1,8 +1,14 @@
+import { createHash } from "node:crypto";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import { storedRoutinesStartedBy } from "@rakazo/adapters";
+import {
+  DEFAULT_SPACE_EVENT_RULES,
+  processSpaceEvent,
+  storedRoutinesStartedBy,
+} from "@rakazo/adapters";
 import { INBOUND_ROUTINE_MAX } from "@rakazo/core";
 import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
 import { spacePaused } from "@rakazo/db";
+
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
@@ -106,23 +112,8 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       },
       orderBy: { updatedAt: "desc" },
     });
-    if (candidates.length === 0) {
-      return c.json({ ok: true, ignored: true });
-    }
-
     const contentType = c.req.header("content-type");
     const payload = parseWebhookPayload(raw, contentType);
-    // Narrowed before the cap, so routines this delivery does not start never crowd out one it does.
-    const webhookRoutines = storedRoutinesStartedBy(
-      candidates,
-      "webhook",
-      webhookRoutineEvent(raw, contentType, payload),
-      INBOUND_ROUTINE_MAX,
-    );
-    if (webhookRoutines.length === 0) {
-      return c.json({ ok: true, ignored: true });
-    }
-    const eventPrompt = formatWebhookPrompt(payload);
 
     // A payload id often names the resource, not the delivery, so only byte-identical retries collapse.
     // A signed delivery is deduplicated on the id its signature covers, never on a header a replay could change.
@@ -134,6 +125,61 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       c.req.header("svix-id")?.trim() ||
       (typeof payload.id === "string" || typeof payload.event_id === "string" ? raw : "") ||
       undefined;
+
+    const declaredEventType =
+      typeof payload.eventType === "string"
+        ? payload.eventType.trim()
+        : typeof payload.type === "string"
+          ? payload.type.trim()
+          : "";
+    const reducedEvent =
+      declaredEventType &&
+      DEFAULT_SPACE_EVENT_RULES.some(
+        (rule) => rule.source === "webhook" && rule.eventType === declaredEventType,
+      )
+        ? await processSpaceEvent(
+            {
+              eventId: `webhook:${target.bot.id}:${idempotencyKey ?? createHash("sha256").update(raw).digest("hex")}`,
+              spaceId: target.bot.spaceId,
+              source: "webhook",
+              eventType: declaredEventType,
+              threadId: target.threadId,
+              payload: {
+                eventType: declaredEventType,
+                botId: target.bot.id,
+                ...(typeof payload.title === "string" ? { title: payload.title } : {}),
+                ...(typeof payload.summary === "string" ? { summary: payload.summary } : {}),
+                ...(typeof payload.ownerId === "string" ? { ownerId: payload.ownerId } : {}),
+              },
+              occurredAt: new Date().toISOString(),
+            },
+            DEFAULT_SPACE_EVENT_RULES,
+          )
+        : undefined;
+
+    if (candidates.length === 0) {
+      return reducedEvent?.inboxItemId
+        ? c.json({ ok: true, inboxItemId: reducedEvent.inboxItemId })
+        : reducedEvent?.duplicate
+          ? c.json({ ok: true, duplicate: true })
+          : c.json({ ok: true, ignored: true });
+    }
+
+    // Narrowed before the cap, so routines this delivery does not start never crowd out one it does.
+    const webhookRoutines = storedRoutinesStartedBy(
+      candidates,
+      "webhook",
+      webhookRoutineEvent(raw, contentType, payload),
+      INBOUND_ROUTINE_MAX,
+    );
+    if (webhookRoutines.length === 0) {
+      return reducedEvent?.inboxItemId
+        ? c.json({ ok: true, inboxItemId: reducedEvent.inboxItemId })
+        : reducedEvent?.duplicate
+          ? c.json({ ok: true, duplicate: true })
+          : c.json({ ok: true, ignored: true });
+    }
+    const eventPrompt = formatWebhookPrompt(payload);
 
     return webhookDeliveryResponse(
       c,

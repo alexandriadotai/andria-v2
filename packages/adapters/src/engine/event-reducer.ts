@@ -53,6 +53,36 @@ export const DEFAULT_SPACE_EVENT_RULES: readonly EventReducerRule[] = [
         ? event.payload.reason
         : "MCP authorization expired. Reconnect this server in MCP settings.",
   },
+  {
+    id: "webhook-space-blocker",
+    source: "webhook",
+    eventType: "space.blocker",
+    action: "enqueue_inbox",
+    inboxKind: "blocker",
+    title: (event) =>
+      typeof event.payload.title === "string" && event.payload.title.trim()
+        ? event.payload.title.trim()
+        : "Inbound webhook blocker",
+    summary: (event) =>
+      typeof event.payload.summary === "string" && event.payload.summary.trim()
+        ? event.payload.summary.trim()
+        : "Blocker reported by inbound webhook.",
+  },
+  {
+    id: "webhook-space-approval",
+    source: "webhook",
+    eventType: "space.approval",
+    action: "enqueue_inbox",
+    inboxKind: "approval",
+    title: (event) =>
+      typeof event.payload.title === "string" && event.payload.title.trim()
+        ? event.payload.title.trim()
+        : "Inbound webhook approval request",
+    summary: (event) =>
+      typeof event.payload.summary === "string" && event.payload.summary.trim()
+        ? event.payload.summary.trim()
+        : "Approval requested by inbound webhook.",
+  },
 ];
 
 function legacyDedupePath(spaceId: string, baseDir?: string): string {
@@ -121,11 +151,6 @@ export async function processSpaceEvent(
   inboxItemId?: string;
   routineId?: string;
 }> {
-  const claimed = await claimEventId(event.spaceId, event.eventId, baseDir);
-  if (!claimed) {
-    return { duplicate: true, matchedRuleId: null, action: "ignore" };
-  }
-
   const matched = rules.find(
     (rule) =>
       rule.source === event.source &&
@@ -133,36 +158,59 @@ export async function processSpaceEvent(
       (rule.predicate ? rule.predicate(event) : true),
   );
 
+  if (matched?.action === "enqueue_inbox") {
+    // Check existing claim first; if unclaimed, persist deterministic inbox item BEFORE claiming
+    // so a crash mid-delivery never strands an unclaimed item behind a durable dedupe marker.
+    const markerFile = eventMarkerPath(event.spaceId, event.eventId, baseDir);
+    if (await inLegacyDedupe(event.spaceId, event.eventId, baseDir)) {
+      return { duplicate: true, matchedRuleId: null, action: "ignore" };
+    }
+    try {
+      await readFile(markerFile, "utf-8");
+      return { duplicate: true, matchedRuleId: null, action: "ignore" };
+    } catch {
+      // Not yet claimed.
+    }
+    const payloadOwner =
+      typeof event.payload.ownerId === "string" && event.payload.ownerId.trim()
+        ? event.payload.ownerId.trim()
+        : undefined;
+    const deterministicId = `inbox_${createHash("sha256").update(event.eventId).digest("hex").slice(0, 24)}`;
+    const item = await enqueueInboxItem(
+      event.spaceId,
+      {
+        id: deterministicId,
+        threadId: event.threadId ?? `event-${event.eventId}`,
+        kind: matched.inboxKind ?? "blocker",
+        ownerId: matched.ownerId ?? payloadOwner ?? "unassigned",
+        title: matched.title ? matched.title(event) : `Event: ${event.eventType}`,
+        summary: matched.summary ? matched.summary(event) : `Triggered by ${event.source}`,
+        payload: event.payload,
+      },
+      baseDir,
+    );
+    const claimed = await claimEventId(event.spaceId, event.eventId, baseDir);
+    if (!claimed) {
+      return { duplicate: true, matchedRuleId: null, action: "ignore" };
+    }
+    return {
+      duplicate: false,
+      matchedRuleId: matched.id,
+      action: "enqueue_inbox",
+      inboxItemId: item.id,
+    };
+  }
+
+  const claimed = await claimEventId(event.spaceId, event.eventId, baseDir);
+  if (!claimed) {
+    return { duplicate: true, matchedRuleId: null, action: "ignore" };
+  }
+
   if (!matched || matched.action === "ignore") {
     return { duplicate: false, matchedRuleId: matched?.id ?? null, action: "ignore" };
   }
 
   try {
-    if (matched.action === "enqueue_inbox") {
-      const payloadOwner =
-        typeof event.payload.ownerId === "string" && event.payload.ownerId.trim()
-          ? event.payload.ownerId.trim()
-          : undefined;
-      const item = await enqueueInboxItem(
-        event.spaceId,
-        {
-          threadId: event.threadId ?? `event-${event.eventId}`,
-          kind: matched.inboxKind ?? "blocker",
-          ownerId: matched.ownerId ?? payloadOwner ?? "unassigned",
-          title: matched.title ? matched.title(event) : `Event: ${event.eventType}`,
-          summary: matched.summary ? matched.summary(event) : `Triggered by ${event.source}`,
-          payload: event.payload,
-        },
-        baseDir,
-      );
-      return {
-        duplicate: false,
-        matchedRuleId: matched.id,
-        action: "enqueue_inbox",
-        inboxItemId: item.id,
-      };
-    }
-
     const routineId = matched.routineId ?? matched.id;
     if (callbacks?.onTriggerRoutine) {
       await callbacks.onTriggerRoutine(routineId, event);
