@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { enqueueInboxItem } from "../inbox/space-inbox.js";
 import { recordSpaceCorrection, upsertSpaceEntity } from "../warehouse/space-ontology.js";
-import { processSpaceEvent } from "./event-reducer.js";
+import { DEFAULT_SPACE_EVENT_RULES, processSpaceEvent } from "./event-reducer.js";
 import { evaluateScriptPromotion, recordWorkflowTrace } from "./meta-loop.js";
 import { computeOutcomeScoreboard, recordOutcomeEvent } from "./outcome-scoreboard.js";
 
@@ -209,8 +209,48 @@ describe("P5 engine primitives: outcome scoreboard, event reducers, and meta-loo
       expect(reconnectEvent.action).toBe("enqueue_inbox");
       expect(reconnectEvent.inboxItemId).toBeTruthy();
 
+      const defaultReconnect = await processSpaceEvent(
+        {
+          eventId: "mcp-reconnect:srv-2:rev-1",
+          spaceId: "brand-alpha",
+          source: "mcp",
+          eventType: "mcp.auth_expired",
+          payload: {
+            serverId: "srv-2",
+            serverSlug: "meta-ads",
+            ownerId: "owner-1",
+            reason: "Token expired",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(defaultReconnect.duplicate).toBe(false);
+      expect(defaultReconnect.action).toBe("enqueue_inbox");
+      const duplicateDefaultReconnect = await processSpaceEvent(
+        {
+          eventId: "mcp-reconnect:srv-2:rev-1",
+          spaceId: "brand-alpha",
+          source: "mcp",
+          eventType: "mcp.auth_expired",
+          payload: {
+            serverId: "srv-2",
+            serverSlug: "meta-ads",
+            ownerId: "owner-1",
+            reason: "Token expired",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(duplicateDefaultReconnect.duplicate).toBe(true);
+
       const updatedBoard = await computeOutcomeScoreboard("brand-alpha", dir);
-      expect(updatedBoard.pendingReconnects).toBe(1);
+      expect(updatedBoard.pendingReconnects).toBe(2);
 
       // 3. Meta-Loop Compression: 3 repeated multi-step runs -> reject accuracy regression, promote 75% token reduction
       const steps = ["query_brand_warehouse", "posthog_query", "export_workbook"];
