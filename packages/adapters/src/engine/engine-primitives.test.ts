@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { enqueueInboxItem } from "../inbox/space-inbox.js";
 import { recordSpaceCorrection, upsertSpaceEntity } from "../warehouse/space-ontology.js";
-import { processSpaceEvent } from "./event-reducer.js";
+import { DEFAULT_SPACE_EVENT_RULES, processSpaceEvent } from "./event-reducer.js";
 import { evaluateScriptPromotion, recordWorkflowTrace } from "./meta-loop.js";
 import { computeOutcomeScoreboard, recordOutcomeEvent } from "./outcome-scoreboard.js";
 
@@ -209,8 +209,92 @@ describe("P5 engine primitives: outcome scoreboard, event reducers, and meta-loo
       expect(reconnectEvent.action).toBe("enqueue_inbox");
       expect(reconnectEvent.inboxItemId).toBeTruthy();
 
+      const defaultReconnect = await processSpaceEvent(
+        {
+          eventId: "mcp-reconnect:srv-2:rev-1",
+          spaceId: "brand-alpha",
+          source: "mcp",
+          eventType: "mcp.auth_expired",
+          payload: {
+            serverId: "srv-2",
+            serverSlug: "meta-ads",
+            ownerId: "owner-1",
+            reason: "Token expired",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(defaultReconnect.duplicate).toBe(false);
+      expect(defaultReconnect.action).toBe("enqueue_inbox");
+      const duplicateDefaultReconnect = await processSpaceEvent(
+        {
+          eventId: "mcp-reconnect:srv-2:rev-1",
+          spaceId: "brand-alpha",
+          source: "mcp",
+          eventType: "mcp.auth_expired",
+          payload: {
+            serverId: "srv-2",
+            serverSlug: "meta-ads",
+            ownerId: "owner-1",
+            reason: "Token expired",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(duplicateDefaultReconnect.duplicate).toBe(true);
+
+      const webhookBlocker = await processSpaceEvent(
+        {
+          eventId: "wh-blocker-1",
+          spaceId: "brand-alpha",
+          source: "webhook",
+          eventType: "space.blocker",
+          payload: {
+            title: "Meta Ads sync blocked",
+            summary: "Ad account token revoked",
+            ownerId: "owner-1",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(webhookBlocker.duplicate).toBe(false);
+      expect(webhookBlocker.action).toBe("enqueue_inbox");
+      expect(webhookBlocker.inboxItemId).toBeTruthy();
+
+      const scheduleBlocker = await processSpaceEvent(
+        {
+          eventId: "routine-paused:rt-1:2026-12-17T03:00:00.000Z",
+          spaceId: "brand-alpha",
+          source: "schedule",
+          eventType: "routine.paused_after_failures",
+          payload: {
+            routineId: "rt-1",
+            routineName: "Daily Creative Digest",
+            summary: "PostHog MCP token expired",
+            ownerId: "owner-1",
+          },
+          occurredAt: new Date().toISOString(),
+        },
+        DEFAULT_SPACE_EVENT_RULES,
+        undefined,
+        dir,
+      );
+      expect(scheduleBlocker.duplicate).toBe(false);
+      expect(scheduleBlocker.action).toBe("enqueue_inbox");
+      expect(scheduleBlocker.inboxItemId).toBeTruthy();
+
       const updatedBoard = await computeOutcomeScoreboard("brand-alpha", dir);
-      expect(updatedBoard.pendingReconnects).toBe(1);
+      expect(updatedBoard.pendingReconnects).toBe(2);
+      expect(updatedBoard.pendingBlockers).toBe(2);
 
       // 3. Meta-Loop Compression: 3 repeated multi-step runs -> reject accuracy regression, promote 75% token reduction
       const steps = ["query_brand_warehouse", "posthog_query", "export_workbook"];

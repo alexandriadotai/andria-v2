@@ -1,4 +1,5 @@
 FROM node:24.24.0-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
+COPY --from=denoland/deno:bin-2.9.9@sha256:74bca2de49326b26819757c96ba4f88a1dc38e4e63e02793a34891a5f5e704b9 /deno /usr/local/bin/deno
 COPY --chmod=755 infra/sandboxes/computer/apt-security.sh /tmp/apt-security.sh
 RUN /tmp/apt-security.sh \
   && apt-get update && apt-get upgrade -y --no-install-recommends \
@@ -15,6 +16,7 @@ RUN ALEXANDRIA_ALLOW_DEV_SECRETS=1 pnpm --filter @alexandria/web build
 RUN install -d -m 750 -o node -g node /data /app/apps/web/node_modules/.vite-temp
 RUN /tmp/apt-security.sh --check && rm -f /tmp/apt-security.sh
 ENV NODE_ENV=production
+ENV CODE_MODE_DENO=/usr/local/bin/deno
 ENV ALEXANDRIA_ALLOWED_HOSTS=healthcheck.railway.app
 EXPOSE 5173
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]

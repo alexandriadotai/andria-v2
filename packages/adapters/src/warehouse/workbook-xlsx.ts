@@ -20,6 +20,7 @@ export interface WorkbookVerification {
   sheetCount: number;
   totalRows: number;
   blankColumns: Array<{ sheet: string; column: string }>;
+  constantNumericColumns: Array<{ sheet: string; column: string; value: number }>;
 }
 
 export async function buildVerifiedXlsxWorkbook(
@@ -33,6 +34,7 @@ export async function buildVerifiedXlsxWorkbook(
   let cells = 0;
   let totalRows = 0;
   const blankColumns: Array<{ sheet: string; column: string }> = [];
+  const constantNumericColumns: Array<{ sheet: string; column: string; value: number }> = [];
   for (const spec of sheets) {
     const result = spec.sql
       ? await queryBrandWarehouseSql({ spaceId, sql: spec.sql, limit: 1000 })
@@ -74,6 +76,16 @@ export async function buildVerifiedXlsxWorkbook(
           );
         });
       if (allBlank) blankColumns.push({ sheet: spec.name, column: key });
+      if (rows.length >= 3) {
+        const first = rows[0]?.[key];
+        if (
+          typeof first === "number" &&
+          first !== 0 &&
+          rows.every((row) => Object.hasOwn(row, key) && row[key] === first)
+        ) {
+          constantNumericColumns.push({ sheet: spec.name, column: key, value: first });
+        }
+      }
       const column = sheet.getColumn(i + 1);
       const lengths = column.values.slice(1).map((value) => String(value ?? "").length + 3);
       column.width = Math.min(60, Math.max(14, ...lengths));
@@ -99,6 +111,7 @@ export async function buildVerifiedXlsxWorkbook(
       sheetCount: sheets.length,
       totalRows,
       blankColumns,
+      constantNumericColumns,
     },
   };
 }
