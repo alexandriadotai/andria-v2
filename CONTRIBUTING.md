@@ -38,9 +38,9 @@ Run `pnpm install --frozen-lockfile` when you need to run or test the worktree.
 | `pnpm check`                | TypeScript checks via `tsrs` and Astro's own checker for the marketing site.                                                                        |
 | `pnpm lint`                 | Biome lint and format check.                                                                                                                        |
 
-PR CI always runs `pnpm lint`. Typechecks and unit tests target affected packages and
-their dependents unless a change requires checking all packages. Production builds
-(including Electron smoke tests), Postgres integration tests, and web E2E run according to the
+PR CI always runs `pnpm lint` and the Postgres integration tests. Typechecks and unit tests target
+affected packages and their dependents unless a change requires checking all packages. Production
+builds (including Electron smoke tests) and web E2E run according to the
 [changed-area classification](.github/scripts/changed-areas.sh) in the
 [CI workflow](.github/workflows/ci.yml).
 
