@@ -1,3 +1,4 @@
+import { SPACE_SCOPED_TOOLS_CAPABILITY, spaceScopedToolsEnabled } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 
@@ -32,6 +33,12 @@ const SPACE_SHARED_TOOLS = [
 ];
 
 describe("Slack <-> Alexandria surface parity & private context isolation", () => {
+  it("enables spaceScopedToolsAllowed only when SpacePolicy explicitly grants capability:space_scoped_tools", () => {
+    expect(spaceScopedToolsEnabled({ allowedTools: null })).toBe(false);
+    expect(spaceScopedToolsEnabled({ allowedTools: ["mcp:srv-1"] })).toBe(false);
+    expect(spaceScopedToolsEnabled({ allowedTools: [SPACE_SCOPED_TOOLS_CAPABILITY] })).toBe(true);
+  });
+
   it("exposes shared Space tools across native chat, Slack DM, and space-scoped Slack channel while blocking all private owner tools in shared channels", () => {
     const base = {
       graphicalToolsAllowed: false,

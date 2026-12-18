@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { expect, it } from "vitest";
-import { buildXlsxWorkbook } from "./workbook-xlsx.js";
+import { buildVerifiedXlsxWorkbook, buildXlsxWorkbook } from "./workbook-xlsx.js";
 
 it("round trips typed cells, literal formulas, missing data and additive totals", async () => {
   const bytes = await buildXlsxWorkbook("demo", [
@@ -22,6 +22,22 @@ it("round trips typed cells, literal formulas, missing data and additive totals"
   expect(sheet.getCell("B2").value).toBe("=external()");
   expect(sheet.getCell("C2").value).toBeNull();
   expect(book.worksheets[1]!.getCell("A2").value).toBe(2);
+});
+
+it("flags repeated non-zero constant numeric columns across 3+ rows while ignoring varying data or zeros", async () => {
+  const { verification } = await buildVerifiedXlsxWorkbook("demo", [
+    {
+      name: "Angles",
+      rows: [
+        { angle: "A", spend: 100, ltv: 435, zeroCol: 0 },
+        { angle: "B", spend: 250, ltv: 435, zeroCol: 0 },
+        { angle: "C", spend: 400, ltv: 435, zeroCol: 0 },
+      ],
+    },
+  ]);
+  expect(verification.constantNumericColumns).toEqual([
+    { sheet: "Angles", column: "ltv", value: 435 },
+  ]);
 });
 
 it("rejects object cells and partial totals", async () => {

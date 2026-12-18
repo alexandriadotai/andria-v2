@@ -82,7 +82,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: QUERY_BRAND_WAREHOUSE_TOOL,
     description:
-      "Query synced brand tables with read-only DuckDB SQL. Use metricSources + find_tool for missing fields. Null revenueProperties means unconfirmed buyer/amount/currency/scale: never use AOV/CAC as an LTV proxy or format unverified units as currency. Leave unsupported cells blank and report exact gaps.",
+      "Query synced brand tables with read-only DuckDB SQL. Link ads via ad_url ([ad_name](ad_url)), never bare ad_id. Use metricSources + find_tool for missing fields. Null revenueProperties means unconfirmed buyer/amount/currency/scale: never use AOV/CAC as an LTV proxy or format unverified units as currency; leave unsupported cells blank.",
     inputSchema: {
       type: "object",
       required: ["sql"],

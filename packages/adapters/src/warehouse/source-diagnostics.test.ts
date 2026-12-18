@@ -110,6 +110,7 @@ describe("source diagnostics", () => {
         { sheet: "Angles", column: "notes" },
         { sheet: "Summary", column: "ltv" },
       ],
+      constantNumericColumns: [],
     });
   });
 });

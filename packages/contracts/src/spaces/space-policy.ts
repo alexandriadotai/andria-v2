@@ -15,6 +15,13 @@ const SpaceToolKeySchema = z
 /** The most tools a Space may allow by name. */
 export const SPACE_ALLOWED_TOOLS_MAX = 5000;
 
+/** Capability key enabling Space-scoped tools (ontology, inbox, scoreboard, shared workflows) in shared channels while keeping owner-private context isolated. */
+export const SPACE_SCOPED_TOOLS_CAPABILITY = "capability:space_scoped_tools";
+
+export function spaceScopedToolsEnabled(policy: Pick<SpacePolicy, "allowedTools">): boolean {
+  return Boolean(policy.allowedTools?.includes(SPACE_SCOPED_TOOLS_CAPABILITY));
+}
+
 export const SpacePolicySchema = z.object({
   /** Every bot in the Space runs this model; null leaves each bot its own. */
   model: z

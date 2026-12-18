@@ -1,5 +1,6 @@
+import { spaceScopedToolsEnabled } from "@alexandria/contracts";
 import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@alexandria/core";
-import { mayBeChannelMessage, mayCreateBots } from "@alexandria/db";
+import { mayBeChannelMessage, mayCreateBots, readSpacePolicy } from "@alexandria/db";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
@@ -155,6 +156,10 @@ export async function selectRunTools(
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,
       messagingChannelRun: nonOwnerChatRun,
+      spaceScopedToolsAllowed:
+        typeof deps.prisma.spacePolicy?.findUnique === "function"
+          ? spaceScopedToolsEnabled(await readSpacePolicy(deps.prisma, run.spaceId))
+          : false,
       voiceCall,
       // Every member already got a message that names nobody, so a handoff only repeats it.
       disabledBuiltinTools: groupReplyOptional

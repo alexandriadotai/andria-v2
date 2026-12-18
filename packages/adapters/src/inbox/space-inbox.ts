@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { link, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { bestEffort } from "@alexandria/logging";
 import { resolveBrandWarehouseDir } from "../warehouse/brand-warehouse.js";
 
 type InboxItemKind = "approval" | "blocker" | "question" | "draft" | "reconnect";
@@ -58,10 +59,20 @@ interface ExecuteApprovedInboxItemInput {
 }
 
 const INBOX_FILENAME = "space_inbox.json";
+const INBOX_ITEMS_DIR = "space_inbox_items";
 const writeLocks = new Map<string, Promise<void>>();
 
 function inboxPath(spaceId: string, baseDir?: string): string {
   return join(resolveBrandWarehouseDir(spaceId, baseDir), INBOX_FILENAME);
+}
+
+function inboxItemsDirPath(spaceId: string, baseDir?: string): string {
+  return join(resolveBrandWarehouseDir(spaceId, baseDir), INBOX_ITEMS_DIR);
+}
+
+function inboxItemPath(spaceId: string, itemId: string, baseDir?: string): string {
+  const digest = createHash("sha256").update(itemId).digest("hex");
+  return join(inboxItemsDirPath(spaceId, baseDir), `${digest}.json`);
 }
 
 function canonicalize(value: unknown): unknown {
@@ -100,41 +111,67 @@ async function withInboxLock<T>(filePath: string, fn: () => Promise<T>): Promise
   }
 }
 
-async function readInboxStore(spaceId: string, baseDir?: string): Promise<SpaceInboxStore> {
-  const filePath = inboxPath(spaceId, baseDir);
+async function readInboxItemFile(filePath: string): Promise<SpaceInboxItem | null> {
   try {
     const raw = await readFile(filePath, "utf-8");
+    const parsed = JSON.parse(raw) as Partial<SpaceInboxItem>;
+    return typeof parsed.id === "string" ? (parsed as SpaceInboxItem) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeInboxItemFile(
+  spaceId: string,
+  item: SpaceInboxItem,
+  baseDir?: string,
+): Promise<void> {
+  const dir = inboxItemsDirPath(spaceId, baseDir);
+  await mkdir(dir, { recursive: true });
+  const target = inboxItemPath(spaceId, item.id, baseDir);
+  const tempPath = join(dir, `.${randomUUID()}.tmp`);
+  await writeFile(tempPath, `${JSON.stringify(item, null, 2)}\n`, "utf-8");
+  await rename(tempPath, target);
+}
+
+async function readInboxStore(spaceId: string, baseDir?: string): Promise<SpaceInboxStore> {
+  const byId = new Map<string, SpaceInboxItem>();
+  let latestUpdatedAt = new Date(0).toISOString();
+  try {
+    const raw = await readFile(inboxPath(spaceId, baseDir), "utf-8");
     const parsed = JSON.parse(raw) as Partial<SpaceInboxStore>;
     if (parsed.version === 1 && Array.isArray(parsed.items)) {
-      return {
-        version: 1,
-        spaceId,
-        updatedAt:
-          typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
-        items: parsed.items,
-      };
+      if (typeof parsed.updatedAt === "string") latestUpdatedAt = parsed.updatedAt;
+      for (const item of parsed.items) {
+        if (typeof item?.id === "string") byId.set(item.id, item);
+      }
     }
   } catch {
-    // No inbox persisted yet for this space.
+    // No legacy inbox file persisted for this space.
   }
+
+  try {
+    const dir = inboxItemsDirPath(spaceId, baseDir);
+    const entries = await readdir(dir);
+    for (const entry of entries) {
+      if (!entry.endsWith(".json") || entry.startsWith(".")) continue;
+      const item = await readInboxItemFile(join(dir, entry));
+      if (item) {
+        byId.set(item.id, item);
+        if (item.updatedAt > latestUpdatedAt) latestUpdatedAt = item.updatedAt;
+      }
+    }
+  } catch {
+    // No per-item inbox directory yet.
+  }
+
+  const items = Array.from(byId.values()).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return {
     version: 1,
     spaceId,
-    updatedAt: new Date(0).toISOString(),
-    items: [],
+    updatedAt: latestUpdatedAt,
+    items,
   };
-}
-
-async function writeInboxStore(
-  spaceId: string,
-  store: SpaceInboxStore,
-  baseDir?: string,
-): Promise<void> {
-  const filePath = inboxPath(spaceId, baseDir);
-  await mkdir(dirname(filePath), { recursive: true });
-  const tempPath = `${filePath}.${randomUUID()}.tmp`;
-  await writeFile(tempPath, `${JSON.stringify(store, null, 2)}\n`, "utf-8");
-  await rename(tempPath, filePath);
 }
 
 export async function enqueueInboxItem(
@@ -142,36 +179,46 @@ export async function enqueueInboxItem(
   input: EnqueueInboxItemInput,
   baseDir?: string,
 ): Promise<SpaceInboxItem> {
-  const filePath = inboxPath(spaceId, baseDir);
-  return withInboxLock(filePath, async () => {
-    const store = await readInboxStore(spaceId, baseDir);
-    const now = new Date().toISOString();
-    const item: SpaceInboxItem = {
-      id: input.id ?? `inbox_${randomUUID()}`,
-      spaceId,
-      threadId: input.threadId,
-      kind: input.kind,
-      ownerId: input.ownerId,
-      title: input.title,
-      summary: input.summary,
-      payload: input.payload,
-      revisionHash: computeRevisionHash(input.payload),
-      status: "pending",
-      createdAt: now,
-      updatedAt: now,
-      decidedBy: null,
-      decisionNote: null,
-      executedAt: null,
-      appliedKeys: [],
-    };
-    const next: SpaceInboxStore = {
-      ...store,
-      updatedAt: now,
-      items: [...store.items, item],
-    };
-    await writeInboxStore(spaceId, next, baseDir);
-    return item;
-  });
+  const now = new Date().toISOString();
+  const item: SpaceInboxItem = {
+    id: input.id ?? `inbox_${randomUUID()}`,
+    spaceId,
+    threadId: input.threadId,
+    kind: input.kind,
+    ownerId: input.ownerId,
+    title: input.title,
+    summary: input.summary,
+    payload: input.payload,
+    revisionHash: computeRevisionHash(input.payload),
+    status: "pending",
+    createdAt: now,
+    updatedAt: now,
+    decidedBy: null,
+    decisionNote: null,
+    executedAt: null,
+    appliedKeys: [],
+  };
+  if (input.id) {
+    const dir = inboxItemsDirPath(spaceId, baseDir);
+    await mkdir(dir, { recursive: true });
+    const target = inboxItemPath(spaceId, item.id, baseDir);
+    const tempPath = join(dir, `.${randomUUID()}.tmp`);
+    await writeFile(tempPath, `${JSON.stringify(item, null, 2)}\n`, "utf-8");
+    try {
+      await link(tempPath, target);
+      return item;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        const existing = await readInboxItemFile(target);
+        if (existing) return existing;
+      }
+      throw error;
+    } finally {
+      await bestEffort("remove temp inbox item file", unlink(tempPath));
+    }
+  }
+  await writeInboxItemFile(spaceId, item, baseDir);
+  return item;
 }
 
 export async function listSpaceInbox(
@@ -204,11 +251,13 @@ export async function decideInboxItem(
   reason?: "not_found" | "revision_mismatch" | "already_decided";
   item: SpaceInboxItem | null;
 }> {
-  const filePath = inboxPath(spaceId, baseDir);
-  return withInboxLock(filePath, async () => {
-    const store = await readInboxStore(spaceId, baseDir);
-    const index = store.items.findIndex((candidate) => candidate.id === input.itemId);
-    const existing = index === -1 ? undefined : store.items[index];
+  const itemFile = inboxItemPath(spaceId, input.itemId, baseDir);
+  return withInboxLock(itemFile, async () => {
+    const existing =
+      (await readInboxItemFile(itemFile)) ??
+      (await readInboxStore(spaceId, baseDir)).items.find(
+        (candidate) => candidate.id === input.itemId,
+      );
     if (!existing) {
       return { ok: false, alreadyApplied: false, reason: "not_found", item: null };
     }
@@ -230,9 +279,7 @@ export async function decideInboxItem(
       decisionNote: input.note ?? null,
       appliedKeys: [...existing.appliedKeys, input.idempotencyKey],
     };
-    const items = [...store.items];
-    items[index] = updated;
-    await writeInboxStore(spaceId, { ...store, updatedAt: now, items }, baseDir);
+    await writeInboxItemFile(spaceId, updated, baseDir);
     return { ok: true, alreadyApplied: false, item: updated };
   });
 }
@@ -249,11 +296,13 @@ export async function executeApprovedInboxItem<T>(
   result?: T;
   item: SpaceInboxItem | null;
 }> {
-  const filePath = inboxPath(spaceId, baseDir);
-  return withInboxLock(filePath, async () => {
-    const store = await readInboxStore(spaceId, baseDir);
-    const index = store.items.findIndex((candidate) => candidate.id === input.itemId);
-    const existing = index === -1 ? undefined : store.items[index];
+  const itemFile = inboxItemPath(spaceId, input.itemId, baseDir);
+  return withInboxLock(itemFile, async () => {
+    const existing =
+      (await readInboxItemFile(itemFile)) ??
+      (await readInboxStore(spaceId, baseDir)).items.find(
+        (candidate) => candidate.id === input.itemId,
+      );
     if (!existing) {
       return { ok: false, alreadyExecuted: false, reason: "not_found", item: null };
     }
@@ -271,9 +320,7 @@ export async function executeApprovedInboxItem<T>(
         status: "stale",
         updatedAt: now,
       };
-      const items = [...store.items];
-      items[index] = staleItem;
-      await writeInboxStore(spaceId, { ...store, updatedAt: now, items }, baseDir);
+      await writeInboxItemFile(spaceId, staleItem, baseDir);
       return { ok: false, alreadyExecuted: false, reason: "revision_mismatch", item: staleItem };
     }
 
@@ -286,9 +333,7 @@ export async function executeApprovedInboxItem<T>(
       executedAt: now,
       appliedKeys: [...existing.appliedKeys, input.executionKey],
     };
-    const items = [...store.items];
-    items[index] = executedItem;
-    await writeInboxStore(spaceId, { ...store, updatedAt: now, items }, baseDir);
+    await writeInboxItemFile(spaceId, executedItem, baseDir);
     return { ok: true, alreadyExecuted: false, result, item: executedItem };
   });
 }
