@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
 
-it("lists eval cases without importing a generated database client or runtime adapters", () => {
+function listCases(...args: string[]) {
   const guard = `
     import { registerHooks } from 'node:module';
     registerHooks({
@@ -16,7 +16,7 @@ it("lists eval cases without importing a generated database client or runtime ad
       }
     });
   `;
-  const output = execFileSync(
+  return execFileSync(
     process.execPath,
     [
       "--import",
@@ -24,12 +24,23 @@ it("lists eval cases without importing a generated database client or runtime ad
       "--import",
       `data:text/javascript,${encodeURIComponent(guard)}`,
       path.resolve(import.meta.dirname, "../cli/evals.ts"),
+      ...args,
       "--list",
     ],
     { encoding: "utf8", timeout: 20_000 },
   );
+}
+
+it("lists eval cases without importing a generated database client or runtime adapters", () => {
+  const output = listCases();
   expect(output).toContain("workspace-memory-isolation:");
   expect(output.trim().split("\n")).toHaveLength(19);
+});
+
+it("lists the Slack question suite without importing a database client or runtime adapters", () => {
+  const output = listCases("--suite", "andria-slack-questions");
+  expect(output).toContain("SQ-D0:");
+  expect(output.trim().split("\n")).toHaveLength(43);
 });
 
 it("plans one trial per case and strategy by default and records why it did not run", async () => {

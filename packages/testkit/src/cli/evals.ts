@@ -109,6 +109,7 @@ import {
   SILENCE_JUDGE_CALIBRATION,
   SILENCE_JUDGE_VERSION,
 } from "../evals/suites/silence.js";
+import { slackQuestionsSuite } from "../evals/suites/slack-questions/index.js";
 import { slackTeammateSuite } from "../evals/suites/slack-teammate.js";
 import {
   SUBAGENT_EVAL_CASES,
@@ -186,6 +187,7 @@ async function main() {
     },
   });
   const teammateSuite = values.suite === "andria-slack-teammate";
+  const questionsSuite = values.suite === "andria-slack-questions";
   const storeDir =
     values.store?.trim() ||
     process.env.EVAL_RUN_STORE?.trim() ||
@@ -231,6 +233,7 @@ async function main() {
       judge: { version: PRODUCT_JUDGE_VERSION, calibration: PRODUCT_JUDGE_CALIBRATION },
     },
     "andria-slack-teammate": slackTeammateSuite,
+    "andria-slack-questions": slackQuestionsSuite,
     subagents: {
       cases: SUBAGENT_EVAL_CASES,
       fixtureVersion: SUBAGENT_FIXTURE_VERSION,
@@ -847,12 +850,13 @@ async function main() {
     const runtimeSource = runtimeSourceVersion(
       fileURLToPath(new URL("../../../../", import.meta.url)),
     );
-    // Only independent one-shot Slack trials use concurrent, isolated Spaces.
+    // Only independent one-shot Slack trials use concurrent, isolated Spaces; a question trial is
+    // independent of a stored run too unless it reuses one trial per case.
     const parallel =
-      teammateSuite &&
+      ((teammateSuite && controls.trials === 1) ||
+        (questionsSuite && (!store || values.fresh || controls.trials === 1))) &&
       !values["stop-on-failure"] &&
-      strategies.length === 1 &&
-      controls.trials === 1;
+      strategies.length === 1;
     let cursor = 0;
     let halted = false;
     const worker = async () => {
