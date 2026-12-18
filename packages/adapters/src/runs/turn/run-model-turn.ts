@@ -4,6 +4,7 @@ import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } fro
 import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { buildAgentMemoryPrompt } from "../../memory/memory-context.prompt.js";
+import { prepareRoutineScript } from "../../routines/routine-script.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed, HELPER_RUN_LIMITS } from "../../tasks/background-helpers.js";
@@ -72,7 +73,9 @@ export async function runModelTurn(
         }),
       )
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
-    const runtimeEvents = deps.runtime.run(modelTurnRequest(services, hold, turn), {
+    const request = modelTurnRequest(services, hold, turn);
+    request.routineScript = await prepareRoutineScript(ctx, request, turn.prompt.basePrompt);
+    const runtimeEvents = deps.runtime.run(request, {
       ...context,
       signal: AbortSignal.any([context.signal, ctx.runtimeAbortController.signal]),
     });

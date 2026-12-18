@@ -25,7 +25,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: EXPORT_WORKBOOK,
     description:
-      "Create and attach Excel. Use summary for totals; check connected sources via find_tool before leaving null gaps. sum_columns totals numeric columns.",
+      "Create/attach Excel. Check sources via find_tool first; no AOV/CAC LTV proxies or unverified currency—leave gaps blank. sum_columns totals numbers.",
     inputSchema: {
       type: "object",
       required: ["filename", "sheets"],
@@ -82,7 +82,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: QUERY_BRAND_WAREHOUSE_TOOL,
     description:
-      "Query this brand’s synced tables with read-only DuckDB SQL. For missing fields, use metricSources to find the matching authorized connector via find_tool and check it before export. An observed event alone cannot establish revenue. Null revenueProperties means unconfirmed buyer, amount, currency or scale. Verify the project, units and attribution coverage. Report specific gaps and leave unsupported cells blank.",
+      "Query synced brand tables with read-only DuckDB SQL. Link ads via ad_url ([ad_name](ad_url)), never bare ad_id. Use metricSources + find_tool for missing fields. Null revenueProperties means unconfirmed buyer/amount/currency/scale: never use AOV/CAC as an LTV proxy or format unverified units as currency; leave unsupported cells blank.",
     inputSchema: {
       type: "object",
       required: ["sql"],

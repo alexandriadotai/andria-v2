@@ -1,6 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { link, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { bestEffort } from "@rakazo/logging";
 import { listSpaceInbox } from "../inbox/space-inbox.js";
 import { resolveBrandWarehouseDir } from "../warehouse/brand-warehouse.js";
 import { computeKnownUnknowns, readSpaceOntology } from "../warehouse/space-ontology.js";
@@ -29,6 +30,7 @@ interface OutcomeLedgerStore {
 }
 
 interface RecordOutcomeEventInput {
+  id?: string;
   responsibility: string;
   status: OutcomeStatus;
   autonomous: boolean;
@@ -70,66 +72,74 @@ interface SpaceOutcomeScoreboard {
 }
 
 const OUTCOME_LEDGER_FILENAME = "outcome_ledger.json";
-const writeLocks = new Map<string, Promise<void>>();
+const OUTCOME_EVENTS_DIR = "outcome_events";
 
 function ledgerPath(spaceId: string, baseDir?: string): string {
   return join(resolveBrandWarehouseDir(spaceId, baseDir), OUTCOME_LEDGER_FILENAME);
 }
 
-async function withLedgerLock<T>(filePath: string, fn: () => Promise<T>): Promise<T> {
-  const previous = writeLocks.get(filePath) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const chained = previous.then(() => current);
-  writeLocks.set(filePath, chained);
-  await previous;
+function eventsDirPath(spaceId: string, baseDir?: string): string {
+  return join(resolveBrandWarehouseDir(spaceId, baseDir), OUTCOME_EVENTS_DIR);
+}
+
+function eventFilePath(spaceId: string, recordId: string, baseDir?: string): string {
+  const digest = createHash("sha256").update(recordId).digest("hex");
+  return join(eventsDirPath(spaceId, baseDir), `${digest}.json`);
+}
+
+async function readEventFile(filePath: string): Promise<OutcomeEventRecord | null> {
   try {
-    return await fn();
-  } finally {
-    release();
-    if (writeLocks.get(filePath) === chained) {
-      writeLocks.delete(filePath);
+    const raw = await readFile(filePath, "utf-8");
+    const parsed = JSON.parse(raw) as Partial<OutcomeEventRecord>;
+    if (typeof parsed.id === "string" && typeof parsed.spaceId === "string") {
+      return parsed as OutcomeEventRecord;
     }
+  } catch {
+    // Missing or unreadable event file.
   }
+  return null;
 }
 
 async function readLedger(spaceId: string, baseDir?: string): Promise<OutcomeLedgerStore> {
-  const filePath = ledgerPath(spaceId, baseDir);
+  const byId = new Map<string, OutcomeEventRecord>();
+  let updatedAt = new Date(0).toISOString();
+
+  // Backwards-compatible read of any legacy single-file ledger.
   try {
-    const raw = await readFile(filePath, "utf-8");
+    const raw = await readFile(ledgerPath(spaceId, baseDir), "utf-8");
     const parsed = JSON.parse(raw) as Partial<OutcomeLedgerStore>;
     if (parsed.version === 1 && Array.isArray(parsed.events)) {
-      return {
-        version: 1,
-        spaceId,
-        updatedAt:
-          typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
-        events: parsed.events,
-      };
+      if (typeof parsed.updatedAt === "string" && parsed.updatedAt > updatedAt) {
+        updatedAt = parsed.updatedAt;
+      }
+      for (const entry of parsed.events) {
+        byId.set(entry.id, entry);
+      }
     }
   } catch {
-    // No ledger persisted yet.
+    // No legacy ledger persisted.
   }
-  return {
-    version: 1,
-    spaceId,
-    updatedAt: new Date(0).toISOString(),
-    events: [],
-  };
-}
 
-async function writeLedger(
-  spaceId: string,
-  store: OutcomeLedgerStore,
-  baseDir?: string,
-): Promise<void> {
-  const filePath = ledgerPath(spaceId, baseDir);
-  await mkdir(dirname(filePath), { recursive: true });
-  const tempPath = `${filePath}.${randomUUID()}.tmp`;
-  await writeFile(tempPath, `${JSON.stringify(store, null, 2)}\n`, "utf-8");
-  await rename(tempPath, filePath);
+  // Merge per-event atomic files written concurrently across worker processes.
+  try {
+    const dir = eventsDirPath(spaceId, baseDir);
+    const names = await readdir(dir);
+    const records = await Promise.all(
+      names.filter((name) => name.endsWith(".json")).map((name) => readEventFile(join(dir, name))),
+    );
+    for (const record of records) {
+      if (!record) continue;
+      byId.set(record.id, record);
+      if (record.recordedAt > updatedAt) {
+        updatedAt = record.recordedAt;
+      }
+    }
+  } catch {
+    // No per-event directory yet.
+  }
+
+  const events = [...byId.values()].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+  return { version: 1, spaceId, updatedAt, events };
 }
 
 export async function recordOutcomeEvent(
@@ -137,30 +147,41 @@ export async function recordOutcomeEvent(
   input: RecordOutcomeEventInput,
   baseDir?: string,
 ): Promise<OutcomeEventRecord> {
-  const filePath = ledgerPath(spaceId, baseDir);
-  return withLedgerLock(filePath, async () => {
-    const ledger = await readLedger(spaceId, baseDir);
-    const now = new Date().toISOString();
-    const record: OutcomeEventRecord = {
-      id: `outcome_${randomUUID()}`,
-      spaceId,
-      responsibility: input.responsibility,
-      status: input.status,
-      autonomous: input.autonomous,
-      summary: input.summary,
-      inputTokens: input.inputTokens,
-      outputTokens: input.outputTokens,
-      modelTurns: input.modelTurns,
-      costUsd: input.costUsd,
-      recordedAt: now,
-    };
-    await writeLedger(
-      spaceId,
-      { ...ledger, updatedAt: now, events: [...ledger.events, record] },
-      baseDir,
-    );
+  const recordId = input.id?.trim() || `outcome_${randomUUID()}`;
+  const targetPath = eventFilePath(spaceId, recordId, baseDir);
+  const existing = await readEventFile(targetPath);
+  if (existing) return existing;
+
+  const dir = eventsDirPath(spaceId, baseDir);
+  await mkdir(dir, { recursive: true });
+  const now = new Date().toISOString();
+  const record: OutcomeEventRecord = {
+    id: recordId,
+    spaceId,
+    responsibility: input.responsibility,
+    status: input.status,
+    autonomous: input.autonomous,
+    summary: input.summary,
+    inputTokens: input.inputTokens,
+    outputTokens: input.outputTokens,
+    modelTurns: input.modelTurns,
+    costUsd: input.costUsd,
+    recordedAt: now,
+  };
+  const tempPath = join(dir, `.${randomUUID()}.tmp`);
+  await writeFile(tempPath, `${JSON.stringify(record, null, 2)}\n`, "utf-8");
+  try {
+    // Atomic hard link fails with EEXIST if another process wrote the same recordId first.
+    await link(tempPath, targetPath);
     return record;
-  });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      return (await readEventFile(targetPath)) ?? record;
+    }
+    throw error;
+  } finally {
+    await bestEffort("remove temp outcome file", unlink(tempPath));
+  }
 }
 
 export async function computeOutcomeScoreboard(
