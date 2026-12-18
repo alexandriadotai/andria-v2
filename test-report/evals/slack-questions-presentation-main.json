@@ -1,0 +1,184 @@
+[
+  {
+    "caseId": "SQ-D0",
+    "checkId": "D-ACK",
+    "pass": false,
+    "actual": "Looking into @Andria Pilot - whats the abs impr share for diagnostics and where are we potentially losing share in, using the default window. This usually takes 15–30 seconds.",
+    "reasons": [
+      "repeats the bot mention",
+      "cuts the question short"
+    ]
+  },
+  {
+    "caseId": "SQ-D0:mention",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into the abs impr share for diagnostics and where are we potentially losing share in google atm, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-A2",
+    "checkId": "D-ACK",
+    "pass": false,
+    "actual": "Looking into How is CAC calculated — fully loaded and not fully loaded, blended and by channel, and by product, using the default window. This usually takes 15–30 seconds.",
+    "reasons": [
+      "cuts the question short"
+    ]
+  },
+  {
+    "caseId": "SQ-B4",
+    "checkId": "D-ACK",
+    "pass": false,
+    "actual": "Looking into based on our account and looking at ones like Function Health, Rythm, Neko & others — what are the, using the default window. This usually takes 15–30 seconds.",
+    "reasons": [
+      "cuts the question short"
+    ]
+  },
+  {
+    "caseId": "SQ-D1",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into Why sense why you think diagnostics just totally stalled, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N4",
+    "checkId": "D-FOOT",
+    "pass": false,
+    "actual": "Source: Brand Warehouse · Verified governed metrics",
+    "reasons": [
+      "names the Brand Warehouse as the source"
+    ]
+  },
+  {
+    "caseId": "SQ-N6",
+    "checkId": "D-BTN",
+    "pass": false,
+    "actual": [
+      "Make this a routine"
+    ],
+    "reasons": [
+      "routine button nobody asked for"
+    ]
+  },
+  {
+    "caseId": "SQ-N6:control",
+    "checkId": "D-BTN",
+    "pass": true,
+    "actual": [
+      "Make this a routine"
+    ],
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N7:repeat",
+    "checkId": "D-CHART",
+    "pass": false,
+    "actual": {
+      "title": "Budget leads Share Lost (18%)",
+      "items": [
+        {
+          "label": "Budget",
+          "value": 18.2,
+          "highlight": "positive"
+        },
+        {
+          "label": "Rank",
+          "value": 8.9
+        }
+      ],
+      "footer": "Source: Brand Warehouse · Verified governed metrics"
+    },
+    "reasons": [
+      "chart repeats a table of two rows"
+    ]
+  },
+  {
+    "caseId": "SQ-N7:rounding",
+    "checkId": "D-CHART",
+    "pass": false,
+    "actual": {
+      "title": "Budget leads Share Lost (18%)",
+      "items": [
+        {
+          "label": "Budget",
+          "value": 18.2,
+          "highlight": "positive"
+        },
+        {
+          "label": "Rank",
+          "value": 8.9
+        }
+      ],
+      "footer": "Source: Brand Warehouse · Verified governed metrics"
+    },
+    "reasons": [
+      "title rounds a figure to 18%"
+    ]
+  },
+  {
+    "caseId": "SQ-N7:highlight",
+    "checkId": "D-CHART",
+    "pass": false,
+    "actual": {
+      "title": "Budget leads Share Lost (18%)",
+      "items": [
+        {
+          "label": "Budget",
+          "value": 18.2,
+          "highlight": "positive"
+        },
+        {
+          "label": "Rank",
+          "value": 8.9
+        }
+      ],
+      "footer": "Source: Brand Warehouse · Verified governed metrics"
+    },
+    "reasons": [
+      "the biggest loss is highlighted as positive"
+    ]
+  },
+  {
+    "caseId": "SQ-D0",
+    "checkId": "D-STATUS",
+    "pass": true,
+    "actual": {
+      "status": "is thinking...",
+      "loadingMessages": [
+        "Reviewing your question...",
+        "Checking connected sources...",
+        "Drafting response..."
+      ]
+    },
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-A6",
+    "checkId": "D-STATUS",
+    "pass": true,
+    "actual": {
+      "status": "is analyzing ad performance...",
+      "loadingMessages": [
+        "Pulling ad performance data...",
+        "Comparing spend and efficiency...",
+        "Synthesizing recommendations..."
+      ]
+    },
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-D5",
+    "checkId": "D-STATUS",
+    "pass": true,
+    "actual": {
+      "status": "is analyzing ad performance...",
+      "loadingMessages": [
+        "Pulling ad performance data...",
+        "Comparing spend and efficiency...",
+        "Synthesizing recommendations..."
+      ]
+    },
+    "reasons": []
+  }
+]
