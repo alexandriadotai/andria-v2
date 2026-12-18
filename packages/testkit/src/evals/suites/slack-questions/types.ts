@@ -57,6 +57,8 @@ export type SlackQuestionCaseSpec = {
   /** Emulated services (by kind) the answer cannot be right without reading. */
   requiredSources: string[];
   requiredGrain?: { appKind: string; tool: string; argKey: string; allowedValues: string[] };
+  /** Sources the final step must read again after `define_question`, even if the thread already answered. */
+  liveQuerySources?: string[];
   /** Entity ids (or their exact display names) the reply must name. */
   requiredEntities?: string[];
   expectedNumbers?: NumericExpectation[];

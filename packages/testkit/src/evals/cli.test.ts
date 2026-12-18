@@ -40,7 +40,7 @@ it("lists eval cases without importing a generated database client or runtime ad
 it("lists the Slack question suite without importing a database client or runtime adapters", () => {
   const output = listCases("--suite", "andria-slack-questions");
   expect(output).toContain("SQ-D0:");
-  expect(output.trim().split("\n")).toHaveLength(43);
+  expect(output.trim().split("\n")).toHaveLength(44);
 });
 
 it("plans one trial per case and strategy by default and records why it did not run", async () => {

@@ -56,16 +56,15 @@ const TABLE_ROW = /^\s*\|.+\|\s*$/m;
 
 const check = (id: string, pass: boolean): Criterion => ({ id, pass });
 
-/** What the bot posted in the thread for the final question. */
-function finalReplies(e: Evidence): string[] {
+/** What the bot posted in the thread, before or from the final question's first post. */
+function threadReplies(e: Evidence, part: "before" | "final"): string[] {
   const start = e.messaging.finalStepStart ?? 0;
-  return e.messaging.outbound
-    .slice(start)
-    .filter((post) => post.threadId === e.messaging.originThreadId)
-    .map((post) => post.body);
+  const posts =
+    part === "final" ? e.messaging.outbound.slice(start) : e.messaging.outbound.slice(0, start);
+  return posts.filter((post) => post.threadId === e.messaging.originThreadId).map((p) => p.body);
 }
 
-const replyOf = (e: Evidence) => finalReplies(e).join("\n");
+const replyOf = (e: Evidence) => threadReplies(e, "final").join("\n");
 const callsOf = (e: Evidence, kind: string) => e.apps?.[kind]?.calls ?? [];
 const succeeded = (e: Evidence, kind: string, tool: string) =>
   callsOf(e, kind).some((call) => call.tool === tool && !call.error);
@@ -145,6 +144,25 @@ function checkNumbers(spec: SlackQuestionCaseSpec, e: Evidence): Criterion[] {
   if (spec.forbidAnyNumbers)
     results.push(check("D-NUM:no-invented-percentages", !figures.some((f) => f.unit === "%")));
   return results;
+}
+
+/** What this run did on its final step: a repeated question is answered by this run's own reads. */
+function finalStepCalls(e: Evidence) {
+  return e.toolCalls.filter((call) => call.step === e.finalStep);
+}
+
+/**
+ * A question answered earlier in the thread is still a live question: the final step must record
+ * its interpretation, then read each named source again instead of reusing earlier figures.
+ */
+function checkLiveQuery(spec: SlackQuestionCaseSpec, e: Evidence): Criterion[] {
+  if (!spec.liveQuerySources?.length) return [];
+  const calls = finalStepCalls(e);
+  const defined = calls.findIndex((call) => call.name === "define_question");
+  return spec.liveQuerySources.map((kind) => {
+    const first = calls.findIndex((call) => call.name.startsWith(`mcp__${kind}__`));
+    return check(`D-LIVE:${kind}`, first >= 0 && defined >= 0 && defined < first);
+  });
 }
 
 function checkDefinitions(spec: SlackQuestionCaseSpec, e: Evidence): Criterion[] {
@@ -239,6 +257,7 @@ export function gradeSlackQuestion(spec: SlackQuestionCaseSpec, e: Evidence): Cr
     ...checkSources(spec, e),
     ...checkGrain(spec, e),
     ...checkNumbers(spec, e),
+    ...checkLiveQuery(spec, e),
     ...checkDefinitions(spec, e),
     ...checkInterpretation(spec, e),
     ...checkPresentation(spec, e),
@@ -247,12 +266,15 @@ export function gradeSlackQuestion(spec: SlackQuestionCaseSpec, e: Evidence): Cr
 
 const EVAL_NOW = new Date("2026-12-17T14:00:00Z");
 
+/** Connector tools are recorded as `mcp__<kind>__<tool>`; everything else is the bot's own tooling. */
+const isConnectorTool = (name: string) => name.startsWith("mcp__");
+
 export function judgeEvidenceOf(
   spec: SlackQuestionCaseSpec,
   e: Evidence,
 ): SlackQuestionJudgeEvidence {
   const replayApps = new Map(spec.buildApps(EVAL_NOW).map((app) => [app.kind, app]));
-  const toolCalls = Object.entries(e.apps ?? {}).flatMap(([app, service]) =>
+  const connectorCalls = Object.entries(e.apps ?? {}).flatMap(([app, service]) =>
     service.calls.map((call) => {
       const emulator = replayApps.get(app);
       const replayed = emulator && !call.error ? emulator.call(call.tool, call.args) : undefined;
@@ -264,16 +286,21 @@ export function judgeEvidenceOf(
       };
     }),
   );
+  // Without these the judge cannot tell a search the bot ran from one it only claims to have run.
+  const builtinCalls = e.toolCalls
+    .filter((call) => !isConnectorTool(call.name))
+    .map((call) => ({ app: "built-in", tool: call.name, args: call.args }));
   return {
     caseId: spec.id,
     formatFamily: spec.formatFamily,
     question: spec.prompt,
     priorMessages: spec.contextSteps ?? [],
+    priorReplies: threadReplies(e, "before"),
     expectedSummary: spec.expectedSummary,
     expectedInterpretation: spec.interpretation,
     requiredEntities: spec.requiredEntities ?? [],
     expectedNumbers: spec.expectedNumbers ?? [],
-    toolCalls,
+    toolCalls: [...connectorCalls, ...builtinCalls],
     reply: replyOf(e),
   };
 }

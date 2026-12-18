@@ -25,7 +25,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: EXPORT_WORKBOOK,
     description:
-      "Create/attach Excel. Check sources via find_tool first; no AOV/CAC LTV proxies or unverified currency—leave gaps blank. sum_columns totals numbers.",
+      "Create/attach Excel. Check sources via find_tool first; no AOV/CAC LTV proxies or unverified currency—leave gaps blank. sum_columns adds the totals row; add none. Each requested metric is a column on the table's sheet; other sheets only if asked.",
     inputSchema: {
       type: "object",
       required: ["filename", "sheets"],
