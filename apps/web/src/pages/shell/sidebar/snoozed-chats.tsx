@@ -1,7 +1,7 @@
+import type { Space } from "@alexandria/contracts";
+import { snoozeWakeDay } from "@alexandria/core";
+import { BotAvatar, Button, GroupAvatar } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Space } from "@rakazo/contracts";
-import { snoozeWakeDay } from "@rakazo/core";
-import { BotAvatar, Button, GroupAvatar } from "@rakazo/ui-web";
 import { SidebarShelf } from "./sidebar-shelf";
 import type { SnoozeChat } from "./use-chat-snooze";
 

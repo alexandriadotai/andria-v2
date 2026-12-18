@@ -1,7 +1,7 @@
-import type { AdapterContext, ArtifactStore, SecretStore } from "@rakazo/adapter-kit";
-import { openVaultValue } from "@rakazo/adapters";
-import type { ContentKeyRing, Pool, PrismaClient } from "@rakazo/db";
-import { contentEncryptionStatus } from "@rakazo/db";
+import type { AdapterContext, ArtifactStore, SecretStore } from "@alexandria/adapter-kit";
+import { openVaultValue } from "@alexandria/adapters";
+import type { ContentKeyRing, Pool, PrismaClient } from "@alexandria/db";
+import { contentEncryptionStatus } from "@alexandria/db";
 import { readCatalog, resolveScope, selectRows } from "./transfer-selection.js";
 
 const SAMPLE = 20;

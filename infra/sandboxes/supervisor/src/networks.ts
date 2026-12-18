@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
-import { abortableDelay, retry, retryDelayMs } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+import { abortableDelay, retry, retryDelayMs } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import type Docker from "dockerode";
 import {
   ADDRESS_POOL_EXHAUSTED_MESSAGE,
@@ -155,7 +155,7 @@ async function rejoinRunningComputerNetworks(containerId: string, networks: stri
   for (const name of networks) {
     try {
       const computers = await docker.listContainers({
-        filters: { network: [name], label: ["rakazo.botId"] },
+        filters: { network: [name], label: ["alexandria.botId"] },
       });
       if (computers.length === 0) continue;
       await docker
@@ -178,7 +178,7 @@ async function computerNetworksOf(info: Docker.ContainerInspectInfo) {
     name.startsWith(COMPUTER_NETWORK_PREFIX),
   );
   const networks = await Promise.all(candidates.map((name) => inspectNetworkIfPresent(name)));
-  return candidates.filter((_, index) => networks[index]?.Labels?.["rakazo.botId"]);
+  return candidates.filter((_, index) => networks[index]?.Labels?.["alexandria.botId"]);
 }
 
 // Follows web container starts until Docker ends the stream. Each subscription
@@ -340,10 +340,10 @@ export async function reclaimIdleComputerNetworks() {
   const runtime = await inspectSupervisorContainer();
   const owner = computerNetworkOwnerFor(dataDir, runtime);
   const networks = await docker.listNetworks({
-    filters: { label: [`rakazo.computerOwner=${owner}`] },
+    filters: { label: [`alexandria.computerOwner=${owner}`] },
   });
   for (const { Name, Labels } of networks) {
-    const botId = Labels?.["rakazo.botId"];
+    const botId = Labels?.["alexandria.botId"];
     if (!botId || Name !== computerNetworkNameFor(botId)) continue;
     await withBotLifecycleLock(botId, () => removeUnusedComputerNetwork(Name)).catch((error) => {
       getLogger().error("computer network reclaim failed", error);
@@ -520,7 +520,7 @@ async function stopBotContainers(containerIds: string[], botId: string) {
       const inspected = await container.inspect().catch(() => undefined);
       // A failed inspect is not proof this endpoint belongs to someone else.
       // Only a successful inspect of a different bot may skip the stop.
-      if (inspected && inspected.Config.Labels?.["rakazo.botId"] !== botId) return;
+      if (inspected && inspected.Config.Labels?.["alexandria.botId"] !== botId) return;
       if (!inspected) return;
       await stopContainer(container);
       stoppedIds.add(containerId);
@@ -557,7 +557,7 @@ export async function removeBotNetwork(botId: string) {
             .inspect()
             .catch(() => undefined)
         )?.Config.Labels ?? {};
-      const owner = labels["rakazo.botId"];
+      const owner = labels["alexandria.botId"];
       owners.push(owner);
       if (owner === botId) {
         await network.disconnect({ Container: containerId, Force: true }).catch(() => undefined);

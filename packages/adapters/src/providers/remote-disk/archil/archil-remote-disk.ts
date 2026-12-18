@@ -6,10 +6,10 @@ import type {
   PortableFile,
   RemoteDiskMount,
   RemoteDiskProvider,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError, WorkspaceTooLargeError } from "@rakazo/adapter-kit";
-import { withAbort } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { SandboxFileTooLargeError, WorkspaceTooLargeError } from "@alexandria/adapter-kit";
+import { withAbort } from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type {
   ArchilOptions,
   CreateDiskRequest,
@@ -30,7 +30,7 @@ import {
 } from "../../../storage/workspace-save-policy.js";
 
 const DEFAULT_ARCHIL_REGION = "aws-us-east-1";
-const DEFAULT_DISK_PREFIX = "rakazo-";
+const DEFAULT_DISK_PREFIX = "alexandria-";
 const ARCHIL_REQUEST_TIMEOUT_SECONDS = 60;
 /** Cap per-file in-memory buffering during direct S3 exports when caller sets no lower limit. */
 const MAX_BUFFERED_EXPORT_FILE_BYTES = 128 * 1024 * 1024;
@@ -208,7 +208,7 @@ export class ArchilRemoteDiskProvider implements RemoteDiskProvider {
     const sessionSlug =
       request.sessionId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) ||
       randomUUID().replace(/-/g, "").slice(0, 12);
-    const tokenPromise = disk.createToken(`rakazo-${sessionSlug}`);
+    const tokenPromise = disk.createToken(`alexandria-${sessionSlug}`);
     let issued: { token: string; identifier: string };
     try {
       issued = await withAbort(tokenPromise, context.signal);

@@ -1,11 +1,10 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   BotSecretMetadata,
   SettingsScope,
   VaultCsv,
   VaultKind,
   VaultRevealed,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   isIdentityConfirmationRequired,
   parseVaultCsv,
@@ -13,10 +12,10 @@ import {
   VAULT_IMPORT_FILE_LIMIT,
   VAULT_KINDS,
   vaultKind,
-} from "@rakazo/contracts";
-import { vaultBotsChoosable } from "@rakazo/core";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
-import { vaultSaveNotice } from "@rakazo/i18n/vault";
+} from "@alexandria/contracts";
+import { vaultBotsChoosable } from "@alexandria/core";
+import { fetchFresh, writeSaved } from "@alexandria/core/query";
+import { vaultSaveNotice } from "@alexandria/i18n/vault";
 import {
   Button,
   DropdownMenu,
@@ -27,7 +26,8 @@ import {
   ListSearchInput,
   SectionHeading,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FileUp, Plus } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";

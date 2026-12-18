@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { recordUsage } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
+import { recordUsage } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { SUMMARY_MAX_CHARS, speechSummaryInstructions } from "./speech-summary.prompt.js";
 
 // Under the phone's 8-second request timeout, so a slow summary falls back to the full reply.

@@ -1,7 +1,15 @@
+import type { ApiKey, CreatedApiKey } from "@alexandria/contracts";
+import { API_KEY_NAME_LIMIT, isIdentityConfirmationRequired } from "@alexandria/contracts";
+import {
+  Button,
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FormActions,
+  Input,
+  toast,
+} from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ApiKey, CreatedApiKey } from "@rakazo/contracts";
-import { API_KEY_NAME_LIMIT, isIdentityConfirmationRequired } from "@rakazo/contracts";
-import { Button, Field, FieldGroup, FieldLabel, FormActions, Input, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useId, useState } from "react";

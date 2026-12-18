@@ -1,10 +1,10 @@
-import type { PageLiveBinding } from "@rakazo/contracts";
+import type { PageLiveBinding } from "@alexandria/contracts";
 import {
   PAGE_LIVE_ARGS_MAX_BYTES,
   PAGE_LIVE_SOURCES_MAX,
   PAGE_SOURCE_ID_MAX_LENGTH,
   PageLiveBindingSchema,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { transform } from "sucrase";
 
 /**
@@ -96,7 +96,7 @@ export function declaredSources(source: string): string {
       return [id, { ...rest, live: { refreshSeconds: live.refreshSeconds } }];
     }),
   );
-  return `globalThis.__rakazoPageSources=${JSON.stringify(visible)};`;
+  return `globalThis.__alexandriaPageSources=${JSON.stringify(visible)};`;
 }
 
 /**

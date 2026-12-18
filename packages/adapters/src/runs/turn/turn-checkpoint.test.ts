@@ -1,5 +1,5 @@
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
 import type { Api, Message, Model } from "@earendil-works/pi-ai";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { createRuntimeContextPolicy } from "../../runtime/context/runtime-context.js";
 import { toolResultRecoveryNotice } from "../../runtime/context/tool-result-recovery.prompt.js";

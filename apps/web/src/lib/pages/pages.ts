@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import type {
   AiDataUse,
   MessageBlock,
@@ -6,8 +5,8 @@ import type {
   PageImages,
   PageSectionAnchor,
   PageState,
-} from "@rakazo/contracts";
-import { pageSourceErrorOf } from "@rakazo/contracts";
+} from "@alexandria/contracts";
+import { pageSourceErrorOf } from "@alexandria/contracts";
 import {
   createPageSourceFollower,
   ensureAiDataConsent,
@@ -17,8 +16,9 @@ import {
   pageReply,
   pageReplyText,
   pageViewerDocument,
-} from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging/best-effort";
+} from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging/best-effort";
+import { useLingui } from "@lingui/react/macro";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {

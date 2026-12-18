@@ -4,7 +4,7 @@ import { captureScreenshot, completeOnboarding, signup } from "../helpers/helper
 test("a recurring meeting is scheduled and one occurrence can be skipped", async ({
   page,
 }, testInfo) => {
-  await signup(page, `calendar-${Date.now()}@rakazo.test`, "password12", "Calendar Tester");
+  await signup(page, `calendar-${Date.now()}@alexandria.test`, "password12", "Calendar Tester");
   await completeOnboarding(page);
 
   const upcomingRequests: string[] = [];

@@ -1,6 +1,6 @@
+import { useTimeout } from "@alexandria/chat-ui/hooks";
+import { Button, buttonVariants, Spinner } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import { Button, buttonVariants, Spinner } from "@rakazo/ui-web";
 import { useEffect, useRef, useState } from "react";
 import type { SandboxAvailabilityPhase } from "../../lib/computers/computer-sandbox";
 import {
@@ -130,7 +130,7 @@ export function ComputersUnavailableHint({
           ) : null}
           <a
             className={buttonVariants({ variant: "ghost", size: "sm" })}
-            href="https://github.com/elie222/rakazo/blob/main/docs/self-host-sandbox-providers.md"
+            href="https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host-sandbox-providers.md"
             target="_blank"
             rel="noreferrer"
           >

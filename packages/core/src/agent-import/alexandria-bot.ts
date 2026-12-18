@@ -1,14 +1,14 @@
-import type { RakazoBotImport } from "@rakazo/contracts";
+import type { AlexandriaBotImport } from "@alexandria/contracts";
 import {
   AGENT_IMPORT_MAX_PATH_LENGTH,
+  ALEXANDRIA_EXPORT_MAX_BYTES,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   isAgentImportPath,
   isEmptyBotMemory,
   MEMORY_INDEX_PATH,
-  RAKAZO_EXPORT_MAX_BYTES,
   ROUTINE_NAME_MAX_LENGTH,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { abortableDelay } from "../primitives/async.js";
 import { textHash } from "../primitives/text-hash.js";
 import {
@@ -16,6 +16,7 @@ import {
   isOneShotRoutineCron,
   nextCronDateAcrossStrict,
 } from "../routines/schedule.js";
+import { readAlexandriaBotExport } from "./alexandria-export.js";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,
   AgentImportArchiveError,
@@ -24,16 +25,15 @@ import {
 import { GrokBotExportError } from "./bot-export-error.js";
 import { looksLikeCredential } from "./credentials.js";
 import { routineLeftovers } from "./grok-bot.js";
-import { readRakazoBotExport } from "./rakazo-export.js";
 import type { AgentImportParse } from "./types.js";
 import { memoryItem } from "./types.js";
 
-export { readRakazoBotExport, readRakazoBotImportJson } from "./rakazo-export.js";
+export { readAlexandriaBotExport, readAlexandriaBotImportJson } from "./alexandria-export.js";
 
-type RakazoRoutine = RakazoBotImport["routines"][number];
+type AlexandriaRoutine = AlexandriaBotImport["routines"][number];
 
 /** The most bots one .zip of exports is made of: more than an import takes at once. */
-export const RAKAZO_BOTS_EXPORT_MAX = 1000;
+export const ALEXANDRIA_BOTS_EXPORT_MAX = 1000;
 
 /** Stays clear of every system's file name limit, with room for a number and the ending. */
 const EXPORT_NAME_MAX_BYTES = 100;
@@ -45,7 +45,7 @@ const SAVED_EXPORT_SUFFIX = "-export.json";
  * The file name each bot's export gets in a .zip of them, in order: one any system can save,
  * never a folder, hidden file or device, and none repeated however it is written or cased.
  */
-export function rakazoBotExportPaths(names: readonly string[]): string[] {
+export function alexandriaBotExportPaths(names: readonly string[]): string[] {
   const encoder = new TextEncoder();
   const taken = new Set<string>();
   return names.map((name) => {
@@ -75,7 +75,7 @@ export function rakazoBotExportPaths(names: readonly string[]): string[] {
  * Takes `bytes` out of what the files chosen together may still decode, or refuses them all
  * as too large; checked before anything is read.
  */
-export function spendRakazoReadBudget(budget: { bytes: number }, bytes: number): void {
+export function spendAlexandriaReadBudget(budget: { bytes: number }, bytes: number): void {
   if (bytes > budget.bytes) throw new AgentImportArchiveError("too_large");
   budget.bytes -= bytes;
 }
@@ -85,8 +85,8 @@ function isSavedExportName(path: string): boolean {
   return path.toLowerCase().endsWith(SAVED_EXPORT_SUFFIX);
 }
 
-export type RakazoBotArchiveEntry = { path: string } & (
-  | { hash: number; exported: RakazoBotImport }
+export type AlexandriaBotArchiveEntry = { path: string } & (
+  | { hash: number; exported: AlexandriaBotImport }
   | { error: GrokBotExportError | AgentImportArchiveError }
 );
 
@@ -97,30 +97,30 @@ export type RakazoBotArchiveEntry = { path: string } & (
  * by every file chosen with it. Only each export's hash is kept of its text, and the page gets a
  * turn while files are read.
  */
-export async function readRakazoBotArchive(
+export async function readAlexandriaBotArchive(
   data: Uint8Array,
   budget: { bytes: number },
-): Promise<RakazoBotArchiveEntry[]> {
+): Promise<AlexandriaBotArchiveEntry[]> {
   const archive = openExportArchive(data, {
     ...AGENT_IMPORT_ARCHIVE_LIMITS,
-    fileBytes: RAKAZO_EXPORT_MAX_BYTES,
+    fileBytes: ALEXANDRIA_EXPORT_MAX_BYTES,
     readBytes: budget.bytes,
   });
   // An export holds at most this many bots, so a .zip with more saved exports is refused before
   // any is read. Other JSON is not counted: the read budget below bounds what it can cost.
-  if (archive.paths.filter(isSavedExportName).length > RAKAZO_BOTS_EXPORT_MAX) {
+  if (archive.paths.filter(isSavedExportName).length > ALEXANDRIA_BOTS_EXPORT_MAX) {
     throw new AgentImportArchiveError("too_large");
   }
   // Checked up front, so a failure while reading one file is that file's own.
   // A file refused as too large is never read, so it takes none of the budget.
   const sizes = archive.paths
     .map((path) => archive.size(path) ?? 0)
-    .filter((size) => size <= RAKAZO_EXPORT_MAX_BYTES);
-  spendRakazoReadBudget(
+    .filter((size) => size <= ALEXANDRIA_EXPORT_MAX_BYTES);
+  spendAlexandriaReadBudget(
     budget,
     sizes.reduce((sum, size) => sum + size, 0),
   );
-  const entries: RakazoBotArchiveEntry[] = [];
+  const entries: AlexandriaBotArchiveEntry[] = [];
   let turn = Date.now();
   for (const path of archive.paths) {
     // A turn per file would take minutes for many small files, as timers are clamped.
@@ -130,7 +130,7 @@ export async function readRakazoBotArchive(
     }
     let text: string;
     try {
-      if ((archive.size(path) ?? 0) > RAKAZO_EXPORT_MAX_BYTES) {
+      if ((archive.size(path) ?? 0) > ALEXANDRIA_EXPORT_MAX_BYTES) {
         throw new GrokBotExportError("too_large");
       }
       text = archive.read(path);
@@ -143,7 +143,7 @@ export async function readRakazoBotArchive(
       continue;
     }
     try {
-      entries.push({ path, hash: textHash(text), exported: readRakazoBotExport(text) });
+      entries.push({ path, hash: textHash(text), exported: readAlexandriaBotExport(text) });
     } catch (error) {
       if (!(error instanceof GrokBotExportError)) throw error;
       // Other JSON is not an export, but one saved as an export that cannot be read is damaged.
@@ -155,14 +155,14 @@ export async function readRakazoBotArchive(
 }
 
 /** A routine's name as shown and saved; one shaped like a key is never echoed. */
-export function rakazoRoutineName(routine: RakazoRoutine, index: number): string {
+export function alexandriaRoutineName(routine: AlexandriaRoutine, index: number): string {
   const name = routine.name.trim();
   if (!name || looksLikeCredential(name)) return `Routine ${index + 1}`;
   return name.slice(0, ROUTINE_NAME_MAX_LENGTH);
 }
 
 /** Passes the checks a routine save runs, so it can be created paused on these schedules. */
-export function rakazoRoutineSchedulable(routine: RakazoRoutine): boolean {
+export function alexandriaRoutineSchedulable(routine: AlexandriaRoutine): boolean {
   const { crons } = routine;
   if (!crons.length || crons.some(isOneShotRoutineCron)) return false;
   try {
@@ -177,7 +177,7 @@ export function rakazoRoutineSchedulable(routine: RakazoRoutine): boolean {
  * Imported text is data: nothing here follows it. Routines are added by the server; one
  * whose schedule cannot be created as it is goes to the new bot's chat to set up.
  */
-export function parseRakazoBot(exported: RakazoBotImport): AgentImportParse {
+export function parseAlexandriaBot(exported: AlexandriaBotImport): AgentImportParse {
   const { bot } = exported;
   const skipped: AgentImportParse["skipped"] = [];
   const memory: AgentImportParse["memory"] = [];
@@ -202,14 +202,14 @@ export function parseRakazoBot(exported: RakazoBotImport): AgentImportParse {
     // A save refuses a routine with nothing to do.
     if (!routine.prompt.trim()) {
       skipped.push({
-        path: `routines: ${rakazoRoutineName(routine, index)}`,
+        path: `routines: ${alexandriaRoutineName(routine, index)}`,
         reason: "unsupported",
       });
     }
   }
   const toSetUp = exported.routines
-    .map((routine, index) => ({ ...routine, name: rakazoRoutineName(routine, index) }))
-    .filter((routine) => routine.prompt.trim() && !rakazoRoutineSchedulable(routine))
+    .map((routine, index) => ({ ...routine, name: alexandriaRoutineName(routine, index) }))
+    .filter((routine) => routine.prompt.trim() && !alexandriaRoutineSchedulable(routine))
     .map((routine) => ({
       name: routine.name,
       instruction: routine.prompt,

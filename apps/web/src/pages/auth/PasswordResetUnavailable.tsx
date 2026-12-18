@@ -17,7 +17,7 @@ export function PasswordResetUnavailable() {
       </p>
       <p>
         <a
-          href="https://github.com/elie222/rakazo/blob/main/docs/self-host-accounts.md#verification-and-password-recovery-email"
+          href="https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host-accounts.md#verification-and-password-recovery-email"
           target="_blank"
           rel="noreferrer"
           className="font-medium text-foreground underline"

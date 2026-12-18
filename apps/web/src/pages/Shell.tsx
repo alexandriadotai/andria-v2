@@ -1,7 +1,7 @@
-import type { Bot } from "@rakazo/contracts";
-import { chatWoke, shownBotThreadId } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging/best-effort";
-import { useIsMobile } from "@rakazo/ui-web/hooks/use-mobile";
+import type { Bot } from "@alexandria/contracts";
+import { chatWoke, shownBotThreadId } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging/best-effort";
+import { useIsMobile } from "@alexandria/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import type { Ref } from "react";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";

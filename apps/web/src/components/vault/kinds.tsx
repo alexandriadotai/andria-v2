@@ -1,9 +1,9 @@
+import { useLinkFavicon } from "@alexandria/chat-ui/web";
+import type { BotSecretMetadata, VaultKind } from "@alexandria/contracts";
+import { vaultItemSubtitle } from "@alexandria/contracts";
+import { registrableDomain } from "@alexandria/core/egress";
+import { cn } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { useLinkFavicon } from "@rakazo/chat-ui/web";
-import type { BotSecretMetadata, VaultKind } from "@rakazo/contracts";
-import { vaultItemSubtitle } from "@rakazo/contracts";
-import { registrableDomain } from "@rakazo/core/egress";
-import { cn } from "@rakazo/ui-web";
 import type { LucideIcon } from "lucide-react";
 import { Braces, CreditCard, KeyRound, MapPin, SquareTerminal } from "lucide-react";
 

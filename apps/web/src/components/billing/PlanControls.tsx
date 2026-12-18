@@ -1,25 +1,24 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   BillingStatus,
   ByokInterval,
   ByokTier,
   HeldCreditAmount,
   MODEL_CREDIT_AMOUNTS,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   ByokIntervalSchema,
   byokYearlySavingsPercent,
   creditAmountChoices,
   HeldCreditAmountSchema,
-} from "@rakazo/contracts";
-import { tierPriceCents } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { tierPriceCents } from "@alexandria/core";
 import {
   formatBillingAmount,
   formatBillingPrice,
   formatMonthlyPrice,
   planUsageLabel,
-} from "@rakazo/i18n/billing";
-import { tierComputerSummary } from "@rakazo/i18n/computer-usage";
+} from "@alexandria/i18n/billing";
+import { tierComputerSummary } from "@alexandria/i18n/computer-usage";
 import {
   Select,
   SelectContent,
@@ -29,7 +28,8 @@ import {
   SelectValue,
   ToggleGroup,
   ToggleGroupItem,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 
 export type CreditAmount = (typeof MODEL_CREDIT_AMOUNTS)[number];
 

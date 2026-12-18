@@ -1,12 +1,11 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   NavLink,
   SwitchableAccount,
   WorkspaceAppDescriptor,
   WorkspaceAppId,
-} from "@rakazo/contracts";
-import { ANDROID_APP_STORE_URL, CHANGELOG_URL, IOS_APP_STORE_URL } from "@rakazo/contracts";
-import { workspaceAppLabel } from "@rakazo/i18n/workspace-apps";
+} from "@alexandria/contracts";
+import { ANDROID_APP_STORE_URL, CHANGELOG_URL, IOS_APP_STORE_URL } from "@alexandria/contracts";
+import { workspaceAppLabel } from "@alexandria/i18n/workspace-apps";
 import {
   AppMarkStack,
   Button,
@@ -14,7 +13,8 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   BookOpen,
   Building2,
@@ -338,7 +338,7 @@ export function SidebarFooter({
             ) : null}
             <a
               className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-2.5 font-normal`}
-              href="https://github.com/elie222/rakazo/blob/main/docs/self-host.md"
+              href="https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host.md"
               target="_blank"
               rel="noreferrer"
             >

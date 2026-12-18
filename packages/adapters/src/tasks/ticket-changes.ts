@@ -1,6 +1,6 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { LabFeature } from "@rakazo/contracts";
-import type { BoardEvents, PrismaClient } from "@rakazo/db";
+import type { JobPublisher } from "@alexandria/adapter-kit";
+import type { LabFeature } from "@alexandria/contracts";
+import type { BoardEvents, PrismaClient } from "@alexandria/db";
 import { wakeTicketAssignee } from "./ticket-wake.js";
 
 export type TicketChange = {

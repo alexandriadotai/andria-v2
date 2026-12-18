@@ -1,4 +1,4 @@
-import { BotSettingsValuesSchema } from "@rakazo/contracts";
+import { BotSettingsValuesSchema } from "@alexandria/contracts";
 import {
   appendEventInTransaction,
   canManageBotConversationMode,
@@ -13,8 +13,8 @@ import {
   SpaceLimitError,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   writeBotInstructions,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { uncertainEffectResult } from "../../approvals/approval-effect.js";
 import { updateChildBot } from "../../bots/child-bot-settings.js";
 import { archiveSpawnedBot, spawnBot } from "../../bots/child-bots.js";

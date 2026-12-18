@@ -1,8 +1,8 @@
+import type { BillingStatus } from "@alexandria/contracts";
+import { planUsageMultiple } from "@alexandria/contracts";
+import { billingDate, formatMinorAmount, futureTimeUntilParts } from "@alexandria/core";
 import { i18n } from "@lingui/core";
 import { plural } from "@lingui/core/macro";
-import type { BillingStatus } from "@rakazo/contracts";
-import { planUsageMultiple } from "@rakazo/contracts";
-import { billingDate, formatMinorAmount, futureTimeUntilParts } from "@rakazo/core";
 
 /**
  * Prices and billing dates both apps show, kept here so they read the same on each. Static

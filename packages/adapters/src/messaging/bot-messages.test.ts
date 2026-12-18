@@ -1,6 +1,6 @@
-import { BOT_MESSAGE_MAX_HOPS, BOT_MESSAGE_MAX_LENGTH } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { RunHistoryWriteError } from "@rakazo/db";
+import { BOT_MESSAGE_MAX_HOPS, BOT_MESSAGE_MAX_LENGTH } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { RunHistoryWriteError } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import {

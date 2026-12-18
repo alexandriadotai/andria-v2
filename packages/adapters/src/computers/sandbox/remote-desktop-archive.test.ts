@@ -14,8 +14,8 @@ function gnu(tool: string): boolean {
 }
 
 // The script cleans up stale archives by its fixed /tmp prefix, so the test archive lives there.
-const archive = `/tmp/rakazo-workspace-export-${randomUUID()}`;
-const home = path.join(tmpdir(), `rakazo-remote-archive-${randomUUID()}`);
+const archive = `/tmp/alexandria-workspace-export-${randomUUID()}`;
+const home = path.join(tmpdir(), `alexandria-remote-archive-${randomUUID()}`);
 
 afterEach(async () => {
   await rm(home, { recursive: true, force: true });

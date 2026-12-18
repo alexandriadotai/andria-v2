@@ -48,10 +48,10 @@ describe.skipIf(!databaseAvailable)("prompt cache prefix across turns", () => {
       ),
     );
     const model = await startModelEmulator({ apiKey: fixtureKey, steps });
-    const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-cache-prefix-"));
+    const dataDir = await mkdtemp(path.join(tmpdir(), "alexandria-cache-prefix-"));
     try {
       // Loaded only when the suite runs against a database, as the other Postgres journeys do.
-      const { createApp } = await import("@rakazo/api/app");
+      const { createApp } = await import("@alexandria/api/app");
       const result = await runTrial(
         {
           id: "cache-prefix-fixture",

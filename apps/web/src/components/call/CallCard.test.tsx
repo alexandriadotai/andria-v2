@@ -8,7 +8,7 @@ import { endCall } from "../../lib/calls/call-session";
 import { speechRate } from "../../lib/calls/speech-rate-preference";
 import { CallCard } from "./CallCard";
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   BotAvatar: () => null,
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
   defaultBotAvatarValue: () => "",
@@ -79,7 +79,7 @@ it("changes the playback preference from the speaking call and reflects later ch
   try {
     expect(speed()?.textContent).toBe("1×");
     act(() => speed()!.click());
-    expect(localStorage.getItem("rakazo.speech-rate")).toBe("1.25");
+    expect(localStorage.getItem("alexandria.speech-rate")).toBe("1.25");
     act(() => {
       speechRate.set(2);
     });

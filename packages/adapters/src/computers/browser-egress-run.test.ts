@@ -1,5 +1,5 @@
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
 import { expect, it, vi } from "vitest";
 import { browserEgressTickets } from "../devices/transport/browser-egress-ticket.js";
 import { matchesBrowserEgressApproval } from "./browser-egress-access.js";

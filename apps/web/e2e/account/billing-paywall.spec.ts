@@ -1,11 +1,11 @@
-import type { Route } from "@playwright/test";
-import { expect, test } from "@playwright/test";
-import type { BillingStatus } from "@rakazo/contracts";
+import type { BillingStatus } from "@alexandria/contracts";
 import {
   BYOK_TIERS,
   SANDBOX_SIZE_HOURLY_COST_MICROS,
   sandboxAllowanceHours,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
+import type { Route } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -106,25 +106,25 @@ test("survey-first signup keeps the trial behind the existing questions", async 
     await route.fulfill({ json: { json: { ok: true } } });
   });
 
-  await signup(page, `survey-first-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
-  await expect(page.getByRole("heading", { name: "Welcome to Rakazo" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toHaveCount(0);
+  await signup(page, `survey-first-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
+  await expect(page.getByRole("heading", { name: "Welcome to Alexandria" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use Alexandria" })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "signup-survey-before-payment");
 
   await page.getByRole("button", { name: "Personal", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use Alexandria" })).toBeVisible();
   await expect.poll(() => surveyed).toBe(true);
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use Alexandria" })).toBeVisible();
 });
 
 test("choose your own key or monthly credits, then add a one-time top-up", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `credit-choice-${stamp}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `credit-choice-${stamp}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -143,7 +143,7 @@ test("choose your own key or monthly credits, then add a one-time top-up", async
   });
   await page.route("**/rpc/billing/status", (route) => route.fulfill({ json: { json: status } }));
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use Alexandria" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Plan", exact: true })).toContainText(
     "$12 / month",
   );
@@ -298,7 +298,7 @@ test("choose your own key or monthly credits, then add a one-time top-up", async
   await expect(page.getByText("Free plan ends Jan 15, 2030", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "sidebar-free-plan-ends");
   await page.getByRole("button", { name: "Upgrade", exact: true }).click();
-  const plans = page.getByRole("dialog", { name: "Choose how to use Rakazo" });
+  const plans = page.getByRole("dialog", { name: "Choose how to use Alexandria" });
   await expect(plans.getByText("$10 / month", { exact: true })).toBeVisible();
   await expect(
     plans.getByRole("button", { name: "Subscribe with your own AI", exact: true }),
@@ -356,18 +356,20 @@ test("choose your own key or monthly credits, then add a one-time top-up", async
   });
   await captureScreenshot(page, testInfo, "billing-use-existing-credits");
   // Switching reloads the page; the URL keeps Billing open to show the result.
-  await existingCredits.getByRole("button", { name: "Use Rakazo credits", exact: true }).click();
+  await existingCredits
+    .getByRole("button", { name: "Use Alexandria credits", exact: true })
+    .click();
   const reactivated = page.getByTestId("user-settings");
   await expect(reactivated).toHaveAttribute("data-settings-section", "billing");
   await expect(reactivated.getByText("$12.00", { exact: true })).toBeVisible();
   await expect(
-    reactivated.getByRole("button", { name: "Use Rakazo credits", exact: true }),
+    reactivated.getByRole("button", { name: "Use Alexandria credits", exact: true }),
   ).toHaveCount(0);
   expect(purchase).toEqual({ amountCents: 5000, monthly: false });
 });
 
 test("only the owner can open billing from a canceled plan", async ({ page }, testInfo) => {
-  await signup(page, `billing-portal-${Date.now()}@rakazo.test`, "password12", "Test Owner");
+  await signup(page, `billing-portal-${Date.now()}@alexandria.test`, "password12", "Test Owner");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -389,7 +391,7 @@ test("only the owner can open billing from a canceled plan", async ({ page }, te
   );
   await page.reload();
 
-  const plans = page.getByRole("heading", { name: "Choose how to use Rakazo" });
+  const plans = page.getByRole("heading", { name: "Choose how to use Alexandria" });
   const manage = page.getByRole("button", { name: "Manage billing", exact: true });
   await expect(plans).toBeVisible();
   await expect(manage).toBeVisible();
@@ -408,7 +410,7 @@ test("only the owner can open billing from a canceled plan", async ({ page }, te
 });
 
 test("delete an unpaid organization from the plan choice", async ({ page }, testInfo) => {
-  await signup(page, `org-paywall-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `org-paywall-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   const work = await rpc<{ id: string; defaultSpaceId: string }>(page, "organizations/create", {
     name: "Work",
@@ -421,13 +423,13 @@ test("delete an unpaid organization from the plan choice", async ({ page }, test
   await page.route("**/rpc/bootstrap", (route) => enableBilling(route, "bootstrap"));
   // Only the new organization is unpaid.
   await page.route("**/rpc/billing/status", async (route) => {
-    const unpaid = route.request().headers()["x-rakazo-space-id"] === work.defaultSpaceId;
+    const unpaid = route.request().headers()["x-alexandria-space-id"] === work.defaultSpaceId;
     await route.fulfill({
       json: { json: billingStatus(unpaid ? {} : { access: true, state: "active" }) },
     });
   });
   await page.evaluate(
-    (spaceId) => window.localStorage.setItem("rakazo:space-id", spaceId),
+    (spaceId) => window.localStorage.setItem("alexandria:space-id", spaceId),
     work.defaultSpaceId,
   );
   await page.reload();
@@ -450,7 +452,7 @@ test("delete an unpaid organization from the plan choice", async ({ page }, test
 
 test("start a bigger own-key plan billed yearly", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `byok-yearly-${stamp}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `byok-yearly-${stamp}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -498,7 +500,7 @@ test("start a bigger own-key plan billed yearly", async ({ page }, testInfo) => 
     page.getByRole("button", { name: "Start 7-day free trial", exact: true }).click(),
   ]);
   // The checkout is mocked, so the paywall returns; waiting lets the reload's requests settle.
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use Alexandria" })).toBeVisible();
   expect(selected).toEqual({ funding: "byok", interval: "year", tier: "pro" });
 });
 
@@ -525,7 +527,9 @@ test("start a trial with the tier and billing period chosen before sign-up", asy
   await page.goto("/app?plans=pro&interval=month");
   await openEmailSignIn(page);
   await page.getByPlaceholder("Your name").fill("Demo Customer");
-  await page.getByPlaceholder("Your email address").fill(`pricing-trial-${Date.now()}@rakazo.test`);
+  await page
+    .getByPlaceholder("Your email address")
+    .fill(`pricing-trial-${Date.now()}@alexandria.test`);
   await page.getByPlaceholder("Password").fill("password12");
   await page.getByRole("button", { name: "Create account" }).click();
 
@@ -541,7 +545,7 @@ test("start a trial with the tier and billing period chosen before sign-up", asy
 });
 
 test("an early user whose free period ended can still self-host", async ({ page }, testInfo) => {
-  await signup(page, `free-ended-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `free-ended-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -563,13 +567,13 @@ test("an early user whose free period ended can still self-host", async ({ page 
   await page.reload();
   await expect(page.getByRole("link", { name: "self-host" })).toHaveAttribute(
     "href",
-    "https://rakazo.com/docs/self-host",
+    "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host.md",
   );
   await captureScreenshot(page, testInfo, "billing-free-period-ended");
 });
 
 test("end an own-key trial early to get full computer hours", async ({ page }, testInfo) => {
-  await signup(page, `trial-end-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `trial-end-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -614,7 +618,12 @@ test("end an own-key trial early to get full computer hours", async ({ page }, t
 });
 
 test("a cancelled yearly trial renews on a monthly plan", async ({ page }, testInfo) => {
-  await signup(page, `trial-cancelled-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(
+    page,
+    `trial-cancelled-${Date.now()}@alexandria.test`,
+    "password12",
+    "Demo Customer",
+  );
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -674,7 +683,7 @@ test("a cancelled yearly trial renews on a monthly plan", async ({ page }, testI
 });
 
 test("switch a monthly own-key plan to yearly", async ({ page }, testInfo) => {
-  await signup(page, `byok-switch-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `byok-switch-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -719,7 +728,7 @@ test("switch a monthly own-key plan to yearly", async ({ page }, testInfo) => {
 });
 
 test("move an own-key plan to a bigger tier", async ({ page }, testInfo) => {
-  await signup(page, `byok-tier-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `byok-tier-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();
@@ -805,7 +814,7 @@ test("move an own-key plan to a bigger tier", async ({ page }, testInfo) => {
 test("computers settings set the account's computer size, and a Space can set its own", async ({
   page,
 }, testInfo) => {
-  await signup(page, `computer-size-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `computer-size-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await rpc(page, "spaces/create", { name: "Work" });
   await page.route("**/api/auth/capabilities", async (route) => {
@@ -889,7 +898,7 @@ test("computers settings set the account's computer size, and a Space can set it
 test("yearly billing shows the monthly computer reset separately from renewal", async ({
   page,
 }, testInfo) => {
-  await signup(page, `annual-hours-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
+  await signup(page, `annual-hours-${Date.now()}@alexandria.test`, "password12", "Demo Customer");
   await completeOnboarding(page);
   await page.route("**/api/auth/capabilities", async (route) => {
     const response = await route.fetch();

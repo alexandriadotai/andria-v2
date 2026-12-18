@@ -3,9 +3,9 @@ import { mkdtempDisposable } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { anySignal, deadlineSignal, isRecord, redactSecrets } from "@alexandria/core";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { JsonValue } from "@earendil-works/pi-ai";
-import { anySignal, deadlineSignal, isRecord, redactSecrets } from "@rakazo/core";
 import { z } from "zod";
 import { toolResultError } from "../../../../runs/turn/tool-result-error.js";
 import { clipToolResultText } from "../../pi-runtime-limits.js";
@@ -58,10 +58,12 @@ export function codeModeAgentTool(
       );
       deadline.throwIfAborted();
       // API and worker bundles live outside the adapter package.
-      const runner = createRequire(import.meta.url).resolve("@rakazo/adapters/code-mode-runner");
+      const runner = createRequire(import.meta.url).resolve(
+        "@alexandria/adapters/code-mode-runner",
+      );
       const wasm = createRequire(runner).resolve("quickjs-wasi/quickjs.wasm");
       // Deno's own caches must not survive a run or be shared between users.
-      await using directory = await mkdtempDisposable(join(tmpdir(), "rakazo-code-"));
+      await using directory = await mkdtempDisposable(join(tmpdir(), "alexandria-code-"));
       deadline.throwIfAborted();
       const child = spawn(
         deno,

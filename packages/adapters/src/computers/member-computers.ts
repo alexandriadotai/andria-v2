@@ -3,9 +3,9 @@ import type {
   AgentHomeStore,
   JobPublisher,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
-import { memberComputerCleanupJob, memberComputerCleanupJobKey } from "@rakazo/adapter-kit";
-import type { Computer, PrismaClient, RetiredMemberComputer } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import { memberComputerCleanupJob, memberComputerCleanupJobKey } from "@alexandria/adapter-kit";
+import type { Computer, PrismaClient, RetiredMemberComputer } from "@alexandria/db";
 import {
   ComputerLimitError,
   ensureComputerRecord,
@@ -16,8 +16,8 @@ import {
   recordComputerRunEnd,
   retiredComputerScopeKey,
   withTransactionRetry,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { removeAgentHome } from "../storage/home.js";
 import { isSandboxGoneError } from "./sandbox/sandbox-errors.js";
 import { sandboxKindCapabilities } from "./sandbox/sandbox-kind-capabilities.js";

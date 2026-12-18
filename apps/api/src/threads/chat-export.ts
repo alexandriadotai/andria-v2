@@ -1,5 +1,5 @@
-import type { ThreadMessage } from "@rakazo/contracts";
-import { AGENT_IMPORT_ASK_ACTION_ID, MessageBlock } from "@rakazo/contracts";
+import type { ThreadMessage } from "@alexandria/contracts";
+import { AGENT_IMPORT_ASK_ACTION_ID, MessageBlock } from "@alexandria/contracts";
 import {
   askOptionLetter,
   ClientError,
@@ -11,9 +11,9 @@ import {
   MAX_RPC_RESPONSE_BYTES,
   productTextLines,
   resolveAskChoice,
-} from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { historyMessageText } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { historyMessageText } from "@alexandria/db";
 import { FOCUS_DISMISSED_ANSWER_ID } from "../account/onboarding.js";
 import { loadAllMessages } from "./thread-message-pages.js";
 import type { ThreadTarget } from "./thread-target.js";

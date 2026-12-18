@@ -1,6 +1,6 @@
+import type { ConnectionOwnerChoice } from "@alexandria/core";
+import { OptionSelect } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ConnectionOwnerChoice } from "@rakazo/core";
-import { OptionSelect } from "@rakazo/ui-web";
 import { useId } from "react";
 import { SettingsRow } from "../settings/SettingsRows";
 

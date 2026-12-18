@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { chatThreadKey, composerDraftKey } from "@rakazo/core";
+import { chatThreadKey, composerDraftKey } from "@alexandria/core";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

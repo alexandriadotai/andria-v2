@@ -1,20 +1,20 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type {
   CompatibleEndpointPreset,
   ModelCatalogEntry,
   ModelOAuthSignInMode,
   ModelRoutingField,
   ThinkingLevel,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   assertHeaderSafeApiKey,
   ConnectionSetupError,
   canonicalPiProviderId,
   DEFAULT_MODEL_CONTEXT_WINDOW,
   trimEndChars,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
+import type { Api, Model } from "@earendil-works/pi-ai";
+import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,
@@ -115,7 +115,7 @@ export function hiddenCatalogModel(entry: { provider: string; id: string }): boo
 const hiddenCatalogKeys = new Set<string>();
 const pricedCatalogKeys = new Set<string>();
 
-/** Rakazo credits reserve a call's price before sending it, so they only run a model with one. */
+/** Alexandria credits reserve a call's price before sending it, so they only run a model with one. */
 export function creditsCanPriceModel(entry: { provider: string; id: string }): boolean {
   if (modelCreditOfferings()) return Boolean(approvedModelCreditOffering(entry.provider, entry.id));
   listPiCatalog();
@@ -229,7 +229,7 @@ export function listPiCatalog(): PiCatalogEntry[] {
   const allowlist = modelProviderAllowlist();
   if (allowlist === null) return cachedCatalog;
   // Built once per distinct list, not once per call: the catalog filters run per entry.
-  const key = process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST?.trim() ?? "";
+  const key = process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST?.trim() ?? "";
   if (filteredCatalogKey === key) return filteredCatalogEntries ?? cachedCatalog;
   const entries = cachedCatalog.flatMap((entry) => {
     if (!modelProviderAllowed(allowlist, entry.provider)) return [];
@@ -403,18 +403,18 @@ function catalogBilling(
   const signInMeta = modelProviderDefinition(providerId)?.signIn;
   if (signInMeta) return signInMeta.billing;
   if (providerId === LOCAL_PROVIDER_ID) {
-    return "Runs on infrastructure configured by the server operator. No model charges from Rakazo.";
+    return "Runs on infrastructure configured by the server operator. No model charges from Alexandria.";
   }
   if (providerId === OPENAI_COMPATIBLE_PROVIDER_ID) {
-    return "Runs on a URL you control. Rakazo does not pay for model usage.";
+    return "Runs on a URL you control. Alexandria does not pay for model usage.";
   }
   if (opts.oauth && !opts.apiKey) {
-    return `${name} subscription login is not in the Rakazo UI yet. Skip if this deployment already has credentials.`;
+    return `${name} subscription login is not in the Alexandria UI yet. Skip if this deployment already has credentials.`;
   }
   if (opts.apiKey) {
-    return `Uses your ${name} API key. Rakazo does not pay for model usage.`;
+    return `Uses your ${name} API key. Alexandria does not pay for model usage.`;
   }
-  return `Uses your ${name} key. Rakazo does not pay for model usage.`;
+  return `Uses your ${name} key. Alexandria does not pay for model usage.`;
 }
 
 export const scriptedCatalogEntry: PiCatalogEntry = {

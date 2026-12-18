@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry } from "@rakazo/contracts";
+import type { ModelCatalogEntry } from "@alexandria/contracts";
 import { DECISION_MODEL_SPECS, decisionInputCost } from "./decision-specs.js";
 import { HttpDecisionProvider } from "./http-decisions.js";
 import type { DecisionCalibration, DecisionModelDescriptor } from "./model-descriptor.js";

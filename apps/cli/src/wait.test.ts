@@ -1,4 +1,4 @@
-import type { PublicTask } from "@rakazo/contracts";
+import type { PublicTask } from "@alexandria/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./client.js";
 import { waitFor } from "./wait.js";

@@ -1,12 +1,12 @@
-import { Plural, Trans } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { ThreadMessage } from "@rakazo/contracts";
-import { formatCompactDuration } from "@rakazo/core";
+import { ChatMarkdown } from "@alexandria/chat-ui/web";
+import type { ThreadMessage } from "@alexandria/contracts";
+import { formatCompactDuration } from "@alexandria/core";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@rakazo/ui-web/components/ui/collapsible";
+} from "@alexandria/ui-web/components/ui/collapsible";
+import { Plural, Trans } from "@lingui/react/macro";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Fragment, useState } from "react";

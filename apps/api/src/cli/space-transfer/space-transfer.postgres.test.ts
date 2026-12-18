@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Readable, Writable } from "node:stream";
-import type { ObjectStorage } from "@rakazo/adapter-kit";
-import { EncryptedSecretStore, ObjectArtifactStore, openVaultValue } from "@rakazo/adapters";
-import type { PrismaClient } from "@rakazo/db";
+import type { ObjectStorage } from "@alexandria/adapter-kit";
+import { EncryptedSecretStore, ObjectArtifactStore, openVaultValue } from "@alexandria/adapters";
+import type { PrismaClient } from "@alexandria/db";
 import {
   asSystem,
   bootstrapUserSpace,
@@ -15,7 +15,7 @@ import {
   masterKeysFromEnv,
   runAsSystem,
   withLocalMasterKeys,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BundleEnd } from "./transfer-bundle.js";
 import { deleteSource } from "./transfer-delete.js";

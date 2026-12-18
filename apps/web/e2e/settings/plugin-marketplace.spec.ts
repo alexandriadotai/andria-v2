@@ -1,13 +1,13 @@
-import { expect, test } from "@playwright/test";
 import type {
   AgentSkillCatalogEntry,
   BotMcpServer,
   CapabilityInstall,
   McpServer,
   OrganizationList,
-} from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
-import { mcpAppLogo } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@alexandria/contracts";
+import { mcpAppLogo } from "@alexandria/core";
+import { expect, test } from "@playwright/test";
 import {
   activeBotId,
   captureScreenshot,
@@ -20,7 +20,7 @@ import {
 test("Integrations installs a plugin, completes real broker OAuth against a fake provider, and removes its children", async ({
   page,
 }, testInfo) => {
-  await signup(page, `marketplace-${Date.now()}@rakazo.test`, "password12", "Marketplace Test");
+  await signup(page, `marketplace-${Date.now()}@alexandria.test`, "password12", "Marketplace Test");
   await completeOnboarding(page);
   const botId = activeBotId(page);
   let cancel = true;
@@ -181,7 +181,12 @@ test("Integrations installs a plugin, completes real broker OAuth against a fake
 test("shows directly registered MCP servers in Integrations without catalog connections", async ({
   page,
 }, testInfo) => {
-  await signup(page, `direct-mcp-list-${Date.now()}@rakazo.test`, "password12", "Direct MCP List");
+  await signup(
+    page,
+    `direct-mcp-list-${Date.now()}@alexandria.test`,
+    "password12",
+    "Direct MCP List",
+  );
   await completeOnboarding(page);
   let role: "member" | "admin" = "member";
   await page.route("**/rpc/organizations/list", async (route) => {
@@ -433,7 +438,7 @@ test("integration fallback icons preserve non-BMP initials", async ({ page }, te
       },
     }),
   );
-  await signup(page, `unicode-icons-${Date.now()}@rakazo.test`, "password12", "Unicode Icons");
+  await signup(page, `unicode-icons-${Date.now()}@alexandria.test`, "password12", "Unicode Icons");
   await completeOnboarding(page);
   await page.getByRole("button", { name: "Connect apps", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Integrations", exact: true });
@@ -476,7 +481,7 @@ test("an app that is also a chat app here leads to messaging settings", async ({
       json: { json: { enabled: true, providers: ["chatty"], openSignup: false, identities: [] } },
     }),
   );
-  await signup(page, `chat-app-hint-${Date.now()}@rakazo.test`, "password12", "Chat App Hint");
+  await signup(page, `chat-app-hint-${Date.now()}@alexandria.test`, "password12", "Chat App Hint");
   await completeOnboarding(page);
   await page.getByRole("button", { name: "Connect apps", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Integrations", exact: true });
@@ -489,7 +494,7 @@ test("an app that is also a chat app here leads to messaging settings", async ({
 });
 
 test("Skills search explains an empty result", async ({ page }, testInfo) => {
-  await signup(page, `skills-search-${Date.now()}@rakazo.test`, "password12", "Skills Search");
+  await signup(page, `skills-search-${Date.now()}@alexandria.test`, "password12", "Skills Search");
   await completeOnboarding(page);
   await page.getByTestId("user-menu-trigger").click();
   await page.getByRole("button", { name: "Skills", exact: true }).click();

@@ -63,8 +63,8 @@ export function buildStandalone() {
     }
   }
   if (services.api?.environment) {
-    services.api.environment.RAKAZO_UPDATER_URL = "";
-    services.api.environment.RAKAZO_UPDATER_TOKEN = "";
+    services.api.environment.ALEXANDRIA_UPDATER_URL = "";
+    services.api.environment.ALEXANDRIA_UPDATER_TOKEN = "";
   }
   merged.networks = networks;
   merged.volumes = { ...base.volumes, ...overlay.volumes };

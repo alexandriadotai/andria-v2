@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 
 export const CONNECT_CREDENTIAL_PROXY = "connect_credential_proxy";
 

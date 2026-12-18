@@ -1,6 +1,6 @@
 import { Duplex, Readable, Writable } from "node:stream";
-import { resolveSupervisorToken } from "@rakazo/core/node/secrets-guard";
-import { deferred } from "@rakazo/core/test-async";
+import { resolveSupervisorToken } from "@alexandria/core/node/secrets-guard";
+import { deferred } from "@alexandria/core/test-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { computerCommandEnv } from "./supervisor-logic.js";
 
@@ -27,7 +27,11 @@ beforeEach(() => {
   mock.failWhen = () => false;
   mock.inspect.mockResolvedValue({
     Config: {
-      Labels: { "rakazo.managed": "true", "rakazo.botId": "bot", "rakazo.spaceId": "space" },
+      Labels: {
+        "alexandria.managed": "true",
+        "alexandria.botId": "bot",
+        "alexandria.spaceId": "space",
+      },
     },
     State: { Running: true, StartedAt: "2026-01-01T00:00:00Z" },
     HostConfig: {},
@@ -52,8 +56,8 @@ function post(path: string, body: unknown) {
     headers: {
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
       "content-type": "application/json",
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
+      "x-alexandria-bot-id": "bot",
+      "x-alexandria-space-id": "space",
     },
     body: JSON.stringify(body),
   });
@@ -156,14 +160,16 @@ describe("computer command identity", () => {
       options.Cmd.join(" ").includes("terminal-fixture-token"),
     );
     expect(terminal?.Env).toEqual(computerCommandEnv({ display: ":1", debugPort: 9222 }));
-    expect(terminal?.Env?.[terminal.Env.indexOf("DISPLAY=:1") + 1]).toBe("RAKAZO_CDP_PORT=9222");
+    expect(terminal?.Env?.[terminal.Env.indexOf("DISPLAY=:1") + 1]).toBe(
+      "ALEXANDRIA_CDP_PORT=9222",
+    );
     expectContainerUser();
   });
 
   it("computer-exec-screen-cdp-port", async () => {
     const opened = mock.exec.getMockImplementation();
     mock.exec.mockImplementation(async (options: ExecOptions) => {
-      if (!options.Cmd.includes("/usr/local/bin/rakazo-page-browser")) return opened?.(options);
+      if (!options.Cmd.includes("/usr/local/bin/alexandria-page-browser")) return opened?.(options);
       return {
         start: async () =>
           Duplex.from({
@@ -188,14 +194,14 @@ describe("computer command identity", () => {
       };
     });
     const computer = "computer-cdp";
-    // One Team Computer. The container owner stays on x-rakazo-bot-id; each bot is a screen.
+    // One Team Computer. The container owner stays on x-alexandria-bot-id; each bot is a screen.
     const headers = (screenId: string) => ({
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
       "content-type": "application/json",
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
-      "x-rakazo-screen-id": screenId,
-      "x-rakazo-screen-lease-id": `${screenId}:1`,
+      "x-alexandria-bot-id": "bot",
+      "x-alexandria-space-id": "space",
+      "x-alexandria-screen-id": screenId,
+      "x-alexandria-screen-lease-id": `${screenId}:1`,
     });
     const open = (screenId: string) =>
       supervisorApp.request(`/computers/${computer}/browser`, {
@@ -218,13 +224,13 @@ describe("computer command identity", () => {
         .at(-1)?.Env;
     };
     const workspace = [
-      "HOME=/home/rakazo",
-      "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-      "NPM_CONFIG_PREFIX=/home/rakazo/.local",
+      "HOME=/home/alexandria",
+      "PATH=/home/alexandria/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "NPM_CONFIG_PREFIX=/home/alexandria/.local",
       "PIP_USER=1",
     ];
-    expect(await shell("bot-b")).toEqual(["DISPLAY=:2", "RAKAZO_CDP_PORT=9223", ...workspace]);
-    expect(await shell("bot-a")).toEqual(["DISPLAY=:1", "RAKAZO_CDP_PORT=9222", ...workspace]);
+    expect(await shell("bot-b")).toEqual(["DISPLAY=:2", "ALEXANDRIA_CDP_PORT=9223", ...workspace]);
+    expect(await shell("bot-a")).toEqual(["DISPLAY=:1", "ALEXANDRIA_CDP_PORT=9222", ...workspace]);
     // A bot with no screen yet gets none, never the first bot's.
     expect(await shell("bot-c")).toEqual(["DISPLAY=", ...workspace]);
   });

@@ -13,7 +13,7 @@ const CODE_EXPIRES_MS = 5 * 60_000;
 const CHALLENGE_HEADER = "x-mobile-passkey-challenge";
 const CODE_HEADER = "x-mobile-passkey-code";
 const CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const MOBILE_CALLBACK_URL = "rakazo://sign-in";
+const MOBILE_CALLBACK_URL = "alexandria://sign-in";
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 
@@ -37,12 +37,12 @@ const MOBILE_PASSKEY_HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Sign in to Rakazo</title>
+<title>Sign in to Alexandria</title>
 <link rel="stylesheet" href="/api/auth/mobile-passkey.css">
 </head>
 <body>
 <main>
-  <h1>Sign in to Rakazo</h1>
+  <h1>Sign in to Alexandria</h1>
   <button id="continue" type="button">Continue with passkey</button>
   <p id="error" role="alert" hidden></p>
 </main>
@@ -183,7 +183,7 @@ const MOBILE_PASSKEY_JS = `(() => {
 /**
  * Browser passkey sign-in for mobile apps on custom servers. Native passkey APIs only work for
  * domains baked into the binary's associated domains, so unassociated servers run WebAuthn in an
- * auth browser session and hand back a PKCE-bound one-time code to `rakazo://sign-in`.
+ * auth browser session and hand back a PKCE-bound one-time code to `alexandria://sign-in`.
  */
 export function mobilePasskeySignIn(webOrigin: string): BetterAuthPlugin {
   return {

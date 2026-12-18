@@ -1,11 +1,11 @@
-import type { SemanticMemoryResult } from "@rakazo/adapter-kit";
-import { isModelImageBlock } from "@rakazo/contracts";
-import { botMessageAllowsSilence, sliceWellFormed, userTurnMessageForRun } from "@rakazo/core";
+import type { SemanticMemoryResult } from "@alexandria/adapter-kit";
+import { isModelImageBlock } from "@alexandria/contracts";
+import { botMessageAllowsSilence, sliceWellFormed, userTurnMessageForRun } from "@alexandria/core";
 import {
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
   storedMessageBlocks,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { loadAgentMemory } from "../../memory/memory-context.js";
 import { latestEndedDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";

@@ -1,6 +1,6 @@
-import type { BrowserEgressConsentProof } from "@rakazo/contracts";
-import { BROWSER_EGRESS_DESKTOP_PATH, USER_DEVICE_CONNECT_PATH } from "@rakazo/contracts";
-import { secureHttpOrigin } from "@rakazo/contracts/network-host";
+import type { BrowserEgressConsentProof } from "@alexandria/contracts";
+import { BROWSER_EGRESS_DESKTOP_PATH, USER_DEVICE_CONNECT_PATH } from "@alexandria/contracts";
+import { secureHttpOrigin } from "@alexandria/contracts/network-host";
 import WebSocket, { createWebSocketStream } from "ws";
 import {
   BrowserEgressRefusedError,
@@ -63,7 +63,7 @@ interface UserDeviceClientOptions {
 }
 
 /**
- * Connects outbound to a Rakazo server so its bots can use this computer. The server never
+ * Connects outbound to an Alexandria server so its bots can use this computer. The server never
  * connects in. Runs only while started; `close` stops every command and the connection, and
  * `cancelAll` stops every command and refuses requests still waiting on `authorize`.
  */

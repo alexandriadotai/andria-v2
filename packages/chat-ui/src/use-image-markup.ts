@@ -1,12 +1,12 @@
-import type { ImageMark, ImageMarkPoint, RpcInput } from "@rakazo/contracts";
+import type { ImageMark, ImageMarkPoint, RpcInput } from "@alexandria/contracts";
 import {
   extendImageMark,
   finishedImageMark,
   IMAGE_MARKS_MAX,
   imageMarkupMessage,
-} from "@rakazo/contracts";
-import { newClientId } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging/best-effort";
+} from "@alexandria/contracts";
+import { newClientId } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging/best-effort";
 import { useEffect, useRef, useState } from "react";
 
 /** The picture being marked up and where it is shown. */

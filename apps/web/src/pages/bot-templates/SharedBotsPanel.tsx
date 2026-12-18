@@ -1,10 +1,9 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   BotTemplateShare,
   BotTemplateShareStatus,
   ReviewBotTemplateShare,
-} from "@rakazo/contracts";
-import { followStream } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { followStream } from "@alexandria/core";
 import {
   Button,
   Dialog,
@@ -20,7 +19,8 @@ import {
   TabsTrigger,
   Textarea,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";

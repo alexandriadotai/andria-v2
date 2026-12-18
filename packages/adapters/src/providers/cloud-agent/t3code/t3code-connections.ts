@@ -1,8 +1,8 @@
-import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
-import { CloudAgentRequestRejected } from "@rakazo/adapter-kit";
-import type { McpServer, Prisma, PrismaClient } from "@rakazo/db";
-import { usableMcpServerIn } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AdapterContext, ConnectorTool } from "@alexandria/adapter-kit";
+import { CloudAgentRequestRejected } from "@alexandria/adapter-kit";
+import type { McpServer, Prisma, PrismaClient } from "@alexandria/db";
+import { usableMcpServerIn } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type {
   CloudAgentActor,
   CloudAgentConnection,

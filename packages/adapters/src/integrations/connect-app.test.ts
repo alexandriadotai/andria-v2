@@ -1,14 +1,14 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@rakazo/adapter-kit";
-import type { ConnectionCatalogItem, McpSourcePreset, MessageBlock } from "@rakazo/contracts";
-import { MCP_PRESET_CONNECTOR_ID } from "@rakazo/core";
-import type * as db from "@rakazo/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@alexandria/adapter-kit";
+import type { ConnectionCatalogItem, McpSourcePreset, MessageBlock } from "@alexandria/contracts";
+import { MCP_PRESET_CONNECTOR_ID } from "@alexandria/core";
+import type * as db from "@alexandria/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { connectApp } from "./connect-app.js";
 
 const stored = vi.hoisted(
   () => [] as { blocks: MessageBlock[]; clientNonce: string; runId: string }[],
 );
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@alexandria/db", async (original) => ({
   ...(await original<typeof db>()),
   createThreadMessageInTransaction: vi.fn(async (_tx, input) => {
     stored.push(input);

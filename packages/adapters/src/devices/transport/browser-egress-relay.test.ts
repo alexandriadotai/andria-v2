@@ -1,8 +1,8 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { Duplex } from "node:stream";
-import { BROWSER_EGRESS_BROWSER_PATH, BROWSER_EGRESS_DESKTOP_PATH } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import { BROWSER_EGRESS_BROWSER_PATH, BROWSER_EGRESS_DESKTOP_PATH } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import { afterEach, expect, it, vi } from "vitest";
 import { createWebSocketStream, WebSocket } from "ws";
 import type { UserDeviceGateway } from "../../computers/host/user-device-protocol.js";
@@ -14,7 +14,7 @@ import {
 import { BROWSER_EGRESS_SETUP_MS, browserEgressTickets } from "./browser-egress-ticket.js";
 
 const secret = "test-browser-relay-key";
-const BROWSER_EGRESS_HOST_HEADER = "x-rakazo-egress-host";
+const BROWSER_EGRESS_HOST_HEADER = "x-alexandria-egress-host";
 const host = "www.example.com";
 const grant = {
   kind: "browser",

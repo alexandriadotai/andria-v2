@@ -1,6 +1,5 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { ProviderSettingsField } from "@rakazo/contracts";
-import type { SettingsFieldProblem } from "@rakazo/core";
+import type { ProviderSettingsField } from "@alexandria/contracts";
+import type { SettingsFieldProblem } from "@alexandria/core";
 import {
   initialSettingsValues,
   keepsSavedSecrets,
@@ -8,7 +7,7 @@ import {
   settingsFormReady,
   settingsSubmission,
   visibleSettingsFields,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   Button,
   Collapsible,
@@ -23,7 +22,8 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
@@ -51,12 +51,12 @@ function useFieldText() {
     "MCP endpoint": t`MCP endpoint`,
     Medium: t`Medium`,
     "Organization API key": t`Organization API key`,
-    "rakazo-shared and IDs starting with bot- are reserved for Rakazo.": t`rakazo-shared and IDs starting with bot- are reserved for Rakazo.`,
+    "alexandria-shared and IDs starting with bot- are reserved for Alexandria.": t`alexandria-shared and IDs starting with bot- are reserved for Alexandria.`,
     "Recall and write": t`Recall and write`,
     "Recall automatically": t`Recall automatically`,
     "Recall depth": t`Recall depth`,
     "Recall from banks": t`Recall from banks`,
-    "Recall from this peer; save to Rakazo’s own peers.": t`Recall from this peer; save to Rakazo’s own peers.`,
+    "Recall from this peer; save to Alexandria’s own peers.": t`Recall from this peer; save to Alexandria’s own peers.`,
     "Recall only": t`Recall only`,
     "Self-hosted": t`Self-hosted`,
     "Skip unrelated memories": t`Skip unrelated memories`,

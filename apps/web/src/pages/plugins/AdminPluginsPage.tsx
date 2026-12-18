@@ -1,5 +1,5 @@
+import { buttonVariants } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { buttonVariants } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";

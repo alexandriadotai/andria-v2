@@ -30,8 +30,8 @@ chmod +x "$scratch/bin/docker"
 export PATH="$scratch/bin:$PATH"
 export RUNNER_TEMP="$scratch/runner"
 mkdir -p "$RUNNER_TEMP"
-export IMAGE=ghcr.io/new-owner/rakazo/app
-export MIRROR_IMAGE=ghcr.io/legacy-owner/rakazo/app
+export IMAGE=ghcr.io/new-owner/alexandria/app
+export MIRROR_IMAGE=ghcr.io/legacy-owner/alexandria/app
 export MIRROR_TOKEN=test-token EXPECTED_TOKEN=test-token
 export DIGEST="sha256:$(printf '%064d' 1)"
 export TAGS="$IMAGE:sha-abc"$'\n'"$IMAGE:edge"$'\n'"$IMAGE:v1.2"

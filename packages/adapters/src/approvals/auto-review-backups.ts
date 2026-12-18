@@ -1,5 +1,5 @@
-import type { AutoReviewResult } from "@rakazo/adapter-kit";
-import { getLogger } from "@rakazo/logging";
+import type { AutoReviewResult } from "@alexandria/adapter-kit";
+import { getLogger } from "@alexandria/logging";
 import type { AutoReviewChecker } from "./auto-review.js";
 import { AUTO_REVIEW_FAILURE_REASONS, autoReviewFailureCode } from "./auto-review-failures.js";
 

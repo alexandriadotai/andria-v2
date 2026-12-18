@@ -1,4 +1,8 @@
-import type { AdapterContext, ManagedConnectorProvider, SecretStore } from "@rakazo/adapter-kit";
+import type {
+  AdapterContext,
+  ManagedConnectorProvider,
+  SecretStore,
+} from "@alexandria/adapter-kit";
 import {
   BOT_SECRET_VALUE_MAX_LENGTH,
   encodeLoginSecret,
@@ -6,10 +10,10 @@ import {
   MessageBlock as MessageBlockSchema,
   normalizeOneTimeCode,
   SecretAskPurpose,
-} from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isSecretAskBlock } from "@rakazo/core";
-import type { PrismaClient, RunSecretWriter } from "@rakazo/db";
-import { runCodeKind, runLoginKind, runSecretKind, withTransactionRetry } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isSecretAskBlock } from "@alexandria/core";
+import type { PrismaClient, RunSecretWriter } from "@alexandria/db";
+import { runCodeKind, runLoginKind, runSecretKind, withTransactionRetry } from "@alexandria/db";
 import type { ApprovalPausedToolResult } from "../approvals/approval-effect.js";
 import {
   internalTerminatingResult,

@@ -1,5 +1,5 @@
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
 import type { Model } from "@earendil-works/pi-ai";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import type { ToolHost } from "./pi-runtime-tools.js";
 export function hostFor(executeTool: AgentRunRequest["executeTool"]): ToolHost {
   const config = { provider: "test", id: "test" };

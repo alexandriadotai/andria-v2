@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { ReplyActionsSchema, ReplyChartSchema } from "@rakazo/contracts";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
+import { ReplyActionsSchema, ReplyChartSchema } from "@alexandria/contracts";
 import { z } from "zod";
 
 export const presentationTools: ConnectorTool[] = [

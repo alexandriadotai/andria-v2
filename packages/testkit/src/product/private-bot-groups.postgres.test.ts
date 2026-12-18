@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AdapterContext, AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import { listPiCatalog, ScriptedAgentRuntime } from "@rakazo/adapters";
-import type { createApp } from "@rakazo/api/app";
+import type { AdapterContext, AgentRunRequest, AgentRuntimeEvent } from "@alexandria/adapter-kit";
+import { listPiCatalog, ScriptedAgentRuntime } from "@alexandria/adapters";
+import type { createApp } from "@alexandria/api/app";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -134,8 +134,8 @@ describeWithDatabase("a private bot in a group chat", () => {
     });
 
   beforeAll(async () => {
-    dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-private-groups-"));
-    const { createApp } = await import("@rakazo/api/app");
+    dataDir = mkdtempSync(path.join(tmpdir(), "alexandria-private-groups-"));
+    const { createApp } = await import("@alexandria/api/app");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
@@ -148,8 +148,8 @@ describeWithDatabase("a private bot in a group chat", () => {
     app = handles.app;
     harness = handles;
 
-    const aliceCookie = await signup(app, `private-group-alice-${stamp}@rakazo.test`, "Alice");
-    const bobCookie = await signup(app, `private-group-bob-${stamp}@rakazo.test`, "Bob");
+    const aliceCookie = await signup(app, `private-group-alice-${stamp}@alexandria.test`, "Alice");
+    const bobCookie = await signup(app, `private-group-bob-${stamp}@alexandria.test`, "Bob");
     cookies = { alice: aliceCookie, bob: bobCookie };
     for (const cookie of [aliceCookie, bobCookie])
       await rpc(app, cookie, "models/connect", {
@@ -393,7 +393,7 @@ async function rpc<T>(
       "content-type": "application/json",
       cookie,
       origin: "http://127.0.0.1:5173",
-      ...(spaceId ? { "x-rakazo-space-id": spaceId } : {}),
+      ...(spaceId ? { "x-alexandria-space-id": spaceId } : {}),
     },
     body: JSON.stringify({ json: body }),
   });

@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem, withTransactionRetry } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
+import { runAsSystem, withTransactionRetry } from "@alexandria/db";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { credentialDigest } from "../secrets/credential-digest.js";
 import { EncryptedSecretStore } from "../secrets/secrets.js";

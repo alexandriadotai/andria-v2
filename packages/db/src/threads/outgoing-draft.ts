@@ -1,5 +1,5 @@
-import type { OutgoingDraft } from "@rakazo/contracts";
-import { CATALOG_APPROVAL_TOOL, draftBatchEntry, OutgoingDraftValues } from "@rakazo/contracts";
+import type { OutgoingDraft } from "@alexandria/contracts";
+import { CATALOG_APPROVAL_TOOL, draftBatchEntry, OutgoingDraftValues } from "@alexandria/contracts";
 import { z } from "zod";
 import { JsonObject, readJsonColumn } from "../database/json-column.js";
 

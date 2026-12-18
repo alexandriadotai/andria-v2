@@ -1,6 +1,6 @@
+import type { BillingStatus, Me } from "@alexandria/contracts";
+import { Dialog, DialogContent } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import type { BillingStatus, Me } from "@rakazo/contracts";
-import { Dialog, DialogContent } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { createContext, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -191,7 +191,7 @@ export function SubscriptionGate({
         // Over the app rather than replacing it, so closing keeps its state.
         <Dialog open={plansOpen} onOpenChange={setPlansOpen}>
           <DialogContent
-            aria-label={t`Choose how to use Rakazo`}
+            aria-label={t`Choose how to use Alexandria`}
             className="inset-0 top-0 left-0 block h-dvh max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none bg-background p-0 ring-0 sm:max-w-none"
           >
             <Suspense fallback={fallback}>

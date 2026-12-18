@@ -1,4 +1,4 @@
-import type { BillingCancellationReason, ByokTier } from "@rakazo/contracts";
+import type { BillingCancellationReason, ByokTier } from "@alexandria/contracts";
 
 /** Provider-neutral subscription state. Vendor-specific states map onto these. */
 export type BillingSubscriptionStatus =

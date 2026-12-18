@@ -7,10 +7,10 @@ import type {
   ComputerRef,
   PageBrowserCommand,
   PageBrowserResult,
-} from "@rakazo/adapter-kit";
-import { SandboxUnavailableError } from "@rakazo/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { SandboxUnavailableError } from "@alexandria/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@alexandria/core/node/desktop-runtime";
+import { getLogger } from "@alexandria/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
 import {
   RawExecChannel,
@@ -23,7 +23,7 @@ import {
 } from "../../../computers/sandbox/image-computer-sandbox.js";
 import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.js";
 
-const DEFAULT_COMPUTER_IMAGE = "ghcr.io/elie222/rakazo/computer:edge";
+const DEFAULT_COMPUTER_IMAGE = "ghcr.io/anvil-studios-mvp/andria-v2/computer:edge";
 const DEFAULT_CPUS = "2";
 const DEFAULT_MEMORY = "2g";
 const DEFAULT_READY_TIMEOUT_MS = 120_000;
@@ -31,8 +31,8 @@ const CLI_TIMEOUT_MS = 60_000;
 // The first computer downloads the image (about 600 MB compressed).
 const CREATE_TIMEOUT_MS = 15 * 60_000;
 const IMAGE_USER = "1000";
-const IMAGE_COMMAND = ["/usr/bin/env", "-u", "LD_PRELOAD", "/usr/local/bin/rakazo-computer"];
-const BOT_ID_LABEL = "rakazo.bot-id";
+const IMAGE_COMMAND = ["/usr/bin/env", "-u", "LD_PRELOAD", "/usr/local/bin/alexandria-computer"];
+const BOT_ID_LABEL = "alexandria.bot-id";
 const KIND = "local-vm";
 
 export interface AppleContainerSandboxOptions {
@@ -59,9 +59,9 @@ interface ContainerRecord {
  */
 export function localVmFirewall(gateway: string): string {
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(gateway)) throw new Error(`invalid VM gateway ${gateway}`);
-  return `add table inet rakazo
-delete table inet rakazo
-table inet rakazo {
+  return `add table inet alexandria
+delete table inet alexandria
+table inet alexandria {
   chain output {
     type filter hook output priority filter; policy accept;
     oif "lo" accept
@@ -133,7 +133,7 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
       if (existing) await this.remove(name).catch(() => {});
     }
     await this.removeOrphans(request.botId, request.providerRef, signal);
-    const name = `rakazo-${randomUUID()}`;
+    const name = `alexandria-${randomUUID()}`;
     try {
       await this.cliRun(["network", "create", name], signal);
       await this.cliRun(this.runArgs(name, request.botId), signal, {
@@ -252,7 +252,7 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
   private async lockDown(name: string, signal: AbortSignal) {
     const gateway = (await this.inspect(name, signal))?.status?.networks?.[0]?.ipv4Gateway;
     if (!gateway) throw new Error(`VM computer ${name} has no network gateway`);
-    // `/`, not the image WORKDIR: /home/rakazo is mode 0700 and uid 0 cannot chdir into it.
+    // `/`, not the image WORKDIR: /home/alexandria is mode 0700 and uid 0 cannot chdir into it.
     const asRoot = async (args: string[], input?: string) => {
       const result = await this.cliRun(
         ["exec", "--uid", "0", "--gid", "0", "--workdir", "/", ...args],
@@ -270,7 +270,7 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
       }
     };
     await asRoot(["--interactive", name, "nft", "-f", "-"], localVmFirewall(gateway));
-    await asRoot([name, "nft", "list", "table", "inet", "rakazo"]);
+    await asRoot([name, "nft", "list", "table", "inet", "alexandria"]);
   }
 
   private assertOwner(record: ContainerRecord, name: string, botId: string) {

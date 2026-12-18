@@ -1,4 +1,4 @@
-import type { MessagingOutbound } from "@rakazo/adapter-kit";
+import type { MessagingOutbound } from "@alexandria/adapter-kit";
 import { z } from "zod";
 import type { MessagingPlatform } from "../../../messaging/chat-sdk-surface.js";
 import type { DeploymentMessagingProviderCodec } from "../../../messaging/deployment-messaging-settings.js";

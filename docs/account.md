@@ -16,7 +16,7 @@ Under **Advanced**:
 - **Show tool activity and thinking**: list the tools a bot used under its reply and show collapsed live thinking while it works. Off by default.
 - **Load web images automatically**: show images from outside sites in chat.
 
-When you open an outside link from a chat, Rakazo asks first. Choose **Always open** for a site you
+When you open an outside link from a chat, Alexandria asks first. Choose **Always open** for a site you
 trust; those sites are listed under **Trusted sites**, where you can remove them.
 
 ## Sign-in and security
@@ -60,36 +60,12 @@ In **Settings → General**:
 
 - **Export data** downloads a zip of your account: every space's chats, files and bot workspaces,
   including your private per-member chats and memory in shared spaces.
-- **Import data** loads an export, for example to move between rakazo.com and your own server
+- **Import data** loads an export, for example to move between your deployment and your own server
   (private per-member chats are restored for bots you created).
-- **Import an agent** brings in an OpenClaw, Hermes, ChatGPT, Grok Bot or Rakazo `.zip` export. See
+- **Import an agent** brings in an OpenClaw, Hermes, ChatGPT, Grok Bot or Alexandria `.zip` export. See
   [Import an agent](./import-an-agent.md).
 - **Delete account** emails you a code, then permanently deletes your account and data.
 
-## Billing on rakazo.com
+## Billing
 
-rakazo.com is free to try; the sidebar shows when your free period ends. To keep going, choose a
-plan:
-
-- **Use my subscription or API key**: connect a supported [model subscription](./model-subscriptions.md)
-  or [model provider](./models.md) key. Your provider's allowance and billing apply.
-- **Use Rakazo credits**: model usage is paid from **Monthly credits** included in the plan. Choose
-  **Add credits** for more. Monthly credits expire at renewal; credits you add don't.
-
-Both plans come in monthly or yearly, and include monthly hours on your bots' computers.
-**Settings → Billing** shows your plan, when it renews and the computer hours left. Choose
-**Manage** to change it. See [pricing](https://rakazo.com/pricing) for current plans.
-
-Cloud computers start at Standard size. On plans that offer larger sizes, choose **Computer size**
-in **Settings → Computers** to size all your bots' computers, in every Space. A Space's own settings
-page can set a different size for that Space; the organization owner makes that choice. Each
-computer changes size the next time it starts, and never above what its plan allows. Large uses
-twice the allowance per hour, and
-Extra large uses four times as much. Where computer sizes are available, **Billing** shows the
-hours left and usage by computer in Standard hours.
-
-**Invite friends** in the account menu gives you a link. You get a free month for each friend who
-starts a trial.
-
-> [!NOTE]
-> A self-hosted server has no billing. See [Self-hosting](./self-host.md).
+If billing is enabled, check **Settings → Billing** for your plan and ask your deployment operator about pricing.

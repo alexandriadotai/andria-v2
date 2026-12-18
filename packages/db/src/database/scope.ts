@@ -1,5 +1,5 @@
-import type { Actor } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import type { Actor } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
 import { hiddenPersonalOrganizationId } from "../spaces/personal-organization.js";
 import type { PrismaClient } from "./client.js";
 import { runAsSystem } from "./row-security.js";

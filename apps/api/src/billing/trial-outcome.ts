@@ -1,7 +1,7 @@
-import type { BillingSubscriptionSnapshot } from "@rakazo/adapter-kit";
-import type { AnalyticsTrialOutcome } from "@rakazo/contracts";
-import type { BillingAccount } from "@rakazo/db";
-import { needsBillingPortal } from "@rakazo/db";
+import type { BillingSubscriptionSnapshot } from "@alexandria/adapter-kit";
+import type { AnalyticsTrialOutcome } from "@alexandria/contracts";
+import type { BillingAccount } from "@alexandria/db";
+import { needsBillingPortal } from "@alexandria/db";
 
 /**
  * What this sync says about a trial, once that is known: how it ended, or `recovered` when a

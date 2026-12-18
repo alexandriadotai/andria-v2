@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { COMPUTER_ALLOWANCE_USED_ERROR } from "@rakazo/contracts";
-import { SCREEN_RECONNECT_STABLE_MS } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+import { COMPUTER_ALLOWANCE_USED_ERROR } from "@alexandria/contracts";
+import { SCREEN_RECONNECT_STABLE_MS } from "@alexandria/core";
+import { deferred } from "@alexandria/core/test-async";
 import type { ComponentProps } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SCREEN_FRAME_LOAD_TIMEOUT_MS, screenFrames } from "../../../lib/computers/computer-screen";
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button type="button" {...props} />,
   Spinner: () => null,
 }));
@@ -71,11 +71,11 @@ async function read() {
   });
 }
 
-async function report(rakazoScreen: string) {
+async function report(alexandriaScreen: string) {
   const frame = container.querySelector("iframe");
   await act(async () => {
     window.dispatchEvent(
-      new MessageEvent("message", { data: { rakazoScreen }, source: frame?.contentWindow }),
+      new MessageEvent("message", { data: { alexandriaScreen }, source: frame?.contentWindow }),
     );
   });
 }
@@ -549,10 +549,10 @@ it("keeps a newer read's answer when the hung reconnect read runs out of time", 
 const proxied = (policy: "view" | "control", token: string) =>
   `/novnc/session/${policy}/9999999999999.${token}/embed.html`;
 
-async function reportFrom(frame: HTMLIFrameElement, rakazoScreen: string) {
+async function reportFrom(frame: HTMLIFrameElement, alexandriaScreen: string) {
   await act(async () => {
     window.dispatchEvent(
-      new MessageEvent("message", { data: { rakazoScreen }, source: frame.contentWindow }),
+      new MessageEvent("message", { data: { alexandriaScreen }, source: frame.contentWindow }),
     );
   });
 }

@@ -1,4 +1,4 @@
-import { CredentialProxySignUpEnded } from "@rakazo/adapter-kit";
+import { CredentialProxySignUpEnded } from "@alexandria/adapter-kit";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { addRunSecrets, isRunTainted } from "../runs/assembly/run-context.js";
 import { runPromotesMidTurnNarration } from "../runs/assembly/run-replies.prompt.js";

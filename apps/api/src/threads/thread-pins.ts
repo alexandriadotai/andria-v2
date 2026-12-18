@@ -1,9 +1,9 @@
-import type { PinnedMessage } from "@rakazo/contracts";
-import { MessageBlock, MessageRole } from "@rakazo/contracts";
-import { ClientError, canPinMessage } from "@rakazo/core";
-import { messageReplyPreview } from "@rakazo/core/message-quote";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { readMessageBlocks, THREAD_LOCK_TRANSACTION_OPTIONS } from "@rakazo/db";
+import type { PinnedMessage } from "@alexandria/contracts";
+import { MessageBlock, MessageRole } from "@alexandria/contracts";
+import { ClientError, canPinMessage } from "@alexandria/core";
+import { messageReplyPreview } from "@alexandria/core/message-quote";
+import type { Prisma, PrismaClient } from "@alexandria/db";
+import { readMessageBlocks, THREAD_LOCK_TRANSACTION_OPTIONS } from "@alexandria/db";
 import { withoutPeerRunMessages } from "./thread-message-pages.js";
 
 const maxPins = 20;

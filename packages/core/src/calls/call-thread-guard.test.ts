@@ -1,4 +1,4 @@
-import { CHAT_MOVED_ERROR_CODE } from "@rakazo/contracts";
+import { CHAT_MOVED_ERROR_CODE } from "@alexandria/contracts";
 import { expect, it, vi } from "vitest";
 import { createCallThreadGuard } from "./call-thread-guard.js";
 

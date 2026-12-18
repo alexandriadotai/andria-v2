@@ -4,14 +4,14 @@ import { privateProfile } from "../../../cli-models/cli-process.js";
 import type { AcpAgentDescriptor } from "../../../runtime/acp/acp-agent.js";
 import { ANTIGRAVITY_CLI_PROVIDER_ID } from "./provider-id.js";
 
-const PROFILE_DIRECTORY = ".rakazo-antigravity";
+const PROFILE_DIRECTORY = ".alexandria-antigravity";
 
 export const ANTIGRAVITY_SIGN_IN_COMMAND = `agy acp --gemini-dir "$HOME/${PROFILE_DIRECTORY}" --login`;
 
 /**
  * The operator signs in through `agy acp --login` using the same profile as the bots. Every
- * session turns off the CLI's built-in tools, loads Rakazo's tool server up front so its calls
- * carry the server's name, and appends Rakazo's instructions to the CLI's system prompt.
+ * session turns off the CLI's built-in tools, loads Alexandria's tool server up front so its calls
+ * carry the server's name, and appends Alexandria's instructions to the CLI's system prompt.
  */
 export const antigravityAgent: AcpAgentDescriptor = {
   id: ANTIGRAVITY_CLI_PROVIDER_ID,
@@ -19,8 +19,8 @@ export const antigravityAgent: AcpAgentDescriptor = {
   command: "agy",
   acceptsImages: true,
   notInstalled:
-    "The Antigravity CLI is not installed on this server. Install it for the user that runs the Rakazo worker.",
-  signIn: `Run \`${ANTIGRAVITY_SIGN_IN_COMMAND}\` as the user that runs the Rakazo worker.`,
+    "The Antigravity CLI is not installed on this server. Install it for the user that runs the Alexandria worker.",
+  signIn: `Run \`${ANTIGRAVITY_SIGN_IN_COMMAND}\` as the user that runs the Alexandria worker.`,
   async launch({ env }) {
     const profile = await privateProfile(PROFILE_DIRECTORY, "Antigravity");
     const cliBinDir = join(homedir(), ".antigravity", "antigravity", "bin");

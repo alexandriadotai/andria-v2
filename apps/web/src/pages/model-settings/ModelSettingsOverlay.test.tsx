@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
+import { deferred, flush } from "@alexandria/core/test-async";
+import type * as UiWeb from "@alexandria/ui-web";
+import { toast } from "@alexandria/ui-web";
 import { i18n } from "@lingui/core";
-import { deferred, flush } from "@rakazo/core/test-async";
-import type * as UiWeb from "@rakazo/ui-web";
-import { toast } from "@rakazo/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -62,7 +62,7 @@ vi.mock("../../lib/models/localized-provider-hint", () => ({
   localizedProviderHint: () => "API key",
   providerRowHint: () => null,
 }));
-vi.mock("@rakazo/ui-web", async (importOriginal) => {
+vi.mock("@alexandria/ui-web", async (importOriginal) => {
   const actual = await importOriginal<UiWebModule>();
   const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
@@ -2102,14 +2102,14 @@ it("probes, verifies, and connects a personal local CLI provider without asking 
       providerName: "Gemini (Antigravity CLI)",
       id: "antigravity-cli",
       label: "Gemini (Antigravity CLI)",
-      billing: "Uses your local Antigravity CLI sign-in and Google plan. Rakazo does not pay.",
+      billing: "Uses your local Antigravity CLI sign-in and Google plan. Alexandria does not pay.",
       auth: "cli",
       authHint: "Gemini plan (local CLI)",
       subscription: true,
       placeholder: true,
       images: true,
       cliSetup: {
-        signInCommand: 'agy acp --gemini-dir "$HOME/.rakazo-antigravity" --login',
+        signInCommand: 'agy acp --gemini-dir "$HOME/.alexandria-antigravity" --login',
       },
     },
   ]);
@@ -2146,7 +2146,7 @@ it("probes, verifies, and connects a personal local CLI provider without asking 
     );
     expect(view.container.textContent).toContain("Antigravity is not signed in.");
     expect(view.container.textContent).toContain(
-      'agy acp --gemini-dir "$HOME/.rakazo-antigravity" --login',
+      'agy acp --gemini-dir "$HOME/.alexandria-antigravity" --login',
     );
     expect(view.container.querySelector("#model-api-key")).toBeNull();
 

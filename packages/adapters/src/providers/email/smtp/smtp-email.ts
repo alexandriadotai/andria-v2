@@ -1,6 +1,6 @@
-import type { TransactionalEmail, TransactionalEmailProvider } from "@rakazo/adapter-kit";
-import { EmailRecipientRejectedError } from "@rakazo/adapter-kit";
-import { retry } from "@rakazo/core";
+import type { TransactionalEmail, TransactionalEmailProvider } from "@alexandria/adapter-kit";
+import { EmailRecipientRejectedError } from "@alexandria/adapter-kit";
+import { retry } from "@alexandria/core";
 import type { NodemailerError, Transporter } from "nodemailer";
 import nodemailer from "nodemailer";
 

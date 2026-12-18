@@ -1,4 +1,3 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   ModelBackupChoice,
   ModelCredential,
@@ -7,7 +6,7 @@ import type {
   ModelRoleSettings as ModelRoleSettingsValue,
   SettingsScope,
   ThinkingLevel,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   canMoveModelRoleRow,
   connectedBackupOptions,
@@ -16,7 +15,7 @@ import {
   modelConnectionNames,
   modelRoleChoiceKey,
   modelSupportsRole,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   catalogEntryFor,
   connectionForModelChoice,
@@ -31,9 +30,9 @@ import {
   organizationChoiceKey,
   organizationModelRoleState,
   sameModelRoleChoice,
-} from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
+} from "@alexandria/core";
+import { localizeModelEntry } from "@alexandria/i18n/model-provider";
+import { thinkingLevelLabel } from "@alexandria/i18n/thinking-level";
 import {
   Button,
   DropdownMenu,
@@ -45,7 +44,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import type { ReactNode } from "react";

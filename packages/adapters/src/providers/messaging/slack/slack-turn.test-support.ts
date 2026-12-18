@@ -1,9 +1,9 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { ReplyPresentationSchema } from "@rakazo/contracts";
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
+import { ReplyPresentationSchema } from "@alexandria/contracts";
 import { expect, vi } from "vitest";
 import { z } from "zod";
 import type { ChatSdkMessagingSurface } from "../../../messaging/chat-sdk-surface.js";

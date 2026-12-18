@@ -1,8 +1,8 @@
+import { listPiCatalog, serializeModelSecret } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { listPiCatalog, serializeModelSecret } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
 import { vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -11,7 +11,7 @@ import { handleRpcError } from "../rpc-errors.js";
 export const owner: Actor = {
   userId: "user-one",
   spaceId: "space-one",
-  email: "one@rakazo.test",
+  email: "one@alexandria.test",
   isDeploymentOwner: true,
 };
 
@@ -185,7 +185,7 @@ export function setupModelSettings(
       sandboxProvider: "fake",
       mcpAllowPrivateEndpoint: options.allowPrivateEndpoint ?? true,
     },
-    dataDir: "C:/scratch/rakazo-model-backups",
+    dataDir: "C:/scratch/alexandria-model-backups",
   } as unknown as RouterDeps;
   const actor = options.actor ?? owner;
   const handler = new RPCHandler(createRouter(deps), {

@@ -5,14 +5,14 @@ import type {
   SecretPutOptions,
   SecretRecord,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { SecretNotFoundError, SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import { parseRetryAfter, readBoundedJsonResponse, retry } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { SecretNotFoundError, SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import { parseRetryAfter, readBoundedJsonResponse, retry } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import { credentialDigest } from "../../../secrets/credential-digest.js";
 import { SecretChanges } from "../../../secrets/secret-changes.js";
 
-export { SecretNotFoundError, SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+export { SecretNotFoundError, SecretStoreUnavailableError } from "@alexandria/adapter-kit";
 
 export const INFISICAL_REF_PREFIX = "infisical:v1:";
 export interface InfisicalSecretStoreOptions {
@@ -75,7 +75,7 @@ export class InfisicalSecretStore extends SecretChanges implements SecretStore {
     try {
       await this.authenticate();
       // Reading an absent key fails differently when the project, environment or folder is missing.
-      await this.request(`${SECRETS_PATH}/rakazo_start_check?${this.readQuery()}`, "GET");
+      await this.request(`${SECRETS_PATH}/alexandria_start_check?${this.readQuery()}`, "GET");
     } catch (error) {
       if (error instanceof SecretNotFoundError) return;
       this.degraded = true;

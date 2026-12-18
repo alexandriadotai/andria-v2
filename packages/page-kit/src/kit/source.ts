@@ -1,9 +1,9 @@
-import { pageLiveRefreshSeconds } from "@rakazo/contracts";
+import { pageLiveRefreshSeconds } from "@alexandria/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 import { hostMessage } from "./host-messages.js";
 
-const FETCH_MESSAGE = "rakazo-page:source-fetch";
-const ANSWER_MESSAGE = "rakazo-page:source";
+const FETCH_MESSAGE = "alexandria-page:source-fetch";
+const ANSWER_MESSAGE = "alexandria-page:source";
 const KNOWN_ERRORS: ReadonlySet<string> = new Set([
   "not_connected",
   "forbidden",
@@ -103,8 +103,8 @@ function catchUp(entry: Entry) {
 function entryFor(id: string): Entry {
   const known = entries.get(id);
   if (known) return known;
-  const declared = (globalThis as { __rakazoPageSources?: Record<string, unknown> })
-    .__rakazoPageSources;
+  const declared = (globalThis as { __alexandriaPageSources?: Record<string, unknown> })
+    .__alexandriaPageSources;
   if (!declared || !Object.hasOwn(declared, id)) {
     throw new Error(`useSource("${id}"): this page declares no source with that id.`);
   }

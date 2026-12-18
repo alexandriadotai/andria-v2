@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
 import {
   DEFAULT_SPACE_EVENT_RULES,
   processSpaceEvent,
   storedRoutinesStartedBy,
-} from "@rakazo/adapters";
-import { INBOUND_ROUTINE_MAX } from "@rakazo/core";
-import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
-import { spacePaused } from "@rakazo/db";
+} from "@alexandria/adapters";
+import { INBOUND_ROUTINE_MAX } from "@alexandria/core";
+import { hasValidBearerToken } from "@alexandria/core/node/secrets-guard";
+import { spacePaused } from "@alexandria/db";
 
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";

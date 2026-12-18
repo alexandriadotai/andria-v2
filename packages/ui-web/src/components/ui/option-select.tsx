@@ -1,4 +1,4 @@
-import { cn } from "@rakazo/ui-web/lib/utils";
+import { cn } from "@alexandria/ui-web/lib/utils";
 import type { FieldSize } from "../../lib/control-size.js";
 import {
   Select,

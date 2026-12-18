@@ -1,4 +1,4 @@
-import type { ModelSettings } from "@rakazo/contracts";
+import type { ModelSettings } from "@alexandria/contracts";
 import { expect, it } from "vitest";
 import { serializeModelSecret } from "../../models/model-secret.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";

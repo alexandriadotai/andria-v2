@@ -1,10 +1,10 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
+import type { SecretStore } from "@alexandria/adapter-kit";
 import type {
   CardSecretValue,
   LoginSecretValue,
   VaultPolicy,
   VaultPreview,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   BotSecretAuth,
   cardExpired,
@@ -14,11 +14,11 @@ import {
   decodeCardSecret,
   decodeContactSecret,
   decodeLoginSecret,
-} from "@rakazo/contracts";
-import { mapConcurrent } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { mapConcurrent } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { runAsSystem } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { providerLoginListing } from "../../credential-providers/external-login-value.js";
 import {
   botSecretToolView,

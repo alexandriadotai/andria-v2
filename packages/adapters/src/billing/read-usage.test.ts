@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it } from "vitest";
 import { isOwnUsageChat, readUsageRefusal } from "./read-usage.js";
 import { READ_USAGE_OUTSIDE_ERROR } from "./read-usage.tool-definition.js";

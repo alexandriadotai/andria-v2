@@ -1,6 +1,6 @@
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { MessageReaction } from "@rakazo/contracts";
-import { cn } from "@rakazo/ui-web";
+import { useTimeout } from "@alexandria/chat-ui/hooks";
+import type { MessageReaction } from "@alexandria/contracts";
+import { cn } from "@alexandria/ui-web";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /** How long a removed chip stays mounted for its exit; the exit animation lasts the same. */

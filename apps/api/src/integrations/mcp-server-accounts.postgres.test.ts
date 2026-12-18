@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { createRouterClient } from "@orpc/server";
 import {
   EncryptedSecretStore,
   lockMcpOAuthMaterial,
   McpOAuthBroker,
   withSecretPersistence,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { connectionToolRuleValue } from "@rakazo/contracts";
-import { pollUntil } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
-import { createDb, lockOwner, runAsSystem, runAsTenant } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { connectionToolRuleValue } from "@alexandria/contracts";
+import { pollUntil } from "@alexandria/core";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
+import { createDb, lockOwner, runAsSystem, runAsTenant } from "@alexandria/db";
+import { createRouterClient } from "@orpc/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

@@ -21,9 +21,9 @@ import type {
   SecretStore,
   TransactionalEmailProvider,
   WebProvider,
-} from "@rakazo/adapter-kit";
-import type { LabFeature, McpSourcePreset } from "@rakazo/contracts";
-import type { PrismaClient, RunLease, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import type { LabFeature, McpSourcePreset } from "@alexandria/contracts";
+import type { PrismaClient, RunLease, ThreadEvents } from "@alexandria/db";
 import type {
   CloudAgentConnection,
   UserCloudAgents,

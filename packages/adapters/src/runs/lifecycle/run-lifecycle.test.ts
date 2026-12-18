@@ -4,16 +4,16 @@ import {
   SandboxDiskTooLargeError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_RECOVERY_REQUIRED_ERROR,
   COMPUTER_START_FAILED_ERROR,
-} from "@rakazo/contracts";
-import { normalizeRunError } from "@rakazo/core";
-import { databaseOutage } from "@rakazo/db";
-import type { TestSink } from "@rakazo/logging";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { normalizeRunError } from "@alexandria/core";
+import { databaseOutage } from "@alexandria/db";
+import type { TestSink } from "@alexandria/logging";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ComputerBusyError,

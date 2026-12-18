@@ -18,12 +18,12 @@ import type {
   RemoteDiskMount,
   RemoteDiskProvider,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError, WorkspaceTooLargeError } from "@rakazo/adapter-kit";
-import { deadlineSignal, mapConcurrent, retry } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { SandboxFileTooLargeError, WorkspaceTooLargeError } from "@alexandria/adapter-kit";
+import { deadlineSignal, mapConcurrent, retry } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { runAsSystem } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { normalizeWorkspacePath } from "../computers/screens/computer-support.js";
 import { LocalAgentHomeStore, newRevision } from "./home.js";
 import {
@@ -669,7 +669,7 @@ export class RemoteDiskAgentHomeStore extends LocalAgentHomeStore {
 
   /**
    * Retries revoking any stale mount tokens left on stopped/suspended computers after transient
-   * errors, then deletes orphaned Rakazo-owned remote disks past grace age.
+   * errors, then deletes orphaned Alexandria-owned remote disks past grace age.
    */
   async sweep(
     now = Date.now(),

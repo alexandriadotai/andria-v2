@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { BackgroundJob } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { BackgroundJob } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 import {
   appendEvent,
   asSystem,
@@ -11,7 +11,7 @@ import {
   runAsSystem,
   SpaceDeletionInProgressError,
   sendUserMessage,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { McpEventClient } from "../../mcp/events/event-client.js";
 import { McpOAuthBroker } from "../../mcp/mcp-oauth.js";
@@ -27,7 +27,7 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
   let db: ReturnType<typeof createDb>;
   let system: PrismaClient;
   let identity: { userId: string; spaceId: string; botId: string; threadId: string };
-  const address = `routine-prompt-${randomUUID()}@rakazo.test`;
+  const address = `routine-prompt-${randomUUID()}@alexandria.test`;
   beforeAll(async () => {
     db = createDb(url!);
     system = asSystem(db.prisma);
@@ -271,7 +271,7 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
     const { organizationId } = await system.space.findUniqueOrThrow({ where: { id: spaceId } });
     const userId = randomUUID();
     await system.user.create({
-      data: { id: userId, name: "Routine owner", email: `${userId}@rakazo.test` },
+      data: { id: userId, name: "Routine owner", email: `${userId}@alexandria.test` },
     });
     try {
       const createdAt = new Date();

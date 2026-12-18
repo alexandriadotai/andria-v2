@@ -1,6 +1,5 @@
-import { ORPCError } from "@orpc/server";
-import type { SandboxProvider, SecretStore } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import type { SandboxProvider, SecretStore } from "@alexandria/adapter-kit";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
 import type {
   ComputerGrant,
   ComputerSignInClient,
@@ -8,7 +7,7 @@ import type {
   SecretCleanup,
   SecretCleanupDeps,
   StoredComputerSettings,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import {
   assertSafeWebUrl,
   COMPUTER_PROVIDER_SECRET_KIND,
@@ -29,14 +28,19 @@ import {
   refreshComputerProvider,
   revokeComputerGrant,
   savedSecretIn,
-} from "@rakazo/adapters";
-import type { Actor, ComputerProviderSettings, ComputerProviderUpdate } from "@rakazo/contracts";
-import { COMPUTER_SIGN_IN_CALLBACK_PATH } from "@rakazo/contracts";
-import { computerProviderProblems } from "@rakazo/contracts/computer";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { Prisma, runAsSystem, withTransactionRetry } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapters";
+import type {
+  Actor,
+  ComputerProviderSettings,
+  ComputerProviderUpdate,
+} from "@alexandria/contracts";
+import { COMPUTER_SIGN_IN_CALLBACK_PATH } from "@alexandria/contracts";
+import { computerProviderProblems } from "@alexandria/contracts/computer";
+import { ClientError } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { Prisma, runAsSystem, withTransactionRetry } from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
+import { ORPCError } from "@orpc/server";
 import { requireAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 

@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type * as TimersPromises from "node:timers/promises";
 import { promisify } from "node:util";
-import type { ComputerRef, PortableFile, ProcessEvent } from "@rakazo/adapter-kit";
-import { SandboxUnavailableError } from "@rakazo/adapter-kit";
+import type { ComputerRef, PortableFile, ProcessEvent } from "@alexandria/adapter-kit";
+import { SandboxUnavailableError } from "@alexandria/adapter-kit";
 import {
   browserProfilePathForScreen,
   DEFAULT_DESKTOP_ENV,
-} from "@rakazo/core/node/desktop-runtime";
-import { deferred } from "@rakazo/core/test-async";
+} from "@alexandria/core/node/desktop-runtime";
+import { deferred } from "@alexandria/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import {
@@ -978,10 +978,10 @@ describe("CreateOSSandboxProvider", () => {
       if ((init?.method ?? "GET") === "POST" && url.pathname.endsWith("/exec")) {
         const command = (JSON.parse(String(init?.body)) as { args: string[] }).args[3] ?? "";
         if (command.includes("os.listdir")) {
-          const listing = command.includes("/.rakazo")
+          const listing = command.includes("/.alexandria")
             ? JSON.stringify([{ name: "screens.json", kind: "file", size: 2 }])
             : JSON.stringify([
-                { name: ".rakazo", kind: "dir", size: 0 },
+                { name: ".alexandria", kind: "dir", size: 0 },
                 { name: "notes.txt", kind: "file", size: 5 },
               ]);
           return jsonResponse({ result: { stdout: listing, exit_code: 0 } });

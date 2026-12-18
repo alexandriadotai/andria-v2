@@ -1,4 +1,4 @@
-import type { ReplyPresentation } from "@rakazo/contracts";
+import type { ReplyPresentation } from "@alexandria/contracts";
 export type MessagingReceipt = "typing" | "reaction";
 
 export interface MessagingCapabilities {
@@ -9,7 +9,7 @@ export interface MessagingCapabilities {
   files?: boolean;
   interactiveCards?: boolean;
   /**
-   * Keeps unsolicited DMs (bot-to-bot notices, connection invites/confirmations) in Rakazo,
+   * Keeps unsolicited DMs (bot-to-bot notices, connection invites/confirmations) in Alexandria,
    * sending only replies to customer-initiated turns.
    */
   replyOnly?: boolean;

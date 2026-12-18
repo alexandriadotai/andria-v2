@@ -65,7 +65,7 @@ jobs:
         timeout-minutes: 5
         # Skip --with-deps: GitHub ubuntu-latest already has Chromium's OS libraries,
         # and apt-get against azure.archive.ubuntu.com can stall until the job timeout.
-        run: pnpm --filter @rakazo/web exec playwright install chromium
+        run: pnpm --filter @alexandria/web exec playwright install chromium
       # Chinese, Japanese, and Korean pages render as boxes in screenshots without these fonts.
       # Only nightly runs CJK/locale specs; PR smoke pins English.
       - name: CJK fonts cache key
@@ -165,13 +165,13 @@ jobs:
           playwright: "true"
       - name: Install Chromium
         timeout-minutes: 5
-        run: pnpm --filter @rakazo/web exec playwright install chromium
+        run: pnpm --filter @alexandria/web exec playwright install chromium
       - name: Install agent-browser
         if: matrix.agent_browser
         timeout-minutes: 2
         run: |
           infra/sandboxes/computer/install-agent-browser.sh "$RUNNER_TEMP/agent-browser"
-          echo "RAKAZO_AGENT_BROWSER=$RUNNER_TEMP/agent-browser/agent-browser" >> "$GITHUB_ENV"
+          echo "ALEXANDRIA_AGENT_BROWSER=$RUNNER_TEMP/agent-browser/agent-browser" >> "$GITHUB_ENV"
       - name: Wait for Postgres
         run: bash .github/actions/start-postgres/wait.sh
       - name: Run Playwright tests

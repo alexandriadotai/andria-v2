@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 
 const THREAD_TAG_PREFIX = "t.";
 const SAFE_TAG_RE = /^[a-zA-Z0-9_-]{1,64}$/;

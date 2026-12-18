@@ -1,3 +1,6 @@
+import type { ToolAsk } from "@alexandria/adapter-kit";
+import type { ToolQuestion, ToolQuestionAnswer } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -7,9 +10,6 @@ import {
   ElicitResultSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ToolAsk } from "@rakazo/adapter-kit";
-import type { ToolQuestion, ToolQuestionAnswer } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MCP_CALL_ROUNDS_MAX,

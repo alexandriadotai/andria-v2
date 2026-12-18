@@ -4,8 +4,8 @@ import {
   API_KEYS_PAGE_PATH,
   BOT_MCP_CONSENT_PATH,
   COMPUTER_SIGN_IN_CALLBACK_PATH,
-} from "@rakazo/contracts";
-import { isBotChatRouteId } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { isBotChatRouteId } from "@alexandria/core";
 
 export const MCP_OAUTH_CALLBACK_PATH = "/mcp/oauth/callback";
 export const SLACK_INSTALL_CALLBACK_PATH = "/messaging/slack/callback";

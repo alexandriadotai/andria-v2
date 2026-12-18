@@ -7,7 +7,7 @@ test.afterEach(async ({ page }) => {
 });
 
 test("server admins can open the admin tools from one page", async ({ page }, testInfo) => {
-  await signup(page, `admin-tools-${Date.now()}@rakazo.test`, "password12", "Demo Admin");
+  await signup(page, `admin-tools-${Date.now()}@alexandria.test`, "password12", "Demo Admin");
   await completeOnboarding(page);
   await page.route("**/rpc/me", (route) => makeAdmin(route, "me"));
   await page.route("**/rpc/bootstrap", (route) => makeAdmin(route, "bootstrap"));
@@ -19,7 +19,7 @@ test("server admins can open the admin tools from one page", async ({ page }, te
   await expect(page.getByText("This server is 21 days behind v0.18.0.")).toBeVisible();
   await expect(page.getByRole("link", { name: "How to upgrade" })).toHaveAttribute(
     "href",
-    "https://rakazo.com/docs/self-host-upgrading/",
+    "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host-upgrading.md",
   );
   const freeAccess = page.getByRole("link", { name: "Free access" });
   const pluginSubmissions = page.getByRole("link", { name: "Plugin submissions" });
@@ -31,7 +31,7 @@ test("server admins can open the admin tools from one page", async ({ page }, te
   );
 
   for (const theme of ["dark", "light"]) {
-    await page.evaluate((theme) => localStorage.setItem("rakazo.uiAppearance", theme), theme);
+    await page.evaluate((theme) => localStorage.setItem("alexandria.uiAppearance", theme), theme);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
     await expect(page.getByText("This server is 21 days behind v0.18.0.")).toBeVisible();
@@ -40,7 +40,7 @@ test("server admins can open the admin tools from one page", async ({ page }, te
 });
 
 test("an admin can retry a failed access check", async ({ page }) => {
-  await signup(page, `admin-retry-${Date.now()}@rakazo.test`, "password12", "Demo Admin");
+  await signup(page, `admin-retry-${Date.now()}@alexandria.test`, "password12", "Demo Admin");
   await completeOnboarding(page);
   let online = false;
   await page.route("**/rpc/me", (route) => (online ? makeAdmin(route, "me") : route.abort()));
@@ -54,7 +54,12 @@ test("an admin can retry a failed access check", async ({ page }) => {
 });
 
 test("an admin can retry a failed access check on server defaults", async ({ page }) => {
-  await signup(page, `admin-defaults-retry-${Date.now()}@rakazo.test`, "password12", "Demo Admin");
+  await signup(
+    page,
+    `admin-defaults-retry-${Date.now()}@alexandria.test`,
+    "password12",
+    "Demo Admin",
+  );
   await completeOnboarding(page);
   let online = false;
   await page.route("**/rpc/me", (route) => (online ? makeAdmin(route, "me") : route.abort()));
@@ -71,7 +76,7 @@ test("an admin can retry a failed access check on server defaults", async ({ pag
 test("an admin can trigger a server update when the updater sidecar is enabled", async ({
   page,
 }, testInfo) => {
-  await signup(page, `admin-update-${Date.now()}@rakazo.test`, "password12", "Demo Admin");
+  await signup(page, `admin-update-${Date.now()}@alexandria.test`, "password12", "Demo Admin");
   await completeOnboarding(page);
   await page.route("**/rpc/me", (route) => makeAdmin(route, "me"));
   await page.route("**/rpc/bootstrap", (route) => makeAdmin(route, "bootstrap"));
@@ -113,7 +118,7 @@ test("an admin can trigger a server update when the updater sidecar is enabled",
                 fromTag: "sha-1111111111111111111111111111111111111111",
                 toTag: "sha-2222222222222222222222222222222222222222",
                 strategy: "pull",
-                repoUrl: "https://github.com/elie222/rakazo",
+                repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
                 branch: "main",
                 restart: "recreated",
                 restartAdvice: "Updated.",
@@ -157,7 +162,7 @@ test("an admin can trigger a server update when the updater sidecar is enabled",
   await expect(updateButton).toBeEnabled();
 
   for (const theme of ["dark", "light"]) {
-    await page.evaluate((theme) => localStorage.setItem("rakazo.uiAppearance", theme), theme);
+    await page.evaluate((theme) => localStorage.setItem("alexandria.uiAppearance", theme), theme);
     await page.reload();
     await expect(section.getByRole("button", { name: "Update server" })).toBeVisible();
     await captureScreenshot(page, testInfo, `admin-server-update-${theme}`);

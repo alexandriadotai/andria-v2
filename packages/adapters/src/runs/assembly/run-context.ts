@@ -12,7 +12,7 @@ import type {
   SandboxProvider,
   SemanticMemoryProvider,
   WebProvider,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import type {
   AttachmentImageMimeType,
   ComputerMode,
@@ -20,14 +20,14 @@ import type {
   ReplyMode,
   ReplyPresentation,
   ToolStepCall,
-} from "@rakazo/contracts";
-import { ReplyPresentationSchema } from "@rakazo/contracts";
-import type { ToolStepOutcome } from "@rakazo/core";
-import { createStreamingRedactor, toolResultTaintsRun } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { ReplyPresentationSchema } from "@alexandria/contracts";
+import type { ToolStepOutcome } from "@alexandria/core";
+import { createStreamingRedactor, toolResultTaintsRun } from "@alexandria/core";
 import {
   isToolEffectIdempotencyKey,
   toolEffectIdempotencyKey,
-} from "@rakazo/core/node/approval-effect-key";
+} from "@alexandria/core/node/approval-effect-key";
 import type {
   Bot,
   Computer,
@@ -37,9 +37,9 @@ import type {
   Run,
   Task,
   Thread,
-} from "@rakazo/db";
-import { dropRunTurnCheckpoint, saveRunTurnCheckpoint } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { dropRunTurnCheckpoint, saveRunTurnCheckpoint } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type {
   ApprovalPausedToolResult,
   ApprovedEffectReplayQueue,

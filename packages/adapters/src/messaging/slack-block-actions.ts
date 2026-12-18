@@ -1,5 +1,5 @@
-import type { MessagingInboundEvent, MessagingInboundMessage } from "@rakazo/adapter-kit";
-import { bestEffort } from "@rakazo/logging";
+import type { MessagingInboundEvent, MessagingInboundMessage } from "@alexandria/adapter-kit";
+import { bestEffort } from "@alexandria/logging";
 import {
   buildAutonomyScoreboardCard,
   buildZernioPausedApprovalSummary,

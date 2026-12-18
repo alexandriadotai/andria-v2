@@ -1,7 +1,7 @@
-import { runContinueJob } from "@rakazo/adapter-kit";
-import { settleRunSubagents } from "@rakazo/core";
-import type * as Db from "@rakazo/db";
-import { appendEventInTransaction, createThreadMessageInTransaction } from "@rakazo/db";
+import { runContinueJob } from "@alexandria/adapter-kit";
+import { settleRunSubagents } from "@alexandria/core";
+import type * as Db from "@alexandria/db";
+import { appendEventInTransaction, createThreadMessageInTransaction } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { aiRecipient } from "../models/ai-consent.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -11,7 +11,7 @@ import { fleetTools } from "../tools/builtin-fleet.tool-definition.js";
 import { returnHelperOutcome, startBackgroundHelper } from "./background-helpers.js";
 import { HELPER_MODEL_DECLINED, startedNote } from "./background-helpers.prompt.js";
 
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@alexandria/db", async (original) => ({
   ...(await original<typeof Db>()),
   assertRunCanWriteHistory: vi.fn(async () => undefined),
   createThreadMessageInTransaction: vi.fn(async () => ({ id: "card" })),

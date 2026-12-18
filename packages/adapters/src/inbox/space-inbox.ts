@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort } from "@alexandria/logging";
 import { resolveBrandWarehouseDir } from "../warehouse/brand-warehouse.js";
 
 type InboxItemKind = "approval" | "blocker" | "question" | "draft" | "reconnect";

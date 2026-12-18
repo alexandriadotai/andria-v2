@@ -1,9 +1,9 @@
-import type * as Db from "@rakazo/db";
+import type * as Db from "@alexandria/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { resolveConnectedModelKey, resolveModelKey } from "../runs/turn/run-model.js";
 
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@alexandria/db", async (original) => ({
   ...(await original<typeof Db>()),
   organizationForMember: async () => ({ organizationId: "organization-example" }),
   creditAccount: async () => ({ mode: "credits", balanceMicros: 1000000n }),
@@ -208,7 +208,7 @@ describe("explicit model credit funding", () => {
   });
   it("refuses a saved credit choice once the allowlist leaves its provider out", async () => {
     const { deps, load } = setup();
-    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
+    vi.stubEnv("ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     await expect(
       resolveModelKey(
         deps,

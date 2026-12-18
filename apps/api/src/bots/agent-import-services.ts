@@ -1,19 +1,19 @@
-import type { CodexLiveCatalog } from "@rakazo/adapters";
+import type { CodexLiveCatalog } from "@alexandria/adapters";
 import {
   mcpStdioRefusal,
   providerCatalogCache,
   teamBotWorkspaceDirectory,
   validateBotModelChange,
   wakeableComputerRef,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { canonicalPiProviderId, ModelConnectInputSchema } from "@rakazo/contracts";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { canonicalPiProviderId, ModelConnectInputSchema } from "@alexandria/contracts";
 import {
   isCredentialWorkspacePath,
   isSafeWorkspaceImportPath,
   looksLikeCredential,
-} from "@rakazo/core";
-import type { createGroupRepos, createRepos } from "@rakazo/db";
+} from "@alexandria/core";
+import type { createGroupRepos, createRepos } from "@alexandria/db";
 import {
   findModelCredential,
   IsolationError,
@@ -21,8 +21,8 @@ import {
   parseComputerMode,
   serverSecretIn,
   withTransactionRetry,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { isAdmin } from "../auth/admins.js";
 import type { createMcpServers } from "../integrations/mcp-servers.js";
 import { mcpCredentialRecords, mcpStdioPolicy } from "../integrations/mcp-servers.js";

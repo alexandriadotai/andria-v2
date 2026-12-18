@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@rakazo/db";
+import type { PrismaClient } from "@alexandria/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeploymentModelDefaults, MemberMainModel } from "./model-roles.js";
 import {
@@ -230,7 +230,10 @@ describe("model roles", () => {
     });
     expect(
       deploymentModelRole("approval", {
-        env: { RAKAZO_AUTO_REVIEW_PROVIDER: "local-provider", RAKAZO_AUTO_REVIEW_MODEL: "judge" },
+        env: {
+          ALEXANDRIA_AUTO_REVIEW_PROVIDER: "local-provider",
+          ALEXANDRIA_AUTO_REVIEW_MODEL: "judge",
+        },
       }),
     ).toEqual({ primary: { provider: "local-provider", modelId: "judge" }, backups: [] });
   });
@@ -552,7 +555,7 @@ describe("an admin's default for everyone", () => {
   });
 
   it("leaves the environment's model in charge once the allowlist refuses its provider", () => {
-    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
+    vi.stubEnv("ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     expect(deploymentModelRole("main", { settings: saved, deployment }).primary).toEqual({
       provider: "openrouter",
       modelId: "anthropic/claude-haiku-5.5",
@@ -587,7 +590,7 @@ it("runs an own-key plan's credit on the cheapest offering, and on the deploymen
 });
 
 it("skips a cheaper offering whose provider the deployment does not allow", () => {
-  vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "allowed-provider");
+  vi.stubEnv("ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST", "allowed-provider");
   const offering = (id: string, provider: string, price: number) => ({
     id,
     connectionId: "operator-connection",

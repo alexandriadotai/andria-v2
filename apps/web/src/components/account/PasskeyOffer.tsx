@@ -1,6 +1,6 @@
+import { passkeyOfferDismissedKey, shouldOfferPasskey } from "@alexandria/core";
+import { Button, toast } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { passkeyOfferDismissedKey, shouldOfferPasskey } from "@rakazo/core";
-import { Button, toast } from "@rakazo/ui-web";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { authClient } from "../../lib/auth/auth";

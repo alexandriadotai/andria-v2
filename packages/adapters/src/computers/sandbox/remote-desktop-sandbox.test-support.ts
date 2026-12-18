@@ -11,7 +11,7 @@ export function fakeWorkspaceArchive(
   command: string,
   files: Map<string, { content: Uint8Array; mode: number }>,
 ): CommandResult | undefined {
-  const archive = /archive=(\/tmp\/rakazo-workspace-export-[\w-]+)/.exec(command)?.[1];
+  const archive = /archive=(\/tmp\/alexandria-workspace-export-[\w-]+)/.exec(command)?.[1];
   if (!archive) return undefined;
   const workspace = [...files]
     .filter(([path]) => path.startsWith(WORKSPACE))

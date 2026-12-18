@@ -1,14 +1,14 @@
 import { randomBytes } from "node:crypto";
-import type { PairedPhoneSession } from "@rakazo/contracts";
-import { MAX_PAIRED_DEVICE_NAME_LENGTH, PHONE_PAIRING_CODE_PATTERN } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { PairedPhoneSession } from "@alexandria/contracts";
+import { MAX_PAIRED_DEVICE_NAME_LENGTH, PHONE_PAIRING_CODE_PATTERN } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 
 /** Stored hashed (see `verification.storeIdentifier`), so the table never holds a usable code. */
 export const PHONE_PAIRING_CODE_PREFIX = "phone-pairing-";
-export const PAIRED_PHONE_USER_AGENT_PREFIX = "Rakazo Paired Phone: ";
+export const PAIRED_PHONE_USER_AGENT_PREFIX = "Alexandria Paired Phone: ";
 const REVOKED_AT_PREFIX = "phone-pairing-revoked-at:";
 
 /** Short-lived: enough to scan a QR code or paste the link, short enough to limit exposure. */
@@ -55,7 +55,7 @@ const phonePairingDisabled = () =>
   });
 
 /**
- * Authenticated, single-use, revocable phone pairing for Rakazo servers (including desktop
+ * Authenticated, single-use, revocable phone pairing for Alexandria servers (including desktop
  * `This computer` hosts). Pairing codes are hashed at rest, expire in 5 minutes, are consumed
  * atomically on exchange, require the issuing desktop session to remain active, and only issue
  * a session for the existing signed-in account.

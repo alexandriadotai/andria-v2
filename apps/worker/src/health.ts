@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { rename, unlink, writeFile } from "node:fs/promises";
-import { bestEffort, getLogger, logSinkHealth } from "@rakazo/logging";
+import { bestEffort, getLogger, logSinkHealth } from "@alexandria/logging";
 
-export const WORKER_HEALTH_FILE = "/tmp/rakazo-worker-health.json";
+export const WORKER_HEALTH_FILE = "/tmp/alexandria-worker-health.json";
 
 /** Longer than the relaunches a database blip causes, so those never count as down. */
 export const JOBS_DOWN_LIMIT_MS = 5 * 60_000;

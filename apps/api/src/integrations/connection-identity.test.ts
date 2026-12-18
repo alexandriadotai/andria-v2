@@ -1,5 +1,5 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@rakazo/adapter-kit";
-import type { Prisma } from "@rakazo/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@alexandria/adapter-kit";
+import type { Prisma } from "@alexandria/db";
 import { expect, it, vi } from "vitest";
 import { findDuplicateAccount } from "./connection-identity.js";
 

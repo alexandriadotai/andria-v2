@@ -1,8 +1,8 @@
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import type { PrismaClient } from "@alexandria/db";
+import { usableMcpServerIn } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
-import { usableMcpServerIn } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
 import { mcpToolFields } from "../integrations/mcp-tool-metadata.js";
 
 /** The same assignment policy applies to ordinary MCP calls and protocol bridges. */

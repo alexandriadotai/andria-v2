@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function fixture(envContent: string) {
-  const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-upgrade-pg-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "alexandria-upgrade-pg-"));
   temporaryDirectories.push(root);
   const envFile = path.join(root, ".env");
   const bin = path.join(root, "bin");
@@ -31,7 +31,7 @@ const args = process.argv.slice(2);
 if (args[0] === "compose" && args.includes("run")) {
   const cmd = args.at(-1) || "";
   if (cmd.includes("PG_VERSION")) {
-    console.log(["-", "16", "rakazo", "rakazo", "1000", "10000000", "none"].join("\\n"));
+    console.log(["-", "16", "alexandria", "alexandria", "1000", "10000000", "none"].join("\\n"));
   }
 } else if (args[0] === "inspect") {
   console.log("fake-volume");
@@ -67,7 +67,7 @@ if (args[0] === "compose" && args.includes("run")) {
         input: "",
         env: {
           PATH: `${bin}:${path.dirname(process.execPath)}:${process.env.PATH}`,
-          RAKAZO_DEPLOY_DIR: root,
+          ALEXANDRIA_DEPLOY_DIR: root,
           PASSWORD_FILE: passwordFile,
         },
       });

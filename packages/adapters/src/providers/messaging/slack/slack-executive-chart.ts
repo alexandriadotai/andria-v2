@@ -1,6 +1,6 @@
-import type { ReplyPresentation } from "@rakazo/contracts";
-import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@rakazo/core";
-import { compileExecutiveChartSvg } from "@rakazo/core";
+import type { ReplyPresentation } from "@alexandria/contracts";
+import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@alexandria/core";
+import { compileExecutiveChartSvg } from "@alexandria/core";
 
 function parseNumericCell(raw: string): { value: number; prefix: string; suffix: string } | null {
   const cleaned = raw.replace(/\*\*/g, "").trim();

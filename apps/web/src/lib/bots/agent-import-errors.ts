@@ -1,7 +1,7 @@
+import { agentImportErrorReason } from "@alexandria/contracts";
+import type { GrokBotExportErrorCode } from "@alexandria/core";
+import { translateRunError } from "@alexandria/i18n/run-error";
 import { t } from "@lingui/core/macro";
-import { agentImportErrorReason } from "@rakazo/contracts";
-import type { GrokBotExportErrorCode } from "@rakazo/core";
-import { translateRunError } from "@rakazo/i18n/run-error";
 
 function errorProvider(error: unknown): string {
   const data = error && typeof error === "object" && "data" in error ? error.data : undefined;
@@ -58,16 +58,18 @@ export function grokBotErrorText(code: GrokBotExportErrorCode): string {
     case "too_large":
       return t`This export is too large to import.`;
     case "newer_version":
-      return t`This export is newer than Rakazo can read. Update Rakazo and try again.`;
+      return t`This export is newer than Alexandria can read. Update Alexandria and try again.`;
   }
 }
 
-export function rakazoExportErrorText(code: GrokBotExportErrorCode): string {
-  return code === "not_export" ? t`That isn't a bot export from Rakazo.` : grokBotErrorText(code);
+export function alexandriaExportErrorText(code: GrokBotExportErrorCode): string {
+  return code === "not_export"
+    ? t`That isn't a bot export from Alexandria.`
+    : grokBotErrorText(code);
 }
 
-/** A refused Rakazo bot import, in words that fit its one block of instructions. */
-export function rakazoImportErrorText(error: unknown): string | undefined {
+/** A refused Alexandria bot import, in words that fit its one block of instructions. */
+export function alexandriaImportErrorText(error: unknown): string | undefined {
   return agentImportErrorReason(error) === "instructions_too_long"
     ? t`Its instructions are longer than a bot can have.`
     : agentImportErrorText(error);

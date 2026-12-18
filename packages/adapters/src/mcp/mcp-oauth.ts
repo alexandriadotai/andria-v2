@@ -1,5 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import type { SecretStore } from "@alexandria/adapter-kit";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import type { McpOAuthClientKind } from "@alexandria/contracts";
+import {
+  isLocalhostOrLoopbackIp,
+  mcpOAuthStatePrefix,
+  parseMcpOAuthAuthorizationParams,
+} from "@alexandria/contracts";
+import {
+  ClientError,
+  isAbortError,
+  mcpOAuthIssuerHint,
+  readBoundedResponseBytes,
+} from "@alexandria/core";
+import type { Prisma, PrismaClient } from "@alexandria/db";
+import {
+  personalOrOrganizationItemIn,
+  runAsSystem,
+  serverSecretIn,
+  serverSecretOwner,
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type {
   OAuthClientProvider,
   OAuthDiscoveryState,
@@ -19,28 +41,6 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { McpOAuthClientKind } from "@rakazo/contracts";
-import {
-  isLocalhostOrLoopbackIp,
-  mcpOAuthStatePrefix,
-  parseMcpOAuthAuthorizationParams,
-} from "@rakazo/contracts";
-import {
-  ClientError,
-  isAbortError,
-  mcpOAuthIssuerHint,
-  readBoundedResponseBytes,
-} from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import {
-  personalOrOrganizationItemIn,
-  runAsSystem,
-  serverSecretIn,
-  serverSecretOwner,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
 import { combineSignals, sanitizeConnectorError } from "../integrations/connector-safety.js";
 import { isUnreachableHost } from "../integrations/connector-source.js";
 import { advisoryLock } from "../locks/advisory-lock.js";
@@ -376,7 +376,7 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
         : registrationAuthMethod(this.material.oauth?.discoveryState);
     return {
       redirect_uris: [redirectUri],
-      client_name: "Rakazo",
+      client_name: "Alexandria",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       ...(authMethod ? { token_endpoint_auth_method: authMethod } : {}),
@@ -868,7 +868,7 @@ async function startRemoteAuthorization(
     authProvider: provider,
     fetch: provider.wrapFetch(network.fetch),
   });
-  const client = new Client({ name: "rakazo-oauth", version: "0.1.0" });
+  const client = new Client({ name: "alexandria-oauth", version: "0.1.0" });
   const signal = AbortSignal.timeout(15_000);
   try {
     await client.connect(transport, { signal, timeout: 15_000 });

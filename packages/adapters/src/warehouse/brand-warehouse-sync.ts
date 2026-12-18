@@ -1,6 +1,6 @@
-import type { DataPlaneIntegrityReport, EvalCCreativeReport } from "@rakazo/core";
-import { computeOntologyMetricSignature } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+import type { DataPlaneIntegrityReport, EvalCCreativeReport } from "@alexandria/core";
+import { computeOntologyMetricSignature } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { readBrandOntology } from "./brand-ontology-store.js";
 import type { BrandTableManifestEntry } from "./brand-warehouse.js";

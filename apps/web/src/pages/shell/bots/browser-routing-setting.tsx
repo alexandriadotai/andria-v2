@@ -1,6 +1,6 @@
+import { BrowserEgressHosts } from "@alexandria/contracts";
+import { Button, FieldError, Label, Textarea, toast } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { BrowserEgressHosts } from "@rakazo/contracts";
-import { Button, FieldError, Label, Textarea, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";

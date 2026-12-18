@@ -68,9 +68,9 @@ describe.skipIf(!databaseAvailable)("offline Slack customer-support eval", () =>
         },
       ],
     });
-    const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-customer-eval-"));
+    const dataDir = await mkdtemp(path.join(tmpdir(), "alexandria-customer-eval-"));
     try {
-      const { createApp } = await import("@rakazo/api/app");
+      const { createApp } = await import("@alexandria/api/app");
       const scenario = EVAL_CASES.find((candidate) => candidate.id === "slack-customer-update")!;
       const judge = vi.fn<EvalJudge>(async () => ({
         pass: true,

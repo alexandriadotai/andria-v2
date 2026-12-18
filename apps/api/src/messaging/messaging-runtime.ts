@@ -6,21 +6,21 @@ import type {
   MessagingSurface,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import type { MessagingDelivery, MessagingInstallations, TeamChat } from "@rakazo/adapters";
+} from "@alexandria/adapter-kit";
+import type { MessagingDelivery, MessagingInstallations, TeamChat } from "@alexandria/adapters";
 import {
   applyMessagingOutboundStatus,
   createMessagingTeamChatHistory,
   messagingAddresses,
-} from "@rakazo/adapters";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   accountDeactivated,
   provisionMessagingIdentity,
   runAsSystem,
   storedMessageBlocks,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type { Hono } from "hono";
 import { transcribeInboundVoice } from "../calls/voice.js";
 import { storeInboundAttachment } from "../content/artifacts.js";

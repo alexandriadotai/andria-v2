@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { chmod, link, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { WorkspaceExportLimits } from "@rakazo/adapter-kit";
+import type { WorkspaceExportLimits } from "@alexandria/adapter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { readWorkspaceArchive } from "../../../storage/workspace-archive.js";
 import { archiveBoatWorkspaceCommand } from "./boat-sandbox.js";
@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function workspace() {
-  const dir = await mkdtemp(path.join(tmpdir(), "rakazo-boat-archive-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "alexandria-boat-archive-"));
   temporary.push(dir);
   const home = path.join(dir, "rakazo-home");
   await mkdir(home);

@@ -3,16 +3,16 @@ import type {
   PaymentWalletCredential,
   PaymentWalletProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   PaymentWalletDisconnected,
   PaymentWalletRequestRejected,
   SecretStoreUnavailableError,
-} from "@rakazo/adapter-kit";
-import type { PaymentWalletStatus } from "@rakazo/contracts";
-import { WalletVerificationUrlSchema } from "@rakazo/contracts";
-import type { PaymentWallet, Prisma, PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import type { PaymentWalletStatus } from "@alexandria/contracts";
+import { WalletVerificationUrlSchema } from "@alexandria/contracts";
+import type { PaymentWallet, Prisma, PrismaClient } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { withRefreshLock } from "../locks/refresh-lock.js";
 import type { SecretCleanup, SecretCleanupDeps } from "../secrets/secret-cleanup.js";
@@ -308,7 +308,7 @@ export async function connectPaymentWallet(
   const provider = deps.paymentWallet;
   if (!provider) throw new Error("No payment wallet is configured");
   const start = await provider.beginConnect(
-    { clientName: "Rakazo" },
+    { clientName: "Alexandria" },
     providerContext(actor, "connect"),
   );
   const url = WalletVerificationUrlSchema.safeParse(start.verificationUrl);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DesktopMenuCommand } from "@rakazo/contracts";
+import type { DesktopMenuCommand } from "@alexandria/contracts";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -27,7 +27,7 @@ const offSettings = vi.fn();
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  window.rakazoDesktop = {
+  window.alexandriaDesktop = {
     menu: {
       onCommand: (listener: (command: DesktopMenuCommand) => void) => {
         menuListener = listener;
@@ -40,7 +40,7 @@ beforeEach(() => {
         return offSettings;
       },
     },
-  } as unknown as NonNullable<Window["rakazoDesktop"]>;
+  } as unknown as NonNullable<Window["alexandriaDesktop"]>;
   container = document.createElement("div");
   root = createRoot(container);
   act(() => root.render(<CallLayout />));
@@ -48,7 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
-  delete window.rakazoDesktop;
+  delete window.alexandriaDesktop;
   vi.clearAllMocks();
 });
 

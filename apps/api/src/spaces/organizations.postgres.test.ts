@@ -2,22 +2,21 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createRouterClient } from "@orpc/server";
 import type {
   ArtifactStore,
   ComputerRef,
   JobPublisher,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   BillingEmulator,
   ObjectAgentHomeStore,
   PrismaAgentHomeRecords,
   PrismaPushTokenStore,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient, SpaceKeyRecord, SpaceKeyStore } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient, SpaceKeyRecord, SpaceKeyStore } from "@alexandria/db";
 import {
   asSystem,
   billingAccountForOrganization,
@@ -37,7 +36,8 @@ import {
   requireMembership,
   runAsSystem,
   setOrganizationDeletionLease,
-} from "@rakazo/db";
+} from "@alexandria/db";
+import { createRouterClient } from "@orpc/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryObjectStorage } from "../../../../packages/adapters/src/storage/object-storage.test-support.js";
 import {
@@ -84,7 +84,7 @@ describePostgres("organizations (PostgreSQL)", () => {
   async function signup(): Promise<Actor> {
     const userId = `orgs-${++sequence}-${suffix}`;
     users.push(userId);
-    const email = `${userId}@rakazo.test`;
+    const email = `${userId}@alexandria.test`;
     await system.user.create({ data: { id: userId, name: userId, email, emailVerified: false } });
     const { spaceId } = await bootstrapUserSpace(system, { id: userId });
     return { userId, spaceId, email, isDeploymentOwner: false };
@@ -121,7 +121,7 @@ describePostgres("organizations (PostgreSQL)", () => {
     prisma = db.prisma;
     system = asSystem(prisma);
     installAuditEventStore(prisma);
-    root = await mkdtemp(path.join(tmpdir(), "rakazo-organizations-"));
+    root = await mkdtemp(path.join(tmpdir(), "alexandria-organizations-"));
     home = new ObjectAgentHomeStore(
       root,
       new MemoryObjectStorage(),

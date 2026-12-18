@@ -1,8 +1,8 @@
 import { EventEmitter } from "node:events";
-import { verifyPassword } from "@rakazo/auth";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { installSecurityEventStore } from "@rakazo/db";
+import { verifyPassword } from "@alexandria/auth";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { installSecurityEventStore } from "@alexandria/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PasswordResetIO } from "./account-password-reset.js";
 import { resetAccountPassword } from "./account-password-reset.js";

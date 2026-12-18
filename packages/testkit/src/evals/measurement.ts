@@ -1,4 +1,4 @@
-import type { UsageOperationKind } from "@rakazo/adapter-kit";
+import type { UsageOperationKind } from "@alexandria/adapter-kit";
 import type { openSpendLedger } from "./spend-ledger.js";
 
 /** Prices are USD per million tokens. Output includes reasoning; never price it twice. */

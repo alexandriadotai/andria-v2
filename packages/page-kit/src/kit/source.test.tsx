@@ -17,9 +17,10 @@ let posted: { type: string; id: string }[] = [];
 
 function declare(entry: Declared): string {
   const id = `s${++counter}`;
-  const sources = (globalThis as { __rakazoPageSources?: Declared }).__rakazoPageSources ?? {};
+  const sources =
+    (globalThis as { __alexandriaPageSources?: Declared }).__alexandriaPageSources ?? {};
   sources[id] = entry;
-  (globalThis as { __rakazoPageSources?: Declared }).__rakazoPageSources = sources;
+  (globalThis as { __alexandriaPageSources?: Declared }).__alexandriaPageSources = sources;
   return id;
 }
 
@@ -102,12 +103,12 @@ describe("useSource", () => {
   it("goes from snapshot to loading to live and names only the source in its request", () => {
     const id = declare(live());
     const { seen } = mount(id);
-    expect(posted).toEqual([{ type: "rakazo-page:source-fetch", id }]);
+    expect(posted).toEqual([{ type: "alexandria-page:source-fetch", id }]);
     expect(seen.now).toMatchObject({ status: "loading", updating: true, fresh: false });
     expect(seen.now?.value).toEqual({ total: 4 });
 
     answer({
-      type: "rakazo-page:source",
+      type: "alexandria-page:source",
       id,
       ok: true,
       value: { total: 9 },
@@ -133,13 +134,24 @@ describe("useSource", () => {
   it("keeps the last good value when a refresh fails and reports only a known reason", () => {
     const id = declare(live());
     const { seen } = mount(id);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1, asOf: "2026-10-31T11:59:00Z" });
+    answer({
+      type: "alexandria-page:source",
+      id,
+      ok: true,
+      value: 1,
+      asOf: "2026-10-31T11:59:00Z",
+    });
     act(() => seen.now?.refresh());
-    answer({ type: "rakazo-page:source", id, ok: false, error: "user bob@example.com token abc" });
+    answer({
+      type: "alexandria-page:source",
+      id,
+      ok: false,
+      error: "user bob@example.com token abc",
+    });
     expect(seen.now).toMatchObject({ status: "error", value: 1, fresh: true, error: "failed" });
 
     act(() => seen.now?.refresh());
-    answer({ type: "rakazo-page:source", id, ok: false, error: "rate_limited" });
+    answer({ type: "alexandria-page:source", id, ok: false, error: "rate_limited" });
     expect(seen.now?.error).toBe("rate_limited");
   });
 
@@ -150,7 +162,7 @@ describe("useSource", () => {
     act(() => seen.now?.refresh());
     act(() => seen.now?.refresh());
     expect(posted).toHaveLength(1);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     act(() => seen.now?.refresh());
     expect(posted).toHaveLength(2);
   });
@@ -160,7 +172,7 @@ describe("useSource", () => {
     const interval = vi.spyOn(globalThis, "setInterval");
     const id = declare(live({ refreshSeconds: 30 }));
     mount(id);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     advance(24 * 60 * 60_000);
     expect(posted).toHaveLength(1);
     expect(timeout).not.toHaveBeenCalled();
@@ -170,9 +182,9 @@ describe("useSource", () => {
   it("takes a reading the host pushes when the server signals, without having asked", () => {
     const id = declare(live({ refreshSeconds: 30 }));
     const { seen } = mount(id);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     answer({
-      type: "rakazo-page:source",
+      type: "alexandria-page:source",
       id,
       ok: true,
       value: 2,
@@ -180,14 +192,14 @@ describe("useSource", () => {
     });
     expect(posted).toHaveLength(1);
     expect(seen.now).toMatchObject({ status: "live", value: 2, asOf: "2026-10-31T12:01:00Z" });
-    answer({ type: "rakazo-page:source", id, ok: false, error: "rate_limited" });
+    answer({ type: "alexandria-page:source", id, ok: false, error: "rate_limited" });
     expect(seen.now).toMatchObject({ status: "error", value: 2, error: "rate_limited" });
   });
 
   it("catches up when the page shows again only if a reading is due", () => {
     const id = declare(live({ refreshSeconds: 30 }));
     mount(id);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     setHidden(true);
     advance(10_000);
     setHidden(false);
@@ -214,10 +226,10 @@ describe("useSource", () => {
     const { seen } = mount(id);
     const frame = document.createElement("iframe");
     document.body.append(frame);
-    answer({ type: "rakazo-page:source", id, ok: true, value: "forged" }, frame.contentWindow);
-    answer({ type: "rakazo-page:source", id: other, ok: true, value: "elsewhere" });
+    answer({ type: "alexandria-page:source", id, ok: true, value: "forged" }, frame.contentWindow);
+    answer({ type: "alexandria-page:source", id: other, ok: true, value: "elsewhere" });
     expect(seen.now).toMatchObject({ status: "loading", value: { total: 4 } });
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     expect(seen.now?.value).toBe(1);
     frame.remove();
   });
@@ -225,7 +237,7 @@ describe("useSource", () => {
   it("stops listening on unmount", () => {
     const id = declare(live({ refreshSeconds: 30 }));
     const { unmount } = mount(id);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     const removedDocument = vi.spyOn(document, "removeEventListener");
     const removedWindow = vi.spyOn(window, "removeEventListener");
     unmount();
@@ -240,7 +252,7 @@ describe("useSource", () => {
     const removedWindow = vi.spyOn(window, "removeEventListener");
     mount(id).unmount();
     expect(removedWindow).not.toHaveBeenCalledWith("message", expect.any(Function));
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     expect(removedWindow).toHaveBeenCalledWith("message", expect.any(Function));
     const { seen } = mount(id);
     expect(posted).toHaveLength(1);
@@ -257,7 +269,7 @@ describe("useSource", () => {
     expect(seen.now).toMatchObject({ status: "loading", fresh: false, updating: true });
     act(() => seen.now?.refresh());
     expect(posted).toHaveLength(1);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     expect(seen.now).toMatchObject({ status: "live", fresh: true, updating: false, value: 1 });
     act(() => seen.now?.refresh());
     expect(posted).toHaveLength(2);
@@ -266,10 +278,10 @@ describe("useSource", () => {
   it("does not stay updating when it unmounts during a refresh", () => {
     const id = declare(live());
     const first = mount(id);
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 1 });
     act(() => first.seen.now?.refresh());
     first.unmount();
-    answer({ type: "rakazo-page:source", id, ok: true, value: 2 });
+    answer({ type: "alexandria-page:source", id, ok: true, value: 2 });
     const { seen } = mount(id);
     expect(posted).toHaveLength(2);
     expect(seen.now).toMatchObject({ status: "live", fresh: true, updating: false, value: 2 });
@@ -296,7 +308,13 @@ describe("SourceStamp with a source record", () => {
     const { seen } = mount(id);
     expect(stampText(seen.now).textContent).toContain("Updating…");
 
-    answer({ type: "rakazo-page:source", id, ok: true, value: 1, asOf: "2026-10-31T11:58:00Z" });
+    answer({
+      type: "alexandria-page:source",
+      id,
+      ok: true,
+      value: 1,
+      asOf: "2026-10-31T11:58:00Z",
+    });
     const stamp = stampText(seen.now);
     expect(stamp.textContent).toContain("Updated 2 minutes ago");
 
@@ -305,14 +323,14 @@ describe("SourceStamp with a source record", () => {
     act(() => refresh?.click());
     expect(posted).toHaveLength(2);
 
-    answer({ type: "rakazo-page:source", id, ok: false, error: "failed" });
+    answer({ type: "alexandria-page:source", id, ok: false, error: "failed" });
     expect(stampText(seen.now).textContent).toContain("Refresh failed, showing last value");
   });
 
   it("says why a viewer has no live value without any account detail", () => {
     const id = declare(live());
     const { seen } = mount(id);
-    answer({ type: "rakazo-page:source", id, ok: false, error: "not_connected" });
+    answer({ type: "alexandria-page:source", id, ok: false, error: "not_connected" });
     const text = stampText(seen.now).textContent ?? "";
     expect(text).toContain("Connect the app to see live data");
   });

@@ -1,4 +1,3 @@
-import { t } from "@lingui/core/macro";
 import type {
   Routine,
   RoutineEventFilters,
@@ -6,7 +5,7 @@ import type {
   RoutineEventWhere,
   RoutineWatch,
   RoutineWatchInput,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   McpRoutineEventSchema,
   RESTOCK_VARIANT_MAX,
@@ -15,15 +14,16 @@ import {
   ROUTINE_WATCH_DEFAULT_MINUTES,
   RoutineWatchSchema,
   routineEventTriggers,
-} from "@rakazo/contracts";
-import type { RoutineDraft } from "@rakazo/core";
+} from "@alexandria/contracts";
+import type { RoutineDraft } from "@alexandria/core";
 import {
   draftFromRoutine,
   emptyRoutineDraft,
   routineEventTriggered,
   routineNeedsOneShotArm,
-} from "@rakazo/core";
-import { buildRoutineEventFilters } from "@rakazo/core/routine-presets";
+} from "@alexandria/core";
+import { buildRoutineEventFilters } from "@alexandria/core/routine-presets";
+import { t } from "@lingui/core/macro";
 import { modelOptionKey } from "../models/model-catalog";
 
 /** Core's `ROUTINE_DEFAULT_NAME` and `ROUTINE_DEFAULT_PROMPT`, translated. */

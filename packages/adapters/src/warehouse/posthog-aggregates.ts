@@ -1,5 +1,5 @@
-import type { MultiConnectorBrandOntology, RevenueProperties } from "@rakazo/core";
-import { validateRevenueProperties } from "@rakazo/core";
+import type { MultiConnectorBrandOntology, RevenueProperties } from "@alexandria/core";
+import { validateRevenueProperties } from "@alexandria/core";
 import type { AnalyticsQuery } from "./observed-revenue.js";
 import { landingPage, observedRevenue, readAggregatePages } from "./observed-revenue.js";
 

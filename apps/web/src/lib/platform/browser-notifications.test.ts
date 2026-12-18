@@ -1,6 +1,6 @@
-import { TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+import { TAKEOVER_COMPUTER_PENDING_STATE } from "@alexandria/core";
+import type { Deferred } from "@alexandria/core/test-async";
+import { deferred } from "@alexandria/core/test-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../locale/i18n.js";
 import type {

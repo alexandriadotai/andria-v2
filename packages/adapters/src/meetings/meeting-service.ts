@@ -6,19 +6,19 @@ import type {
   MeetingJoinRequest,
   MeetingObservation,
   MeetingProvider,
-} from "@rakazo/adapter-kit";
-import { MeetingJoinRejected } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import { MeetingJoinRejected } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
 import {
   hasLeftMeeting,
   MEETING_LEFT_STATUSES,
   MeetingPlatformSchema,
   MeetingStatusSchema,
-} from "@rakazo/contracts";
-import { ClientError, deadlineSignal } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { ClientError, deadlineSignal } from "@alexandria/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
+import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { parseMeetingUrl } from "./meeting-link.js";
 import {
   meetingTranscriptArtifact,
@@ -903,5 +903,5 @@ export async function keepDeletedBotMeetingsCounted(
 
 /** The name the bot shows in a call, so its own seat can be told apart from the people in it. */
 function meetingBotName(name: string) {
-  return `${name.slice(0, 88)} · Rakazo`;
+  return `${name.slice(0, 88)} · Alexandria`;
 }

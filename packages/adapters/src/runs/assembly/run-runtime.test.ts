@@ -1,5 +1,5 @@
-import { phoneCallSettings, uploadSizeFromEnv } from "@rakazo/core";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
+import { phoneCallSettings, uploadSizeFromEnv } from "@alexandria/core";
+import { resolveEncryptionKey } from "@alexandria/core/node/secrets-guard";
 import { describe, expect, it } from "vitest";
 import { mcpStdioOptionsFromEnv } from "../../mcp/mcp-connector.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";
@@ -49,7 +49,7 @@ describe("runRuntimeEnvFromProcess", () => {
     { NODE_ENV: "test" },
     {
       NODE_ENV: "test",
-      DATA_DIR: "/var/rakazo",
+      DATA_DIR: "/var/alexandria",
       ENCRYPTION_KEY: "offline-encryption-key-at-least-32-chars",
       COMPOSIO_API_KEY: " composio-key ",
       CURSOR_API_KEY: " cursor-key ",

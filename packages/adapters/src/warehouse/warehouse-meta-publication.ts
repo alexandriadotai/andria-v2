@@ -1,4 +1,4 @@
-import type { CreativeAssetInput, CreativeEnrichmentRecord } from "@rakazo/core";
+import type { CreativeAssetInput, CreativeEnrichmentRecord } from "@alexandria/core";
 import {
   computeCreativeAssetKey,
   computeOntologyMetricSignature,
@@ -10,8 +10,8 @@ import {
   isCatchAllConversionBucket,
   resolveCreativeDeliveryIdentity,
   selectUnenrichedUniqueAssets,
-} from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { saveCanonicalAngles, submitOntologyProposal } from "./brand-ontology-store.js";
 import type { BrandTableManifestEntry } from "./brand-warehouse.js";

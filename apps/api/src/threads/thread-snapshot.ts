@@ -1,13 +1,18 @@
-import type { ThreadSnapshot } from "@rakazo/contracts";
+import type { ThreadSnapshot } from "@alexandria/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
   BACKGROUND_RUN_TRIGGERS,
   projectMessages,
   runFailureError,
-} from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { botRunStatuses, isPrivateBot, memberComputerScopeKey, spaceIsShared } from "@rakazo/db";
+} from "@alexandria/core";
+import type { Prisma, PrismaClient } from "@alexandria/db";
+import {
+  botRunStatuses,
+  isPrivateBot,
+  memberComputerScopeKey,
+  spaceIsShared,
+} from "@alexandria/db";
 import { resolveComputerWork, toComputerStatus } from "../computers/computer-status.js";
 import { THREAD_INITIAL_PAGE_SIZE } from "../routes/shared.js";
 import { loadMessagePage } from "./thread-message-pages.js";

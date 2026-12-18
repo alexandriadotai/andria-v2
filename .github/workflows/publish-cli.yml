@@ -26,14 +26,14 @@ jobs:
           node-version: 24
           check-latest: true
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --filter '@rakazo/cli...' --filter rakazo
-      - run: pnpm --filter @rakazo/cli test
-      - run: pnpm --filter @rakazo/cli build
+      - run: pnpm install --frozen-lockfile --filter '@alexandria/cli...' --filter alexandria
+      - run: pnpm --filter @alexandria/cli test
+      - run: pnpm --filter @alexandria/cli build
       - run: npm pack ./apps/cli/dist --pack-destination "$RUNNER_TEMP"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cli
-          path: ${{ runner.temp }}/rakazo-cli-*.tgz
+          path: ${{ runner.temp }}/alexandria-cli-*.tgz
           if-no-files-found: error
 
   publish:
@@ -51,4 +51,4 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: cli
-      - run: npm publish ./rakazo-cli-*.tgz --registry https://registry.npmjs.org
+      - run: npm publish ./alexandria-cli-*.tgz --registry https://registry.npmjs.org

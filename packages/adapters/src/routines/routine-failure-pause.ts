@@ -1,7 +1,7 @@
-import { isServerRunError, normalizeRunError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { isPrivateBot } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { isServerRunError, normalizeRunError } from "@alexandria/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
+import { isPrivateBot } from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { DEFAULT_SPACE_EVENT_RULES, processSpaceEvent } from "../engine/event-reducer.js";
 import type { RoutineRunRef } from "./routine-backoff.js";
 import { routineHomeThreadId } from "./routine-thread.js";

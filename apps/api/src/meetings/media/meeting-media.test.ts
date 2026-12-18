@@ -1,10 +1,10 @@
-import type { AgentRunRequest, AgentRuntime, VoiceProvider } from "@rakazo/adapter-kit";
-import { ModelAccountError, VoiceAccountError } from "@rakazo/adapter-kit";
-import { NoVoiceConfigured, UnavailableModelForAuthError } from "@rakazo/adapters";
-import { MEETING_MEDIA_PATH } from "@rakazo/adapters/meeting-media";
-import { MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunRequest, AgentRuntime, VoiceProvider } from "@alexandria/adapter-kit";
+import { ModelAccountError, VoiceAccountError } from "@alexandria/adapter-kit";
+import { NoVoiceConfigured, UnavailableModelForAuthError } from "@alexandria/adapters";
+import { MEETING_MEDIA_PATH } from "@alexandria/adapters/meeting-media";
+import { MISSING_MODEL_RUN_ERROR } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "../../calls/voice.js";
@@ -33,12 +33,12 @@ vi.mock("../../voice/deployment-consent.js", () => ({ hasDeploymentVoiceConsent:
 vi.mock("../../voice/credential-consent.js", () => ({
   hasCredentialVoiceConsent: vi.fn(),
 }));
-vi.mock("@rakazo/adapters", () => ({
+vi.mock("@alexandria/adapters", () => ({
   NoVoiceConfigured: class extends Error {},
   UnavailableModelForAuthError: class extends Error {},
   isRetiredModelCredentialError: () => false,
 }));
-vi.mock("@rakazo/db", () => ({
+vi.mock("@alexandria/db", () => ({
   LeaseHeldError: class extends Error {},
   recordUsage: vi.fn(),
   runAsTenant: (_scope: unknown, work: () => unknown) => work(),
@@ -85,7 +85,7 @@ function fixture(modelText: string) {
     runtime,
     resolveModel,
     signingSecret: "emulator-secret",
-    publicOrigin: "https://rakazo.example.test",
+    publicOrigin: "https://alexandria.example.test",
     voiceReady: async () => true,
     loadSession: async () => ({
       actor,

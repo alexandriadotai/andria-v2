@@ -11,14 +11,14 @@ import type {
   StreamedPortableFile,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import { WorkspaceTooLargeError } from "@rakazo/adapter-kit";
-import type { ComputerMode } from "@rakazo/contracts";
-import { browserProfilePathForScreen } from "@rakazo/core/node/desktop-runtime";
-import { parseScreenLeaseId } from "@rakazo/core/node/screen-lease";
-import type { PrismaClient } from "@rakazo/db";
-import { assertLeaseHeld, LeaseHeldError, withLease } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { WorkspaceTooLargeError } from "@alexandria/adapter-kit";
+import type { ComputerMode } from "@alexandria/contracts";
+import { browserProfilePathForScreen } from "@alexandria/core/node/desktop-runtime";
+import { parseScreenLeaseId } from "@alexandria/core/node/screen-lease";
+import type { PrismaClient } from "@alexandria/db";
+import { assertLeaseHeld, LeaseHeldError, withLease } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { createStagingDirectory, LocalAgentHomeStore } from "../storage/home.js";
 import { ObjectAgentHomeStore } from "../storage/home-object-store.js";
 import { RemoteDiskAgentHomeStore } from "../storage/home-remote-disk.js";

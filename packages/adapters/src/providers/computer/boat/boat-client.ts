@@ -1,7 +1,7 @@
+import { SandboxRateLimitError } from "@alexandria/adapter-kit";
+import { abortableDelay, deadlineSignal, withAbort } from "@alexandria/core";
+import { getLogger } from "@alexandria/logging";
 import type { BoatApi } from "@boatdev/sdk";
-import { SandboxRateLimitError } from "@rakazo/adapter-kit";
-import { abortableDelay, deadlineSignal, withAbort } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
 import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.js";
 import { createPublicOnlyFetch } from "../../../web/web-ssrf.js";
 import type { BoatSecret } from "./boat-errors.js";

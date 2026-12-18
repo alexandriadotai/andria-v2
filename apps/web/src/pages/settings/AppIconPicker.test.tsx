@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RakazoDesktop } from "../../lib/platform/desktop";
+import type { AlexandriaDesktop } from "../../lib/platform/desktop";
 import { createQueryRoot } from "../../lib/query/query-root.test-support";
 
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock("@rakazo/ui-web", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@rakazo/ui-web")>()),
+vi.mock("@alexandria/ui-web", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@alexandria/ui-web")>()),
   toast: { error: toastError },
 }));
-vi.mock("@rakazo/i18n/app-icon", () => ({ appIconLabel: (icon: string) => icon }));
+vi.mock("@alexandria/i18n/app-icon", () => ({ appIconLabel: (icon: string) => icon }));
 vi.mock("../../lib/query/rpc", () => ({
   rpc: {},
   rpcForSpace: () => ({}),
@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  delete window.rakazoDesktop;
+  delete window.alexandriaDesktop;
   vi.unstubAllGlobals();
 });
 
@@ -41,9 +41,9 @@ function pressed() {
 
 it("goes back to the current icon when the desktop app refuses the change", async () => {
   const set = vi.fn(async () => false);
-  window.rakazoDesktop = {
+  window.alexandriaDesktop = {
     appIcon: { get: async () => "default", set },
-  } as unknown as RakazoDesktop;
+  } as unknown as AlexandriaDesktop;
   await act(async () => root.render(<AppIconPicker />));
   await vi.waitFor(() => expect(pressed()).toBe("default"));
 

@@ -1,14 +1,13 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   Bot,
   MailFolderView,
   MailLabelDto,
   MailMailboxDto,
   MailThreadSummaryDto,
-} from "@rakazo/contracts";
-import { MAIL_FOLDERS } from "@rakazo/contracts";
-import { followStream } from "@rakazo/core";
-import { writeSaved } from "@rakazo/core/query";
+} from "@alexandria/contracts";
+import { MAIL_FOLDERS } from "@alexandria/contracts";
+import { followStream } from "@alexandria/core";
+import { writeSaved } from "@alexandria/core/query";
 import {
   Button,
   buttonVariants,
@@ -33,7 +32,8 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -68,8 +68,8 @@ import type { MailLayoutMode } from "./mail/MailThreadList";
 import { MailThreadList } from "./mail/MailThreadList";
 import { ComposeMailDialog, ThreadViewer } from "./mail/MailViewers";
 
-const MAIL_LAYOUT_STORAGE_KEY = "rakazo:mail:layout";
-const MAIL_SIDEBAR_STORAGE_KEY = "rakazo:mail:sidebar-collapsed";
+const MAIL_LAYOUT_STORAGE_KEY = "alexandria:mail:layout";
+const MAIL_SIDEBAR_STORAGE_KEY = "alexandria:mail:sidebar-collapsed";
 
 function readStoredLayout(): MailLayoutMode {
   try {

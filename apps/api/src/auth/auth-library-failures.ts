@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { databaseOutage } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import { databaseOutage } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import {
   DATABASE_RETRY_AFTER_SECONDS,
   failedOnDatabaseOutage,

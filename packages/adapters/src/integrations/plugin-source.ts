@@ -1,4 +1,4 @@
-import { isTimeoutError } from "@rakazo/core";
+import { isTimeoutError } from "@alexandria/core";
 import type { PluginSourceRef } from "./plugin-connectors.js";
 
 function hasControlCharacters(value: string): boolean {

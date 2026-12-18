@@ -1,6 +1,6 @@
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import { getLogger } from "@alexandria/logging";
 import { validateFileSize, WhatsAppApiError } from "@chat-adapter/whatsapp";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import { getLogger } from "@rakazo/logging";
 import { SendblueAdapter } from "chat-adapter-sendblue";
 import { describe, expect, it, vi } from "vitest";
 import { Domain } from "../providers/messaging/lark/thread-id.js";

@@ -1,12 +1,12 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   AgentSkillCatalogEntry,
   Bot,
   Group,
   ThreadMessage,
   ThreadSnapshot,
-} from "@rakazo/contracts";
-import { chatThreadKey, messageAuthorName, shownBotThreadId } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { chatThreadKey, messageAuthorName, shownBotThreadId } from "@alexandria/core";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComponentProps } from "react";
 import { useEffect } from "react";
 import { forwardComposerOffers } from "../../../lib/composer/composer-draft";

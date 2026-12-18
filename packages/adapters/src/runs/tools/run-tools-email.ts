@@ -3,10 +3,10 @@ import {
   BOT_EMAIL_NAME_TAKEN,
   BotEmailNameSchema,
   BotEmailRecipientSchema,
-} from "@rakazo/contracts";
-import { attachmentComputerPath, redactSecrets } from "@rakazo/core";
-import { claimBotEmailName, storedEmailAttachments } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/contracts";
+import { attachmentComputerPath, redactSecrets } from "@alexandria/core";
+import { claimBotEmailName, storedEmailAttachments } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { z } from "zod";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import {

@@ -1,4 +1,4 @@
-import type { Prisma } from "@rakazo/db";
+import type { Prisma } from "@alexandria/db";
 /** One conversation's queue: a person's direct messages, or one provider thread. */
 export type OutboundLane = { identityId: string } | { identityId: null; threadId: string };
 
@@ -43,7 +43,7 @@ export function connectInvitePair(
   return { requesterBotId: match[1]!, targetBotId: match[2]! };
 }
 
-/** Outbox keys for unsolicited DMs that reply-only platforms keep inside Rakazo. */
+/** Outbox keys for unsolicited DMs that reply-only platforms keep inside Alexandria. */
 export function isUnsolicitedDirectKey(idempotencyKey: string): boolean {
   return (
     idempotencyKey.startsWith("connect:") ||

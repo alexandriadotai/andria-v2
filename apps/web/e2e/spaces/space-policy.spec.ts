@@ -4,10 +4,10 @@ import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/h
 test("a Space owner limits what members can do from the Space's settings", async ({
   page,
 }, testInfo) => {
-  await signup(page, `policy-owner-${Date.now()}@rakazo.test`, "password12", "Ada Owner");
+  await signup(page, `policy-owner-${Date.now()}@alexandria.test`, "password12", "Ada Owner");
   await completeOnboarding(page);
   const team = await rpc<{ id: string }>(page, "spaces/create", { name: "Team" });
-  const inTeam = { "x-rakazo-space-id": team.id };
+  const inTeam = { "x-alexandria-space-id": team.id };
   const policy = async (path: string, json?: unknown) =>
     page.request
       .post(`/rpc/spacePolicy/${path}`, { headers: inTeam, data: { json } })

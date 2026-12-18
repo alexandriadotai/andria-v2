@@ -1,13 +1,13 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { JobPublisher } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
 import {
   botMessageHopExhausted,
   buildBotMessageWakePrompt,
   clampBotMessage,
   nextBotMessageHop,
   sanitizeMessagingLabel,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
@@ -18,7 +18,7 @@ import {
   runAsSystem,
   sharedBotMessagingIdentity,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { currentBotMessageHop } from "../messaging/bot-messages.js";
 import type { MessagingDelivery } from "../messaging/messaging-delivery.js";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
@@ -167,7 +167,7 @@ async function requestConnection(
         }
       }
       // Fresh approval cycle: the old invite row would swallow the new request.
-      // Reply-only channels keep the approval prompt inside Rakazo.
+      // Reply-only channels keep the approval prompt inside Alexandria.
       if (sendInviteDm) {
         await delivery.recordIn(
           tx,

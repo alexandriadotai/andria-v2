@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { createMemoryState } from "@chat-adapter/state-memory";
 import type {
   AdapterContext,
   AdapterDescriptor,
@@ -14,11 +13,12 @@ import type {
   MessagingSendRequest,
   MessagingSendResult,
   MessagingSurface,
-} from "@rakazo/adapter-kit";
-import { trimEndChars } from "@rakazo/contracts";
-import { deadlineSignal, MAX_RETRY_AFTER_MS, withAbort } from "@rakazo/core";
-import { recordThreadQuestion } from "@rakazo/core/visual-thread-state";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { trimEndChars } from "@alexandria/contracts";
+import { deadlineSignal, MAX_RETRY_AFTER_MS, withAbort } from "@alexandria/core";
+import { recordThreadQuestion } from "@alexandria/core/visual-thread-state";
+import { bestEffort, getLogger } from "@alexandria/logging";
+import { createMemoryState } from "@chat-adapter/state-memory";
 import type { Adapter, Attachment, Message, PostableMarkdown, Thread } from "chat";
 import { Chat, isLinkNode, parseMarkdown, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";
@@ -62,7 +62,7 @@ export interface MessagingPlatform extends MessagingPlatformDescriptor {
   /**
    * The adapter's own thread-id prefix when it differs from `provider`, so
    * one adapter type can mount more than once (one Telegram bot per space:
-   * "telegram-work"). Rakazo only ever sees `provider`-prefixed thread ids;
+   * "telegram-work"). Alexandria only ever sees `provider`-prefixed thread ids;
    * the adapter keeps its native ones. Defaults to `provider`.
    */
   adapterName?: string;
@@ -151,7 +151,7 @@ export interface MessagingPlatform extends MessagingPlatformDescriptor {
    */
   acceptsGroup?: (raw: unknown) => boolean;
   /**
-   * Rewrites the adapter's native thread id for Rakazo thread identity when
+   * Rewrites the adapter's native thread id for Alexandria thread identity when
    * the SDK's granularity differs from the platform's conversations: Telegram
    * marks a non-forum reply with the reply root as its message thread id,
    * which is still the group's own conversation.
@@ -210,7 +210,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       }
       const adapterName = platform.adapterName ?? platform.provider;
       const chat = new Chat({
-        userName: options.userName ?? "rakazo",
+        userName: options.userName ?? "alexandria",
         adapters: { [adapterName]: platform.adapter },
         state: createMemoryState(),
         // The SDK default ("drop") takes a per-conversation lock and discards
@@ -878,7 +878,7 @@ export function providerOfThreadId(threadId: string): string {
   return threadId.split(":", 1)[0]?.split("~", 1)[0] ?? "";
 }
 
-/** Rakazo thread id → the id the platform's adapter and Chat instance expect. */
+/** Alexandria thread id → the id the platform's adapter and Chat instance expect. */
 function toAdapterThreadId(mounted: MountedPlatform, threadId: string): string {
   const { provider } = mounted.platform;
   if (mounted.adapterName === provider) return threadId;

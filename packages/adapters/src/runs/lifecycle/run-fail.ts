@@ -5,7 +5,7 @@ import {
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   BACKGROUND_HELPER_TRIGGER,
   containsSecret,
@@ -15,10 +15,10 @@ import {
   parseModelFallbackFailure,
   redactSecrets,
   userRunError,
-} from "@rakazo/core";
-import { isDatabaseUnavailable, retryWhileDatabaseUnavailable } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
-import { sanitizedError } from "@rakazo/logging/monitoring";
+} from "@alexandria/core";
+import { isDatabaseUnavailable, retryWhileDatabaseUnavailable } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
+import { sanitizedError } from "@alexandria/logging/monitoring";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import {
   backOffRoutineAfterAccountError,

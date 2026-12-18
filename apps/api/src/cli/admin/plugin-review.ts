@@ -1,7 +1,7 @@
+import { fetchGitHubRepo } from "@alexandria/adapters";
+import type { PluginSubmissionReview } from "@alexandria/contracts";
+import { PluginSubmissionReviewSchema } from "@alexandria/contracts";
 import { ORPCError } from "@orpc/server";
-import { fetchGitHubRepo } from "@rakazo/adapters";
-import type { PluginSubmissionReview } from "@rakazo/contracts";
-import { PluginSubmissionReviewSchema } from "@rakazo/contracts";
 import { configuredEmailProvider } from "../../email/email.js";
 import {
   refreshApprovedPluginActions,

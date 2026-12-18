@@ -1,6 +1,6 @@
-# Run Rakazo as separate services
+# Run Alexandria as separate services
 
-Run each part of Rakazo as its own process, with a PostgreSQL server, file storage and secrets that
+Run each part of Alexandria as its own process, with a PostgreSQL server, file storage and secrets that
 you provide. Nothing here depends on one machine or one cloud: any platform that runs containers
 and can start a one-off job will do.
 
@@ -11,7 +11,7 @@ inside the cluster, see [Kubernetes / k3s installation](./self-host-kubernetes.m
 
 ## What you run
 
-One image, `ghcr.io/elie222/rakazo/app`, holds all the code
+One image, `ghcr.io/anvil-studios-mvp/andria-v2/app`, holds all the code
 ([published images and tags](./self-host-upgrading.md#published-images-and-tags)). Each part starts
 it with a different command.
 
@@ -32,10 +32,10 @@ migrate, bootstrap: one-off jobs
 | bootstrap | `/app/apps/api`     | `node dist/cli/bootstrap-owner.js`                          | none | runs once, last  |
 
 Web is the only public entry point. Keep API, web and screen paths on one HTTPS origin: set
-`BETTER_AUTH_URL`, `WEB_ORIGIN`, `API_URL` and `RAKAZO_HOST` to the name people type, and give web
+`BETTER_AUTH_URL`, `WEB_ORIGIN`, `API_URL` and `ALEXANDRIA_HOST` to the name people type, and give web
 `API_PROXY_TARGET`, the address of the api. Sign-in is refused with `Invalid origin` from any other
 name, and web refuses a host it does not know. To accept more names, list them in
-`RAKAZO_ALLOWED_HOSTS` (web) and `RAKAZO_EXTRA_AUTH_ORIGINS` (api), comma-separated. The edge must
+`ALEXANDRIA_ALLOWED_HOSTS` (web) and `ALEXANDRIA_EXTRA_AUTH_ORIGINS` (api), comma-separated. The edge must
 pass WebSocket upgrades and the Host header, and must not inject scripts: the content security
 policy allows only the page's own origin, so a tag manager or similar injection is blocked and can
 stop the page loading. See
@@ -43,14 +43,14 @@ stop the page loading. See
 
 ## What you provide
 
-| You provide   | It must                                                                                                                                    | Read more                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| PostgreSQL    | be version 16 or newer, accept direct connections (no transaction-mode pooler such as PgBouncer) and hold a database of its own for Rakazo | [database](#database), [connections](./self-host-configuration.md#database-connections) |
-| File storage  | be an S3-compatible bucket or an Azure Blob container, set from the first start, so `DATA_DIR` is only scratch space                       | [bot homes in object storage](./self-host-storage.md#bot-homes-in-object-storage)       |
-| Secrets       | reach each process as environment variables, from whatever store you use                                                                   | [secrets](#secrets)                                                                     |
-| Bot computers | come from a provider that needs no Docker socket on your hosts, such as E2B                                                                | [computer providers](./self-host-sandbox-providers.md)                                  |
-| A model key   | be set for the api and worker                                                                                                              | [models](./self-host-models.md)                                                         |
-| HTTPS edge    | end TLS and forward to web as described above                                                                                              | [production deployment](./self-host-production.md)                                      |
+| You provide   | It must                                                                                                                                        | Read more                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| PostgreSQL    | be version 16 or newer, accept direct connections (no transaction-mode pooler such as PgBouncer) and hold a database of its own for Alexandria | [database](#database), [connections](./self-host-configuration.md#database-connections) |
+| File storage  | be an S3-compatible bucket or an Azure Blob container, set from the first start, so `DATA_DIR` is only scratch space                           | [bot homes in object storage](./self-host-storage.md#bot-homes-in-object-storage)       |
+| Secrets       | reach each process as environment variables, from whatever store you use                                                                       | [secrets](#secrets)                                                                     |
+| Bot computers | come from a provider that needs no Docker socket on your hosts, such as E2B                                                                    | [computer providers](./self-host-sandbox-providers.md)                                  |
+| A model key   | be set for the api and worker                                                                                                                  | [models](./self-host-models.md)                                                         |
+| HTTPS edge    | end TLS and forward to web as described above                                                                                                  | [production deployment](./self-host-production.md)                                      |
 
 Every process needs to reach PostgreSQL. The api and worker also need the file storage and, for
 computers, the provider's address.
@@ -83,14 +83,14 @@ parts run in separate containers:
 
 ## Database
 
-Create a database for Rakazo on your server, owned by a login that can create roles. That login is
+Create a database for Alexandria on your server, owned by a login that can create roles. That login is
 the owner: its URL is `DATABASE_MIGRATION_URL` and only the migrate job receives it. As the server
 admin:
 
 ```sql
-CREATE ROLE rakazo_owner LOGIN PASSWORD '<password>' CREATEROLE NOSUPERUSER;
-GRANT rakazo_owner TO CURRENT_USER;   -- managed servers: the admin must belong to the owner first
-CREATE DATABASE rakazo OWNER rakazo_owner ENCODING 'UTF8' TEMPLATE template0;
+CREATE ROLE alexandria_owner LOGIN PASSWORD '<password>' CREATEROLE NOSUPERUSER;
+GRANT alexandria_owner TO CURRENT_USER;   -- managed servers: the admin must belong to the owner first
+CREATE DATABASE alexandria OWNER alexandria_owner ENCODING 'UTF8' TEMPLATE template0;
 ```
 
 Run `CREATE DATABASE` on its own, outside a transaction. Then connect to the new database and give
@@ -98,17 +98,17 @@ the owner the `public` schema. On managed servers it is not owned by the databas
 migrate job fails with `permission denied for schema public` without this:
 
 ```sql
-ALTER SCHEMA public OWNER TO rakazo_owner;
+ALTER SCHEMA public OWNER TO alexandria_owner;
 ```
 
 The runtime login is the one named in `DATABASE_URL`. Pick its name and a hexadecimal password
 (they go into a URL and need no escaping). The migrate job creates the group role `rakazo_app`, the
-runtime login and its grants, or updates its password. Rakazo needs no extensions. Managed servers
+runtime login and its grants, or updates its password. Alexandria needs no extensions. Managed servers
 usually require TLS: add `?sslmode=require` to both URLs.
 
 ```text
-DATABASE_MIGRATION_URL=postgres://<owner>:<password>@<host>:5432/rakazo
-DATABASE_URL=postgres://<runtime login>:<password>@<host>:5432/rakazo
+DATABASE_MIGRATION_URL=postgres://<owner>:<password>@<host>:5432/alexandria
+DATABASE_URL=postgres://<runtime login>:<password>@<host>:5432/alexandria
 ```
 
 If the owner cannot create roles, create them first and the job uses them as they are:
@@ -119,7 +119,7 @@ CREATE ROLE <runtime login> LOGIN PASSWORD '<password>' NOBYPASSRLS;
 GRANT rakazo_app TO <runtime login>;
 ```
 
-A database for Rakazo may share a server with other applications' databases. Two Rakazo databases on
+A database for Alexandria may share a server with other applications' databases. Two Alexandria databases on
 one server need different runtime login names, because the job rewrites the password of the login it
 is given. Roles belong to the server, so a runtime login of one installation can reach the other's
 database where its policies allow: do not share a server between installations that must stay apart.
@@ -187,7 +187,7 @@ because delivery is at least once (see [run execution](./run-execution.md)).
 
 A migration must work with the release that is still running, and one that drops a column is held
 back one release (`-- deferred`). On a database that has data, tell the migrate job which migrations
-the running release has: set `RAKAZO_DEPLOYED_MIGRATIONS` to that release's migration folder names,
+the running release has: set `ALEXANDRIA_DEPLOYED_MIGRATIONS` to that release's migration folder names,
 joined with commas (about 14,000 characters for 370 migrations, which Azure accepts as an
 environment variable). It is empty on the first install.
 

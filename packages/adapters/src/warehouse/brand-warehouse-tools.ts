@@ -1,5 +1,5 @@
-import { MEMORY_INDEX_PATH } from "@rakazo/contracts";
-import { isSpaceOwner } from "@rakazo/db";
+import { MEMORY_INDEX_PATH } from "@alexandria/contracts";
+import { isSpaceOwner } from "@alexandria/db";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";
 import { saveCreativeGold, saveGovernedMetricDefinition } from "./brand-ontology-store.js";

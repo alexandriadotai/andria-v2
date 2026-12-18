@@ -6,11 +6,11 @@ import type {
   JobPublisher,
   NotificationMessage,
   NotificationProvider,
-} from "@rakazo/adapter-kit";
-import { pushReceiptJob } from "@rakazo/adapter-kit";
-import { chatAlertNeedsAttention } from "@rakazo/contracts";
-import { ResponseTooLargeError, readResponseWithin } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { pushReceiptJob } from "@alexandria/adapter-kit";
+import { chatAlertNeedsAttention } from "@alexandria/contracts";
+import { ResponseTooLargeError, readResponseWithin } from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import type { IncomingCallPush, VoipPushProvider } from "../calls/apns-voip.js";
 import { combineSignals } from "../integrations/connector-safety.js";
 import { credentialDigest } from "../secrets/credential-digest.js";

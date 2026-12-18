@@ -10,8 +10,8 @@ import type {
   PaymentWalletProvider,
   PurchaseRequest,
   PurchaseSnapshot,
-} from "@rakazo/adapter-kit";
-import type { PrismaClient, Purchase } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import type { PrismaClient, Purchase } from "@alexandria/db";
 import { fakeSpendingPrisma } from "../billing/fake-spending.js";
 import {
   readStripeChargeChallenge,

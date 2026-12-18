@@ -4,15 +4,15 @@ import type {
   SpacePolicy,
   SpacePolicyView,
   SpaceToolKind,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   canonicalPiProviderId,
   SPACE_SCOPED_TOOLS_CAPABILITY,
   spaceToolKey,
-} from "@rakazo/contracts";
-import { ClientError, installedPluginParts } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { isSpaceOwner, readSpacePolicy, runAsSystem, sharingOrganizationId } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { ClientError, installedPluginParts } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { isSpaceOwner, readSpacePolicy, runAsSystem, sharingOrganizationId } from "@alexandria/db";
 import { installConfig } from "../integrations/plugin-installs.js";
 
 type Scope = Pick<Actor, "spaceId" | "userId">;

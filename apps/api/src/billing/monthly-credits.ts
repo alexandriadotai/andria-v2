@@ -1,9 +1,9 @@
-import type { BillingProvider } from "@rakazo/adapter-kit";
-import { BillingNoMonthlyCreditsError } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { billingAccountForOrganization } from "@rakazo/db";
+import type { BillingProvider } from "@alexandria/adapter-kit";
+import { BillingNoMonthlyCreditsError } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { billingAccountForOrganization } from "@alexandria/db";
 import { withCheckoutLease } from "./checkout-lease.js";
 
 type Dependencies = {

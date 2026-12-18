@@ -1,5 +1,5 @@
-import type { AvatarPose } from "@rakazo/core";
-import { AVATAR_MOTION_UNITS, AVATAR_REST_POSE, avatarFrame } from "@rakazo/core";
+import type { AvatarPose } from "@alexandria/core";
+import { AVATAR_MOTION_UNITS, AVATAR_REST_POSE, avatarFrame } from "@alexandria/core";
 import type { RefObject } from "react";
 import { useEffect, useLayoutEffect } from "react";
 

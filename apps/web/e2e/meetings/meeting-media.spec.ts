@@ -1,6 +1,6 @@
+import { browserMeetingMediaEmulator } from "@alexandria/api/test-meeting-media";
+import { deferred } from "@alexandria/core/test-async";
 import { expect, test } from "@playwright/test";
-import { browserMeetingMediaEmulator } from "@rakazo/api/test-meeting-media";
-import { deferred } from "@rakazo/core/test-async";
 import { captureScreenshot } from "../helpers/helpers";
 
 type MeetingAudioProbe = typeof window & {
@@ -69,15 +69,15 @@ mediaTest(
     });
 
     await page.goto(media.url());
-    await expect(page.getByRole("heading", { name: "Atlas · Rakazo" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Rakazo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Atlas · Alexandria" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Alexandria" })).toBeVisible();
 
     const restored = page.waitForEvent("load");
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
     );
     await restored;
-    await expect(page.getByRole("heading", { name: "Atlas · Rakazo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Atlas · Alexandria" })).toBeVisible();
     await page.waitForFunction(() => (window as MeetingAudioProbe).workletReady === true);
     const firstReply = page.waitForResponse(
       (response) => response.url().endsWith("/turn") && response.status() === 200,

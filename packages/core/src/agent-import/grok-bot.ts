@@ -6,7 +6,7 @@ import type {
   AgentImportMemory,
   AgentImportSkill,
   AgentImportWorkspaceFile,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   AGENT_IMPORT_MAX_FILE_LENGTH,
   AGENT_IMPORT_MAX_TOTAL_LENGTH,
@@ -16,7 +16,7 @@ import {
   BOT_NAME_MAX_LENGTH,
   GROUP_NAME_MAX_LENGTH,
   THREAD_MESSAGE_TEXT_MAX_LENGTH,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import JSON5 from "json5";
 import { messagingProviderNamed } from "../messaging/messaging-providers.js";
 import { isRecord } from "../primitives/records.js";

@@ -3,7 +3,7 @@ import type {
   HistoryToolStep,
   MessageBlock,
   ThreadMessage,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   AGENT_IMPORT_ASK_ACTION_ID,
   ARTIFACT_NAME_MAX_LENGTH,
@@ -13,7 +13,7 @@ import {
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
   isModelImageBlock,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import { askOptionLetter, isQuestionAskBlock } from "../asks/ask-kind.js";
 import { positiveIntFromEnv } from "../deployment/env-flag.js";
 import { sliceWellFormed } from "../primitives/utf8.js";

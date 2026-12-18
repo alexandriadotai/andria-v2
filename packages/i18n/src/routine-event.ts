@@ -1,7 +1,7 @@
+import type { RoutineEventFilter, RoutineEventTrigger } from "@alexandria/contracts";
+import { messagingProviderName } from "@alexandria/core/messaging-providers";
 import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
-import type { RoutineEventFilter, RoutineEventTrigger } from "@rakazo/contracts";
-import { messagingProviderName } from "@rakazo/core/messaging-providers";
 import { describeRoutineEventField, routineEventConditionParts } from "./routine-event-messages.js";
 
 /** One field condition in words: `sender is "ann@example.com"`, `subject has "invoice"`. */

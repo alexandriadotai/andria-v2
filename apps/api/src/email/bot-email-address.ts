@@ -1,10 +1,10 @@
+import { EMAIL_NOT_RECEIVED, emailTriggerError } from "@alexandria/adapters";
+import type { BotEmailAddress, BotEmailAddresses } from "@alexandria/contracts";
+import { BOT_EMAIL_NAME_TAKEN } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { claimBotEmailName } from "@alexandria/db";
 import { ORPCError } from "@orpc/server";
-import { EMAIL_NOT_RECEIVED, emailTriggerError } from "@rakazo/adapters";
-import type { BotEmailAddress, BotEmailAddresses } from "@rakazo/contracts";
-import { BOT_EMAIL_NAME_TAKEN } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { claimBotEmailName } from "@rakazo/db";
 
 /** The bot's address, once claimed; null when this server receives no email. */
 export async function botEmailAddress(

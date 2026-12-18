@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRuntimeEvent, ModelCallObserver } from "@rakazo/adapter-kit";
-import type { PrismaClient, UsageAttribution } from "@rakazo/db";
-import { recordUsage } from "@rakazo/db";
+import type { AgentRuntimeEvent, ModelCallObserver } from "@alexandria/adapter-kit";
+import type { PrismaClient, UsageAttribution } from "@alexandria/db";
+import { recordUsage } from "@alexandria/db";
 import { decisionInputCost, decisionModel } from "./decision-models.js";
 
 /** Record intent before dispatch, so a process loss leaves an explicitly unknown expense. */

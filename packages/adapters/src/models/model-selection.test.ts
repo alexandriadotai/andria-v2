@@ -1,7 +1,7 @@
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import { credentialForModel } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+import { SecretStoreUnavailableError } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import { credentialForModel } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { listAvailablePiCatalog } from "../runtime/pi/models/pi-catalog-availability.js";
 import type { CodexLiveCatalog } from "../runtime/pi/models/pi-codex-catalog.js";
@@ -1473,8 +1473,8 @@ describe("bot model change validation", () => {
   });
 
   it("rejects a provider the deployment allowlist leaves out", async () => {
-    const savedAllowlist = process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "openrouter";
+    const savedAllowlist = process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST;
+    process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST = "openrouter";
     try {
       const deps = changeDeps({ anthropic: credential("anthropic", "claude-haiku-5-5") });
       await expect(
@@ -1488,8 +1488,8 @@ describe("bot model change validation", () => {
         error: "This model provider is not allowed on this server.",
       });
     } finally {
-      if (savedAllowlist === undefined) delete process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-      else process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
+      if (savedAllowlist === undefined) delete process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST;
+      else process.env.ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
     }
   });
 

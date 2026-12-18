@@ -32,7 +32,7 @@ function provider(responses: Array<[number, unknown]>) {
 }
 
 const stream = {
-  url: "wss://rakazo.example/api/phone-calls/media",
+  url: "wss://alexandria.example/api/phone-calls/media",
   parameters: { callId: "call-1", token: 'a&b"<c>' },
 };
 
@@ -43,7 +43,7 @@ describe("TwilioTelephonyProvider", () => {
       [201, { sid: NUMBER, phone_number: "+15550001111" }],
     ]);
     await expect(
-      twilio.buyNumber({ voiceUrl: "https://rakazo.example/api/phone-calls/inbound" }, signal),
+      twilio.buyNumber({ voiceUrl: "https://alexandria.example/api/phone-calls/inbound" }, signal),
     ).resolves.toEqual({ externalId: NUMBER, number: "+15550001111" });
     expect(requests[0]?.url).toBe(
       `${BASE}AvailablePhoneNumbers/US/Local.json?VoiceEnabled=true&PageSize=1`,
@@ -54,7 +54,7 @@ describe("TwilioTelephonyProvider", () => {
     expect(requests[1]).toMatchObject({ url: `${BASE}IncomingPhoneNumbers.json`, method: "POST" });
     expect(Object.fromEntries(requests[1]!.form)).toEqual({
       PhoneNumber: "+15550001111",
-      VoiceUrl: "https://rakazo.example/api/phone-calls/inbound",
+      VoiceUrl: "https://alexandria.example/api/phone-calls/inbound",
       VoiceMethod: "POST",
     });
   });
@@ -67,7 +67,7 @@ describe("TwilioTelephonyProvider", () => {
           from: "+15550001111",
           to: "+15550002222",
           stream,
-          statusUrl: "https://rakazo.example/api/phone-calls/events",
+          statusUrl: "https://alexandria.example/api/phone-calls/events",
           timeLimitSeconds: 3600,
           ringSeconds: 45,
         },
@@ -79,7 +79,7 @@ describe("TwilioTelephonyProvider", () => {
     expect(form.get("To")).toBe("+15550002222");
     expect(form.get("From")).toBe("+15550001111");
     expect(form.get("Twiml")).toBe(
-      '<Response><Connect><Stream url="wss://rakazo.example/api/phone-calls/media">' +
+      '<Response><Connect><Stream url="wss://alexandria.example/api/phone-calls/media">' +
         '<Parameter name="callId" value="call-1"/>' +
         '<Parameter name="token" value="a&amp;b&quot;&lt;c&gt;"/>' +
         "</Stream></Connect></Response>",
@@ -141,7 +141,7 @@ describe("TwilioTelephonyProvider", () => {
 
   it("verifies status callback signatures", () => {
     const { twilio } = provider([]);
-    const url = "https://rakazo.example/api/phone-calls/events";
+    const url = "https://alexandria.example/api/phone-calls/events";
     const body = `CallSid=${CALL}&CallStatus=completed&CallDuration=42&AccountSid=${ACCOUNT}`;
     const signed = `${url}AccountSid${ACCOUNT}CallDuration42CallSid${CALL}CallStatuscompleted`;
     const signature = createHmac("sha1", "auth-token").update(signed).digest("base64");

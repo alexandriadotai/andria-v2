@@ -3,8 +3,8 @@ import type {
   ConnectionCatalogItem,
   PluginMarketplaceEntry,
   PluginPart,
-} from "@rakazo/contracts";
-import { PluginPartSchema, PluginPreviewSchema } from "@rakazo/contracts";
+} from "@alexandria/contracts";
+import { PluginPartSchema, PluginPreviewSchema } from "@alexandria/contracts";
 import { catalogItemKey } from "./connection-catalog.js";
 
 export const PLUGIN_CATEGORIES = [
@@ -25,7 +25,8 @@ export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number];
 /** The chip-less filter behind the uncategorized section's View all. */
 export const OTHER_PLUGINS = "other";
 
-export const BUILD_A_PLUGIN_DOCS_URL = "https://rakazo.com/docs/build-a-plugin/";
+export const BUILD_A_PLUGIN_DOCS_URL =
+  "https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/build-a-plugin.md";
 
 /** Registries use their own coarse labels; these are the ones that already say what a plugin is for. */
 const REGISTRY_CATEGORIES: Record<string, PluginCategory> = {
@@ -370,7 +371,7 @@ export function filterPluginBrands(
 /** Curated skill packs recommended by default in Skills. */
 export const CURATED_SKILL_PACKS: readonly PluginMarketplaceEntry[] = [
   {
-    id: "rakazo:last30days",
+    id: "alexandria:last30days",
     name: "last30days",
     displayName: "last30days",
     description:
@@ -380,7 +381,7 @@ export const CURATED_SKILL_PACKS: readonly PluginMarketplaceEntry[] = [
     logo: null,
     homepage: "https://github.com/mvanhorn/last30days-skill",
     domains: [],
-    registry: "Rakazo",
+    registry: "Alexandria",
     source: "https://github.com/mvanhorn/last30days-skill@7b4eb89f74979945734c6c8601ef25f78e5ce476",
     installedSource: "https://github.com/mvanhorn/last30days-skill",
     hasConnector: false,

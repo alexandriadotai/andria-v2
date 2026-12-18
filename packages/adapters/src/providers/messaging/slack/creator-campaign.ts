@@ -16,7 +16,7 @@ export function buildDay0ConnectSummary(brandSlugRaw: string): string {
   const origin = (
     process.env.WEB_ORIGIN ??
     process.env.API_URL ??
-    "https://rakazo-production-87cf361e.up.railway.app"
+    "https://your-service.example.com"
   ).replace(/\/+$/, "");
   const integrationsUrl = origin + "/app?integrations";
   const mcpSetupUrl = origin + "/integrations/setup";

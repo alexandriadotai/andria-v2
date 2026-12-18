@@ -3,11 +3,11 @@ Description=Check host storage, backup health and SSH access rules
 
 [Service]
 Type=oneshot
-EnvironmentFile=-/etc/rakazo/backup.env
-ExecStart=/usr/local/sbin/rakazo-host-check
-StateDirectory=rakazo/alerts
+EnvironmentFile=-/etc/alexandria/backup.env
+ExecStart=/usr/local/sbin/alexandria-host-check
+StateDirectory=alexandria/alerts
 StateDirectoryMode=0700
 ProtectSystem=strict
-ReadWritePaths=/var/lib/rakazo/alerts
+ReadWritePaths=/var/lib/alexandria/alerts
 ProtectHome=true
 PrivateTmp=true

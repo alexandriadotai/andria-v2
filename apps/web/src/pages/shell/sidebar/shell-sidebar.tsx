@@ -1,14 +1,13 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   Bot,
   Group,
   NavLink,
   SwitchableAccount,
   WorkspaceAppDescriptor,
-} from "@rakazo/contracts";
-import { MAX_SIGNED_IN_ACCOUNTS } from "@rakazo/contracts";
-import { accountDisplay } from "@rakazo/core";
-import { formatBillingDate } from "@rakazo/i18n/billing";
+} from "@alexandria/contracts";
+import { MAX_SIGNED_IN_ACCOUNTS } from "@alexandria/contracts";
+import { accountDisplay } from "@alexandria/core";
+import { formatBillingDate } from "@alexandria/i18n/billing";
 import {
   Button,
   InputGroup,
@@ -17,7 +16,8 @@ import {
   InputGroupInput,
   Sidebar,
   TooltipProvider,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Search, SlidersHorizontal } from "lucide-react";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useEffect, useState } from "react";

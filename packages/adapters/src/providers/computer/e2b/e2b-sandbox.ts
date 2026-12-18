@@ -1,4 +1,4 @@
-import { SandboxRateLimitError } from "@rakazo/adapter-kit";
+import { SandboxRateLimitError } from "@alexandria/adapter-kit";
 import type {
   RemoteDesktop,
   RemoteDesktopSdk,

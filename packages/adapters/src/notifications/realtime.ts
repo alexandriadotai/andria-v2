@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@rakazo/adapter-kit";
-import { DATABASE_KEEPALIVE } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import type { RealtimeFanout } from "@alexandria/adapter-kit";
+import { DATABASE_KEEPALIVE } from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import type { Notification } from "pg";
 import { Client } from "pg";
 
@@ -48,7 +48,7 @@ export class PostgresRealtimeFanout implements RealtimeFanout {
       (() =>
         new Client({
           connectionString: options.connectionString,
-          application_name: "rakazo-realtime",
+          application_name: "alexandria-realtime",
           connectionTimeoutMillis: 5_000,
           // An idle listener never writes, so without probes a failover leaves it deaf.
           ...DATABASE_KEEPALIVE,

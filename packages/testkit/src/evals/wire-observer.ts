@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isRecord } from "@rakazo/core";
+import { isRecord } from "@alexandria/core";
 
 /** Synthetic eval transport evidence, after SDK serialization. No prompt or request identifiers. */
 export type DiagnosticWireObservation = {

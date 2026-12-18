@@ -1,5 +1,5 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
+import type { AgentRunRequest } from "@alexandria/adapter-kit";
+import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@alexandria/contracts";
 import {
   chatAppConnectNote,
   growthAnalyticsSurfaceNote,
@@ -9,8 +9,8 @@ import {
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
-} from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { loadGroupContext } from "../../bots/group-handoff.js";
 import { USER_CLOUD_AGENT_KEY_PREFIX } from "../../cloud-agents/cloud-agent-factory.js";
 import { resolveComputerRunModel } from "../../computers/computer-model-settings.js";

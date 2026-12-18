@@ -69,7 +69,7 @@ which bots can use each one.
 - **Per-tool permissions**: open a custom MCP server's **Tool permissions** to set each tool to
   **Default**, **Allow**, **Ask**, or **Block**.
 - **Pre-registered OAuth**: if an MCP server or plugin doesn't support dynamic client registration,
-  Rakazo prompts inline for your client credentials and shows the copyable Redirect URI upfront.
+  Alexandria prompts inline for your client credentials and shows the copyable Redirect URI upfront.
 
 A tool call can take a few minutes; it stops after six minutes with no answer or progress
 from the server.
@@ -79,7 +79,7 @@ share. During one bot run, every call to a server added with a token or no authe
 one session, so servers that keep state in the session (a paused step you confirm mid-run, for
 example) see the same session until the run ends. Two runs never share such a session, and each
 closes when its run ends or after about ten minutes without a call. A paused step can be resumed
-only while the run continues in the same Rakazo instance, within that window and the server's own.
+only while the run continues in the same Alexandria instance, within that window and the server's own.
 After ten idle minutes, or when the run continues on another instance, the next call opens a fresh
 session.
 
@@ -115,3 +115,11 @@ pick. App connections stay in the space you connected them in.
 
 For a service with only an API key or a website login, ask the bot to save it. See
 [Reusable credentials](./bot-secrets.md).
+
+## Claim confirmed
+
+Your email address is verified. An administrator will review the integration page claim.
+
+## Claim expired
+
+Submit your integration page claim again to receive a new verification link.

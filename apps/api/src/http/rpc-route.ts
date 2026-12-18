@@ -1,7 +1,7 @@
+import { databaseOutage } from "@alexandria/db";
+import { enrichLogContext } from "@alexandria/logging";
 import { getRouter, isProcedure, onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { databaseOutage } from "@rakazo/db";
-import { enrichLogContext } from "@rakazo/logging";
 import type { Hono } from "hono";
 import type { requestSessions } from "../auth/request-session.js";
 import { isTrustedOrigin } from "../auth/trusted-origins.js";
@@ -55,7 +55,7 @@ export function mountRpcRoute(
     if (actor) {
       enrichLogContext({ "user.id": actor.userId, "space.id": actor.spaceId });
     }
-    const requestedSpaceHeader = c.req.header("x-rakazo-space-id") ?? "";
+    const requestedSpaceHeader = c.req.header("x-alexandria-space-id") ?? "";
     const recheckKey =
       actor && session?.sessionId
         ? `${session.sessionId}:${requestedSpaceHeader}:${actor.spaceId}`
@@ -69,7 +69,7 @@ export function mountRpcRoute(
         sessionId: session?.sessionId,
         browserSessionCookie: c.req.header("authorization") ? undefined : c.req.header("cookie"),
         nativeSessionId:
-          c.req.header("origin") === "rakazo://" &&
+          c.req.header("origin") === "alexandria://" &&
           c.req.header("authorization")?.startsWith("Bearer ")
             ? session?.sessionId
             : undefined,

@@ -1,4 +1,4 @@
-import type { MessagingSendRequest, MessagingSurface } from "@rakazo/adapter-kit";
+import type { MessagingSendRequest, MessagingSurface } from "@alexandria/adapter-kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import type { ToolCall } from "../../runs/tools/run-tool-gate.js";

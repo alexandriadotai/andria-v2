@@ -5,14 +5,14 @@ import type {
   ModelBilling,
   ModelCredentialFailedState,
   ModelCredentialRetireReason,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   canonicalPiProviderId,
   creditOfferingFromConnectionId,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@rakazo/contracts";
-import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@rakazo/core";
-import { readSpacePolicy } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@alexandria/core";
+import { readSpacePolicy } from "@alexandria/db";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,

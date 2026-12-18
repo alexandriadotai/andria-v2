@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import type { ModelCatalogEntry } from "@rakazo/contracts";
-import { ConnectionSetupError } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { ModelCatalogEntry } from "@alexandria/contracts";
+import { ConnectionSetupError } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import {
   assertModelProviderAllowed,
   modelProviderAllowed,
@@ -45,7 +45,7 @@ export function isPersonalCliHostEligible(): boolean {
   return (
     !existsSync("/.dockerenv") &&
     !existsSync("/run/.containerenv") &&
-    process.env.RAKAZO_LOOPBACK_HOST !== "host.docker.internal"
+    process.env.ALEXANDRIA_LOOPBACK_HOST !== "host.docker.internal"
   );
 }
 
@@ -55,7 +55,7 @@ export function personalCliHostRefusal(descriptor: Pick<AcpAgentDescriptor, "lab
 
 /**
  * Catalog entries for personal local CLI providers available on this install. Stays empty on
- * hosted Rakazo (model credit billing enabled), multi-user servers, and Docker containers without
+ * hosted Alexandria (model credit billing enabled), multi-user servers, and Docker containers without
  * the CLI.
  */
 export async function personalCliCatalogEntries(deps: {

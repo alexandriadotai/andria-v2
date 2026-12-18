@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { AdapterContext, SecretStore } from "@rakazo/adapter-kit";
+import type { AdapterContext, SecretStore } from "@alexandria/adapter-kit";
 import type {
   RoutineEmailSenders,
   RoutineEventFilter,
@@ -7,7 +7,7 @@ import type {
   RoutineEventTrigger,
   RoutineEventWhere,
   RoutineWatch,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   filtersForActiveTriggers,
   ROUTINE_EVENT_CONTAINS_MAX,
@@ -23,16 +23,16 @@ import {
   RoutineWatchSchema,
   routineEventTriggers,
   routineWatchNarrowable,
-} from "@rakazo/contracts";
-import type { RoutineEvent } from "@rakazo/core";
+} from "@alexandria/contracts";
+import type { RoutineEvent } from "@alexandria/core";
 import {
   messagingProviderName,
   messagingProviderNamed,
   quotedEventPhrases,
   routinesStartedBy,
-} from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
+} from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@alexandria/db";
 import { persistPreparedSecret } from "../secrets/secret-persistence.js";
 
 export const EMAIL_NOT_RECEIVED = "This server doesn't receive email.";

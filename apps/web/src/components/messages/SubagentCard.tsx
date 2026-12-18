@@ -1,7 +1,6 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { ThreadMessage } from "@rakazo/contracts";
-import { helperCardState } from "@rakazo/core";
+import { ChatMarkdown } from "@alexandria/chat-ui/web";
+import type { ThreadMessage } from "@alexandria/contracts";
+import { helperCardState } from "@alexandria/core";
 import {
   Badge,
   Button,
@@ -9,7 +8,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronRight, Square } from "lucide-react";
 import { useState } from "react";
 import { IconTooltip } from "../IconTooltip";

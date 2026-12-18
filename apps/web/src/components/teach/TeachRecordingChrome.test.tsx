@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { TaughtSkill } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { TaughtSkill } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import type { ComponentProps } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,7 +12,7 @@ const computerInput = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/query/rpc", () => ({
   rpc: { computer: { input: computerInput } },
 }));
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   Button: ({
     variant: _variant,
     size: _size,

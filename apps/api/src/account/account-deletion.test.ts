@@ -1,7 +1,7 @@
-import type * as Adapters from "@rakazo/adapters";
-import { destroyBot } from "@rakazo/adapters";
-import { deferred } from "@rakazo/core/test-async";
-import type * as Db from "@rakazo/db";
+import type * as Adapters from "@alexandria/adapters";
+import { destroyBot } from "@alexandria/adapters";
+import { deferred } from "@alexandria/core/test-async";
+import type * as Db from "@alexandria/db";
 import {
   claimOrganizationForDeletion,
   claimSpacesLeavingWithAccount,
@@ -9,16 +9,16 @@ import {
   recordAuditEvent,
   releaseOrganizationDeletionClaim,
   setOrganizationDeletionLease,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountContent, deleteOrganization } from "./account-deletion.js";
 
-vi.mock("@rakazo/adapters", async (importOriginal) => ({
+vi.mock("@alexandria/adapters", async (importOriginal) => ({
   ...(await importOriginal<typeof Adapters>()),
   destroyBot: vi.fn(),
 }));
 
-vi.mock("@rakazo/db", async (importOriginal) => ({
+vi.mock("@alexandria/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   assertOrganizationOwner: vi.fn(async () => undefined),
   claimOrganizationForDeletion: vi.fn(),

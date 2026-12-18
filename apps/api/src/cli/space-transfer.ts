@@ -11,9 +11,9 @@ import {
   createSecretStore,
   homeStorageMode,
   unwrapEnvFromKeyManager,
-} from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
+} from "@alexandria/adapters";
+import { loadRootEnv } from "@alexandria/core/node/load-root-env";
+import { resolveEncryptionKey } from "@alexandria/core/node/secrets-guard";
 import {
   createDb,
   createPool,
@@ -21,8 +21,8 @@ import {
   LocalKeyProvider,
   masterKeysFromEnv,
   runAsSystem,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import { deleteSource } from "./space-transfer/transfer-delete.js";
 import { exportSpaces } from "./space-transfer/transfer-export.js";
 import { formatFollowUps } from "./space-transfer/transfer-follow-ups.js";
@@ -126,7 +126,7 @@ async function main() {
   const urls = databaseUrls(process.env);
   // The owner login reads past row-level security and may turn triggers off while rows land.
   const pool = createPool(urls.migrationUrl, {
-    applicationName: "rakazo-space-transfer",
+    applicationName: "alexandria-space-transfer",
     poolMax: 2,
   });
   const storage = createObjectStorage(process.env);
@@ -207,7 +207,7 @@ async function run(
   }
 
   const db = createDb(databaseUrl, {
-    applicationName: "rakazo-space-transfer",
+    applicationName: "alexandria-space-transfer",
     keyProvider: contentKeyProviderFromEnv(),
   });
   const secrets = createSecretStore(resolveEncryptionKey(process.env));

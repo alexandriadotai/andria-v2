@@ -1,16 +1,21 @@
-import { plural } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import {
   markRemoteImageLoaded,
   RemoteImagesContext,
   remoteImageRenders,
   useLinkFavicon,
   useLinkPrompt,
-} from "@rakazo/chat-ui/web";
-import type { ProductItem } from "@rakazo/contracts";
-import { productLinkHref, productPhotos, productRestockCard, productStoreName } from "@rakazo/core";
-import { Badge, Button } from "@rakazo/ui-web";
-import { cn } from "@rakazo/ui-web/lib/utils";
+} from "@alexandria/chat-ui/web";
+import type { ProductItem } from "@alexandria/contracts";
+import {
+  productLinkHref,
+  productPhotos,
+  productRestockCard,
+  productStoreName,
+} from "@alexandria/core";
+import { Badge, Button } from "@alexandria/ui-web";
+import { cn } from "@alexandria/ui-web/lib/utils";
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { BellIcon, ChevronLeftIcon, ChevronRightIcon, ImageIcon } from "lucide-react";
 import type { ReactNode, RefObject, UIEvent } from "react";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";

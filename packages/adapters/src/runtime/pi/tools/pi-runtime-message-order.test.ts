@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 import { expect, it } from "vitest";
 import { toAgentTools } from "./pi-runtime-tools.js";
 import { hostFor } from "./tool-host.fixture.js";

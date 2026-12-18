@@ -1,15 +1,15 @@
-import type { NotificationMessage } from "@rakazo/adapter-kit";
+import type { NotificationMessage } from "@alexandria/adapter-kit";
 import {
   ModelAccountError,
   SandboxAllowanceUsedError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
-} from "@rakazo/adapter-kit";
-import { MODEL_REQUIRED_CONTEXT_ERROR, modelFallbackFailure } from "@rakazo/core";
-import type * as DbModule from "@rakazo/db";
-import { countUnreadInboxChats } from "@rakazo/db";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { MODEL_REQUIRED_CONTEXT_ERROR, modelFallbackFailure } from "@alexandria/core";
+import type * as DbModule from "@alexandria/db";
+import { countUnreadInboxChats } from "@alexandria/db";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRunExecutor } from "./executor.js";
 import { executorDeps, fakeRuntime } from "./executor.test-support.js";
@@ -18,7 +18,7 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) =>
   (await import("./executor.test-support.js")).fakeComputerLifecycle(importOriginal),
 );
 
-vi.mock("@rakazo/db", async (importOriginal) => ({
+vi.mock("@alexandria/db", async (importOriginal) => ({
   ...(await importOriginal<typeof DbModule>()),
   countUnreadInboxChats: vi.fn(),
 }));

@@ -1,5 +1,5 @@
+import type { ComputerStatus, Me } from "@alexandria/contracts";
 import { t } from "@lingui/core/macro";
-import type { ComputerStatus, Me } from "@rakazo/contracts";
 import { rpc } from "../query/rpc";
 import { errorText } from "../query/user-error";
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
+import type { AgentRunRequest, AgentSteeringMessage } from "@alexandria/adapter-kit";
+import { TOOL_STEP_CALLS_KEPT, toolStepOutcomeText } from "@alexandria/core";
 import type { AssistantMessage, Message, ToolCall } from "@earendil-works/pi-ai";
-import type { AgentRunRequest, AgentSteeringMessage } from "@rakazo/adapter-kit";
-import { TOOL_STEP_CALLS_KEPT, toolStepOutcomeText } from "@rakazo/core";
 import {
   bounded,
   IMAGE_NOT_KEPT,
@@ -39,8 +39,8 @@ export const HISTORY_FORMAT_VERSION = 6;
  * replays them as plain text from another model: no signatures or reasoning, same on every provider.
  */
 export const HISTORY_ASSISTANT = {
-  api: "rakazo-history",
-  provider: "rakazo-history",
+  api: "alexandria-history",
+  provider: "alexandria-history",
   model: "history",
 };
 export const NO_USAGE = {
@@ -53,9 +53,9 @@ export const NO_USAGE = {
 };
 
 type HistoryMessage = Message & {
-  rakazoHistory: true;
-  rakazoMessageId?: string;
-  rakazoCreatedAt?: string;
+  alexandriaHistory: true;
+  alexandriaMessageId?: string;
+  alexandriaCreatedAt?: string;
 };
 
 type HistoryEntry = AgentRunRequest["history"][number];
@@ -65,7 +65,7 @@ type HistoryStep = Extract<
 >["steps"][number];
 type HistoryCommon = Pick<
   HistoryMessage,
-  "timestamp" | "rakazoHistory" | "rakazoMessageId" | "rakazoCreatedAt"
+  "timestamp" | "alexandriaHistory" | "alexandriaMessageId" | "alexandriaCreatedAt"
 >;
 
 /** The bot's words before a step, capped as the text form caps step notes. */
@@ -371,9 +371,9 @@ export function toHistory(
     const created = m.createdAt ? Date.parse(m.createdAt) : Number.NaN;
     const common = {
       timestamp: Number.isNaN(created) ? 0 : created,
-      rakazoHistory: true as const,
-      rakazoMessageId: m.id,
-      rakazoCreatedAt: m.createdAt,
+      alexandriaHistory: true as const,
+      alexandriaMessageId: m.id,
+      alexandriaCreatedAt: m.createdAt,
     };
     const turn = stored.turns.get(index);
     // The whole turn goes in under its reply, as sent: its prompt with that turn's notes, each
@@ -389,7 +389,7 @@ export function toHistory(
             ...message,
             ...(message.role === "assistant" ? { usage: NO_USAGE } : {}),
             ...common,
-            ...(prompt && at === prompt.at ? { rakazoMessageId: prompt.id } : {}),
+            ...(prompt && at === prompt.at ? { alexandriaMessageId: prompt.id } : {}),
           }) as HistoryMessage,
       );
     }
@@ -445,7 +445,7 @@ export function toHistory(
 export function isHistoryReply(message: Message | undefined): boolean {
   return (
     (message?.role === "assistant" || message?.role === "toolResult") &&
-    Boolean((message as Message & { rakazoHistory?: true }).rakazoHistory)
+    Boolean((message as Message & { alexandriaHistory?: true }).alexandriaHistory)
   );
 }
 

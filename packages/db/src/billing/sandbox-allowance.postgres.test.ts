@@ -218,7 +218,7 @@ describePostgres("computer allowance hours (PostgreSQL)", () => {
       });
       await prisma.accessGrant.create({
         data: {
-          email: `pool-${organizationId}@rakazo.test`,
+          email: `pool-${organizationId}@alexandria.test`,
           organizationId,
           creditCents: 5_000,
           appliedAt: new Date("2026-01-01T00:00:00Z"),
@@ -281,13 +281,13 @@ describePostgres("computer allowance hours (PostgreSQL)", () => {
     await prisma.accessGrant.createMany({
       data: [
         {
-          email: `first-${otherOrganizationId}@rakazo.test`,
+          email: `first-${otherOrganizationId}@alexandria.test`,
           organizationId: otherOrganizationId,
           creditCents: 3_000,
           appliedAt: firstAppliedAt,
         },
         {
-          email: `second-${otherOrganizationId}@rakazo.test`,
+          email: `second-${otherOrganizationId}@alexandria.test`,
           organizationId: otherOrganizationId,
           creditCents: 2_000,
           appliedAt: new Date("2026-03-02T00:00:00Z"),

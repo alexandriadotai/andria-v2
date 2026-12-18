@@ -1,5 +1,5 @@
-import type { ThreadSnapshot } from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging/best-effort";
+import type { ThreadSnapshot } from "@alexandria/contracts";
+import { bestEffort } from "@alexandria/logging/best-effort";
 import { useCallback, useEffect, useRef } from "react";
 import type { ChatTarget, SpaceQueries } from "../query/query";
 import { queryClient, spaceQueries } from "../query/query";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flush } from "@rakazo/core/test-async";
+import { flush } from "@alexandria/core/test-async";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -95,7 +95,7 @@ it.each([
       );
       expect(close).toHaveBeenCalledOnce();
       expect(container.textContent).toBe("You can close this window.");
-      expect(container.querySelector("[data-rakazo-app-state]")).toBeNull();
+      expect(container.querySelector("[data-alexandria-app-state]")).toBeNull();
     } finally {
       await act(async () => root.unmount());
       close.mockRestore();

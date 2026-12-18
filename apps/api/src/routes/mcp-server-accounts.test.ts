@@ -1,4 +1,4 @@
-import type { Actor } from "@rakazo/contracts";
+import type { Actor } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import { accountSlug, probeMoved } from "./mcp-server-accounts.js";
 

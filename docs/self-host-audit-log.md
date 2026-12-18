@@ -1,6 +1,6 @@
 # Audit log
 
-Rakazo keeps a record of who did what in each organization: which bot or person took an action,
+Alexandria keeps a record of who did what in each organization: which bot or person took an action,
 what was approved and by whom, and which settings and credentials changed. Recording is always on.
 
 Organization owners and admins can read and export all of it as JSON Lines; other members see only
@@ -67,7 +67,7 @@ first, as `application/x-ndjson` (one JSON event per line, the same shape as the
 `Bearer <token>` or `Splunk <token>`.
 
 Delivery is at least once: deduplicate on `id`. Events are sent about a minute after they are
-written. When the endpoint fails, Rakazo keeps its place and retries with backoff up to an hour
+written. When the endpoint fails, Alexandria keeps its place and retries with backoff up to an hour
 apart, so nothing is skipped while it is down. Events pruned by retention before they are delivered
 are not sent.
 
@@ -76,7 +76,7 @@ are not sent.
 `GET /api/audit-events/export` returns the organization's events as JSON Lines, newest first, for
 a signed-in owner or admin; any other full member gets only the events they took themselves. It
 accepts `from` and `to` (ISO 8601), `spaceId`, `actorId` and `action` filters. Cookie-authenticated
-requests must also include the `x-rakazo-space-id` header; bearer-authenticated API requests do not.
+requests must also include the `x-alexandria-space-id` header; bearer-authenticated API requests do not.
 The `audit.events` RPC returns the same events in pages with a `nextCursor`.
 
 If your export script already sends a session cookie, add the header with the ID of a Space in the
@@ -84,10 +84,10 @@ organization you intend to export. Use the same Space on each run so the export 
 organization. This command uses an existing cookie jar.
 
 ```sh
-curl --fail --cookie ./rakazo-cookies.txt \
-  --header 'x-rakazo-space-id: YOUR_SPACE_ID' \
-  'https://your-rakazo-server.example/api/audit-events/export' \
-  --output rakazo-audit-log.jsonl
+curl --fail --cookie ./alexandria-cookies.txt \
+  --header 'x-alexandria-space-id: YOUR_SPACE_ID' \
+  'https://your-alexandria-server.example/api/audit-events/export' \
+  --output alexandria-audit-log.jsonl
 ```
 
 For a saved browser bookmark to the endpoint, open **Organization settings → Activity log** and

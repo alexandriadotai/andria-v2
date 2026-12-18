@@ -1,5 +1,5 @@
-import { escapePromptData } from "@rakazo/core";
-import type { readRoutineItems } from "@rakazo/db";
+import { escapePromptData } from "@alexandria/core";
+import type { readRoutineItems } from "@alexandria/db";
 
 const PREVIEW_BYTES = 2_048;
 

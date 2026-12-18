@@ -2,18 +2,18 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
-import type { Api, Model, Models } from "@earendil-works/pi-ai";
-import { validateToolArguments } from "@earendil-works/pi-ai";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AdapterContext,
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
-} from "@rakazo/adapter-kit";
-import { abortableDelay, pollUntil } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { abortableDelay, pollUntil } from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
+import type { AgentToolResult } from "@earendil-works/pi-agent-core";
+import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import { validateToolArguments } from "@earendil-works/pi-ai";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { isTerminatingReplyResult, terminatingReplyText } from "../../approvals/approval-effect.js";
 import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
@@ -49,8 +49,8 @@ import {
 import { contentHash, turnText } from "./acp-turn.js";
 import { unknownToolText } from "./acp-turn.prompt.js";
 
-/** The MCP server name the CLI sees Rakazo's tools under. */
-export const ACP_TOOL_SERVER = "rakazo";
+/** The MCP server name the CLI sees Alexandria's tools under. */
+export const ACP_TOOL_SERVER = "alexandria";
 
 /**
  * A CLI-run bot has one model, the CLI's, so there is no separate computer mode to switch into:
@@ -70,7 +70,7 @@ const MAX_REMEMBERED_REPLIES = 200;
 /** How long a turn that ends early waits for the CLI to settle its cancelled prompt. */
 const CANCEL_GRACE_MS = 3_000;
 
-const agentFolder = privateFolder("rakazo-agent-cli", false);
+const agentFolder = privateFolder("alexandria-agent-cli", false);
 
 let toolHostModels: Models | undefined;
 
@@ -83,9 +83,9 @@ interface AcpAgentRuntimeOptions {
 /**
  * Runs the turns of the deployment model `descriptor` names through that agent CLI over the Agent
  * Client Protocol; every other model keeps running on `fallback`. The CLI runs the bot's loop with
- * its own tools off: it gets Rakazo's instructions as its system prompt and Rakazo's tools through
- * a loopback MCP endpoint, where each call runs the way any Rakazo tool call runs, approvals and
- * pauses included. Rakazo stores and shows the chat as it does for any bot.
+ * its own tools off: it gets Alexandria's instructions as its system prompt and Alexandria's tools through
+ * a loopback MCP endpoint, where each call runs the way any Alexandria tool call runs, approvals and
+ * pauses included. Alexandria stores and shows the chat as it does for any bot.
  */
 export function acpAgentRuntime(
   fallback: AgentRuntime,
@@ -159,7 +159,7 @@ export function acpAgentRuntime(
   return runtime;
 }
 
-/** The CLI used a tool of its own, which Rakazo keeps off. */
+/** The CLI used a tool of its own, which Alexandria keeps off. */
 class OwnToolUseError extends Error {}
 
 class TurnAborted extends Error {}
@@ -174,7 +174,7 @@ async function runAcpTurn(
 ): Promise<void> {
   const refusal = options.accessCheck
     ? await options.accessCheck()
-    : `${descriptor.label} runs only inside the Rakazo API and worker.`;
+    : `${descriptor.label} runs only inside the Alexandria API and worker.`;
   if (refusal) throw new Error(refusal);
   signal.throwIfAborted();
 
@@ -198,7 +198,7 @@ async function runAcpTurn(
     createHash("sha256").update(`${descriptor.id}\0${request.botId}`).digest("hex").slice(0, 24),
   );
   await mkdir(cwd, { recursive: true, mode: 0o700 });
-  const files = await mkdtemp(join(tmpdir(), "rakazo-agent-cli-turn-"));
+  const files = await mkdtemp(join(tmpdir(), "alexandria-agent-cli-turn-"));
 
   const toolBudget = toolCallBudgetFor(request.runId, 0);
   let connection: AcpConnection | undefined;
@@ -256,7 +256,7 @@ async function runAcpTurn(
     let thinking = false;
     let replaying = false;
 
-    // One call at a time, as Rakazo's tools expect where one call can change what the next acts on
+    // One call at a time, as Alexandria's tools expect where one call can change what the next acts on
     // or pause the turn.
     let toolsDone: Promise<unknown> = Promise.resolve();
     const callTool = (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
@@ -307,7 +307,7 @@ async function runAcpTurn(
 
     const refuse = (reason: string) => {
       violation ??= new OwnToolUseError(
-        `${descriptor.label} tried to use its own tools (${reason}), which Rakazo keeps off. The turn was stopped.`,
+        `${descriptor.label} tried to use its own tools (${reason}), which Alexandria keeps off. The turn was stopped.`,
       );
       cancelTurn();
       // After any answer the agent is owed has gone out.
@@ -348,7 +348,7 @@ async function runAcpTurn(
             : typeof update.name === "string"
               ? update.name
               : undefined;
-          // Every call the CLI reports must be one of Rakazo's; anything else means its own
+          // Every call the CLI reports must be one of Alexandria's; anything else means its own
           // tools were not off after all.
           if (update.sessionUpdate === "tool_call" || name !== undefined) {
             if (!name || !ownToolCalls.has(name)) refuse(name ?? "an unnamed tool");
@@ -480,7 +480,7 @@ async function runAcpTurn(
         if (sessionCapabilities.resume) {
           opened = await step(agent.request<Update>("session/resume", resume));
         } else {
-          // Loading replays the session's history as updates; Rakazo already shows it.
+          // Loading replays the session's history as updates; Alexandria already shows it.
           replaying = true;
           opened = await step(agent.request<Update>("session/load", resume));
         }
@@ -589,7 +589,7 @@ async function runAcpTurn(
         `${descriptor.label} reached its limit of steps in one turn before it finished.`,
       );
     }
-    // Only a finished turn, or one Rakazo cancelled itself, is complete.
+    // Only a finished turn, or one Alexandria cancelled itself, is complete.
     if (stopReason !== "end_turn" && !(stopReason === "cancelled" && cancelled)) {
       throw new Error(`${descriptor.label} stopped the turn before it finished.`);
     }

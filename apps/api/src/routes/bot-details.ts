@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { browserEgressBotScope, browserEgressDeviceScope } from "@rakazo/adapters";
-import { BrowserEgressSettings } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { runAsSystem } from "@rakazo/db";
+import { browserEgressBotScope, browserEgressDeviceScope } from "@alexandria/adapters";
+import { BrowserEgressSettings } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { runAsSystem } from "@alexandria/db";
 import type { RouterContext } from "./context.js";
 
 export function botDetailsRoutes({ authed, deps, repos }: RouterContext) {

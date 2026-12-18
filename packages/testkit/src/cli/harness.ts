@@ -2,9 +2,9 @@ import { execSync } from "node:child_process";
 import { globSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { createApp } from "@rakazo/api/app";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import type { runAsSystem as RunAsSystem } from "@rakazo/db";
+import type { createApp } from "@alexandria/api/app";
+import { loadRootEnv } from "@alexandria/core/node/load-root-env";
+import type { runAsSystem as RunAsSystem } from "@alexandria/db";
 import { createModelConnectionFixtureFetch } from "../model-connection-fixture.js";
 import { pinLocalSecretStore } from "../pin-secret-store.js";
 import { PluginMarketplaceFixture } from "../plugin-marketplace-fixture.js";
@@ -74,7 +74,7 @@ async function main() {
     const migrationUrl = container.getConnectionUri();
     const runtimeUrl = new URL(migrationUrl);
     runtimeUrl.username = "rakazo_app";
-    runtimeUrl.password = "rakazo-test-runtime";
+    runtimeUrl.password = "alexandria-test-runtime";
     const databaseUrl = runtimeUrl.toString();
     const apiPort = Number(process.env.API_PORT ?? 3110);
     // Integration starts no web server; its tests send the default web origin.
@@ -88,17 +88,17 @@ async function main() {
     process.env.WAKEUP_DRIVER = "memory";
     process.env.SANDBOX_PROVIDER = sandboxProvider;
     process.env.AGENT_RUNTIME = agentRuntime;
-    process.env.RAKAZO_LIVE_MODEL_CATALOG = "off";
+    process.env.ALEXANDRIA_LIVE_MODEL_CATALOG = "off";
     if (!integration) {
       process.env.PHONE_CALLS_ENABLED = "true";
-      process.env.INBOUND_EMAIL_DOMAIN = "bots.rakazo.test";
+      process.env.INBOUND_EMAIL_DOMAIN = "bots.alexandria.test";
       process.env.INBOUND_EMAIL_SECRET = "test-inbound-email-secret-test-32chars";
       // The offline wallet, so Settings shows Wallet and sign-in completes without a provider.
       process.env.PAYMENT_WALLET_PROVIDER = "emulator";
       process.env.MEETING_PROVIDER = "emulator";
       process.env.MEETING_SIGNING_KEY = "test-meeting-signing-key-test-32chars";
       process.env.MEETING_PUBLIC_ORIGIN = "";
-      process.env.RAKAZO_NAV_LINKS = JSON.stringify([
+      process.env.ALEXANDRIA_NAV_LINKS = JSON.stringify([
         { id: "clients", label: "Clients", path: "/ext/clients/" },
       ]);
     }
@@ -129,7 +129,7 @@ async function main() {
     }
     process.env.CI = "1";
 
-    execSync("pnpm --filter @rakazo/db generate", { stdio: "inherit", env: process.env });
+    execSync("pnpm --filter @alexandria/db generate", { stdio: "inherit", env: process.env });
     execSync("pnpm db:migrate", { stdio: "inherit", env: process.env });
 
     if (integration) {
@@ -185,9 +185,9 @@ async function main() {
       { createApp },
       { drainUnscopedDatabaseAccess, runAsSystem },
     ] = await Promise.all([
-      import("@rakazo/adapters"),
-      import("@rakazo/api/app"),
-      import("@rakazo/db"),
+      import("@alexandria/adapters"),
+      import("@alexandria/api/app"),
+      import("@alexandria/db"),
     ]);
     const { serve } = await import("@hono/node-server");
     const thirdParties = new ThirdPartyConnectorEmulator();
@@ -265,7 +265,7 @@ async function main() {
           "pnpm",
           [
             "--filter",
-            "@rakazo/web",
+            "@alexandria/web",
             "exec",
             "playwright",
             "test",

@@ -7,15 +7,15 @@ import {
   FakeSandboxProvider,
   hashUserDeviceToken,
   USER_DEVICE_LIMIT,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import {
   USER_DEVICE_PAIR_PATH,
   USER_DEVICE_PATH,
   USER_DEVICE_SESSION_PATH,
   userDeviceListSchema,
-} from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import { lockOwner, runAsSystem } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
+import { lockOwner, runAsSystem } from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sessionCookieHeader } from "../../../../packages/testkit/src/index.js";
 import type { AppHandles } from "../app.js";
@@ -32,7 +32,7 @@ describe.skipIf(!databaseUrl)("paired computers end with the sign-in that paired
   let account = 0;
 
   beforeAll(async () => {
-    dataDir = await mkdtemp(join(tmpdir(), "rakazo-device-sessions-"));
+    dataDir = await mkdtemp(join(tmpdir(), "alexandria-device-sessions-"));
     handles = await createApp({
       databaseUrl: databaseUrl!,
       dataDir,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { MessagingInboundMessage, MessagingSurface } from "@rakazo/adapter-kit";
-import { messagingInboundSettleJob, messagingInboundSettleJobKey } from "@rakazo/adapter-kit";
+import type { MessagingInboundMessage, MessagingSurface } from "@alexandria/adapter-kit";
+import { messagingInboundSettleJob, messagingInboundSettleJobKey } from "@alexandria/adapter-kit";
 import {
   GraphileJobPublisher,
   inboundDeliveryClientNonce,
@@ -10,9 +10,9 @@ import {
   ownerStopKey,
   sealSettleText,
   settleInboundMessage,
-} from "@rakazo/adapters";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/adapters";
+import { deferred } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
 import {
   asSystem,
   createDb,
@@ -22,7 +22,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createMessagingInboundHandler } from "./messaging-inbound.js";
 
@@ -126,7 +126,7 @@ describe.skipIf(!enabled)("group roster versioning under concurrency (PostgreSQL
         data: {
           id: ids.userId,
           name: ids.userId,
-          email: `${ids.userId}@rakazo.test`,
+          email: `${ids.userId}@alexandria.test`,
           emailVerified: false,
         },
       });

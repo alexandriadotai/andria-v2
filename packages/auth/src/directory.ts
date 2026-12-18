@@ -1,6 +1,6 @@
+import { displayName, isMessagingEmail } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
 import type { SCIMOptions } from "@better-auth/scim";
-import { displayName, isMessagingEmail } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
 import type { BetterAuthOptions } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -100,7 +100,7 @@ export async function createDirectory(
     };
   };
   return betterAuth({
-    appName: "Rakazo",
+    appName: "Alexandria",
     logger: options.logger,
     secret: options.secret,
     baseURL: options.baseURL,

@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import {
   Button,
   Dialog,
@@ -7,7 +6,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 

@@ -1,4 +1,4 @@
-# k3s에서 Rakazo와 봇 컴퓨터 실행하기
+# k3s에서 Alexandria와 봇 컴퓨터 실행하기
 
 [English](../self-host-kubernetes.md) | 한국어
 
@@ -9,7 +9,7 @@
 
 ## 먼저 앱이 실행될 자리를 마련합니다
 
-한 서버에서 Rakazo를 실행해도 데이터베이스, API, 작업을 처리하는 worker,
+한 서버에서 Alexandria를 실행해도 데이터베이스, API, 작업을 처리하는 worker,
 웹 서버가 필요합니다. 클러스터로 옮겨도 각자의 역할은 같습니다.
 Kubernetes는 이 프로세스들을 **Pod**라는 실행 단위로 관리하고,
 **Service**라는 일정한 내부 주소를 붙여 줍니다.
@@ -30,7 +30,7 @@ Kubernetes는 이 프로세스들을 **Pod**라는 실행 단위로 관리하고
 
 [설치 예제](../examples/kubernetes/)는 **새로운 전용 단일 노드 k3s 환경**을
 대상으로 합니다. 로컬 저장소를 쓰고 앱 프로세스를 하나씩 실행합니다.
-기존 Rakazo 네임스페이스에 덮어쓰는 설치나 고가용성 구성은 아닙니다.
+기존 Alexandria 네임스페이스에 덮어쓰는 설치나 고가용성 구성은 아닙니다.
 API와 worker가 같은 노드의 데이터 볼륨을 공유하므로, 여러 노드로 늘리려면
 저장 방식부터 다시 설계해야 합니다.
 
@@ -72,7 +72,7 @@ cp migration.env.example migration.env
 기본값은 메일 발송을 끈 상태입니다(`EMAIL_PROVIDER=none`).
 [계정 안내](../self-host-accounts.md)에 따라 SMTP를 켜더라도 인증값만 넣으면
 메일이 나가지 않습니다. API와 worker의 외부 통신 규칙은 SMTP를 허용하지 않기 때문입니다.
-먼저 `network-policy.yaml`의 `rakazo-api`와 `rakazo-worker` 모두에 메일 서버의 목적지 IP/CIDR과
+먼저 `network-policy.yaml`의 `alexandria-api`와 `alexandria-worker` 모두에 메일 서버의 목적지 IP/CIDR과
 `SMTP_URL`의 TCP 포트(예: 465)를 함께 지정하는 별도 egress 규칙을 추가하세요.
 클러스터 API 치환 경로 `spec.egress.5`를 유지하도록 기존 규칙 뒤에 덧붙입니다.
 기존 사설망 차단을 없애거나 모든 포트를 열지 않습니다. 클러스터 내부 메일 서버라면
@@ -127,22 +127,22 @@ Pod 주소를 DNS로 알려 줍니다. selector를 클러스터에 맞추고, `1
 
 ```sh
 # 네임스페이스, 저장소, 비밀값, 정책, 내부 Service와 데이터베이스
-kubectl apply -k . -l rakazo.example/phase=foundation
-kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=300s
+kubectl apply -k . -l alexandria.example/phase=foundation
+kubectl -n alexandria rollout status deployment/alexandria-postgres --timeout=300s
 
 # 스키마, 작업 큐, 제한된 데이터베이스 실행 계정
-kubectl apply -k . -l rakazo.example/phase=migrate
-kubectl -n rakazo wait --for=condition=complete job/rakazo-migrate --timeout=300s
+kubectl apply -k . -l alexandria.example/phase=migrate
+kubectl -n alexandria wait --for=condition=complete job/alexandria-migrate --timeout=300s
 
 # 준비된 데이터베이스에 연결할 앱
-kubectl apply -k . -l rakazo.example/phase=app
-kubectl -n rakazo rollout status deployment/rakazo-api --timeout=300s
-kubectl -n rakazo rollout status deployment/rakazo-worker --timeout=300s
-kubectl -n rakazo rollout status deployment/rakazo-web --timeout=300s
+kubectl apply -k . -l alexandria.example/phase=app
+kubectl -n alexandria rollout status deployment/alexandria-api --timeout=300s
+kubectl -n alexandria rollout status deployment/alexandria-worker --timeout=300s
+kubectl -n alexandria rollout status deployment/alexandria-web --timeout=300s
 
 # 공개 가입을 닫은 채 첫 계정 생성
-kubectl apply -k . -l rakazo.example/phase=bootstrap
-kubectl -n rakazo wait --for=condition=complete job/rakazo-bootstrap --timeout=300s
+kubectl apply -k . -l alexandria.example/phase=bootstrap
+kubectl -n alexandria wait --for=condition=complete job/alexandria-bootstrap --timeout=300s
 ```
 
 마이그레이션 성공은 데이터베이스가 준비됐다는 뜻입니다. 컴퓨터 화면까지
@@ -152,7 +152,7 @@ kubectl -n rakazo wait --for=condition=complete job/rakazo-bootstrap --timeout=3
 고칠 수는 없습니다.
 
 예제에는 공개 Ingress를 넣지 않았습니다. 먼저 외부 입구에서 Traefik을 거쳐
-`rakazo-web` Service의 5173 포트로 가는 **비공개 경로**를 준비하세요.
+`alexandria-web` Service의 5173 포트로 가는 **비공개 경로**를 준비하세요.
 비공개 터널·방화벽 또는 출처 인증 게이트로 그 입구만 접근할 수 있게 해야 합니다.
 호스트 이름을 확인하는 것만으로는 접근을 제한할 수 없습니다.
 데이터베이스, API Service, Kubernetes API, 컴퓨터 Pod 포트를 인터넷에 열지 마세요.
@@ -170,14 +170,14 @@ kubectl -n rakazo wait --for=condition=complete job/rakazo-bootstrap --timeout=3
 화면이나 WebSocket 대신 로그인 리다이렉트가 돌아옵니다. 이때는 기다려도
 화면이 나타나지 않습니다.
 
-쿠키 없이도 화면을 볼 권한을 증명할 수 있을까요? Rakazo는 앱 세션을 확인한 뒤
+쿠키 없이도 화면을 볼 권한을 증명할 수 있을까요? Alexandria는 앱 세션을 확인한 뒤
 특정 화면에 대한 권한을 담은 짧은 수명의 암호화 URL을 발급합니다.
 이처럼 URL을 가진 사람이 그 권한을 사용할 수 있는 방식을 **bearer capability**라고
 합니다. 웹 프록시와 API는 만료뿐 아니라 현재 컴퓨터·세션 세대, 실행 상태,
 제어권도 확인합니다. 이 URL 자체를 비밀값처럼 다뤄야 하는 이유입니다.
 
 일반 페이지와 API에는 외부 로그인을 그대로 적용합니다.
-**`/novnc/session/*`만** Rakazo 웹 프록시로 직접 전달해 Rakazo가 자체 권한을
+**`/novnc/session/*`만** Alexandria 웹 프록시로 직접 전달해 Alexandria가 자체 권한을
 검사하게 합니다. API와 web의 `SCREEN_PROXY_SECRET`은 같아야 하며 앱 인증용
 비밀값과는 달라야 합니다. 프레임 sandbox나 `X-Frame-Options`를 약하게
 바꾸지 마세요.
@@ -185,16 +185,16 @@ kubectl -n rakazo wait --for=condition=complete job/rakazo-bootstrap --timeout=3
 [Caddy 예제](../examples/kubernetes/Caddyfile.edge.example)의 프로세스 환경에는
 다음 세 값을 넣습니다.
 
-| 값                        | 의미                                                    |
-| ------------------------- | ------------------------------------------------------- |
-| `RAKAZO_PUBLIC_HOST`      | `app.example.com` 같은 공개 도메인                      |
-| `RAKAZO_PRIVATE_UPSTREAM` | 외부 입구만 접근 가능한 ingress 주소와 포트             |
-| `RAKAZO_AUTH_UPSTREAM`    | 같은 ingress로 전달하는 비공개 oauth2-proxy 주소와 포트 |
+| 값                            | 의미                                                    |
+| ----------------------------- | ------------------------------------------------------- |
+| `ALEXANDRIA_PUBLIC_HOST`      | `app.example.com` 같은 공개 도메인                      |
+| `ALEXANDRIA_PRIVATE_UPSTREAM` | 외부 입구만 접근 가능한 ingress 주소와 포트             |
+| `ALEXANDRIA_AUTH_UPSTREAM`    | 같은 ingress로 전달하는 비공개 oauth2-proxy 주소와 포트 |
 
 서로 배타적인 세 `handle` 경로(화면, 선택적 네이티브 키, 기본 로그인)가 요청을 받습니다.
-선택적 `RAKAZO_NATIVE_ACCESS_KEY` 설정은 아래 네이티브 클라이언트 절을 참고하세요. 화면 경로도 전체 URL을
+선택적 `ALEXANDRIA_NATIVE_ACCESS_KEY` 설정은 아래 네이티브 클라이언트 절을 참고하세요. 화면 경로도 전체 URL을
 유지하며 WebSocket을 전달합니다. 예외를 `/novnc/*`, `/api/*`, 도메인 전체로
-넓히지 마세요. 생략하는 것은 외부 쿠키 검사뿐이며 Rakazo 화면 권한 검사는 남습니다.
+넓히지 마세요. 생략하는 것은 외부 쿠키 검사뿐이며 Alexandria 화면 권한 검사는 남습니다.
 
 화면 URL은 모든 계층의 접근 로그, 분석 도구, 오류 보고서, 공유 스크린샷에서
 제외하세요. 예제는 `no-store`, `no-referrer`를 설정하고 접근 로그를 켜지 않지만,
@@ -209,7 +209,7 @@ Google 인증 입구가 필요하다면
 1. Google OAuth 클라이언트를 **웹 애플리케이션**으로 만듭니다. 자신의 도메인으로
    바꾼 `https://app.example.com/oauth2/callback`을 정확히 등록합니다.
    동의 화면을 설정하고 테스트 중에는 자신의 계정을 테스트 사용자로 추가합니다.
-2. 클라이언트 ID와 secret은 Rakazo 앱 OIDC 설정이 아닌 **oauth2-proxy**에 줍니다.
+2. 클라이언트 ID와 secret은 Alexandria 앱 OIDC 설정이 아닌 **oauth2-proxy**에 줍니다.
    Google 제공자, HTTPS 반환 주소, 보안 쿠키, reverse-proxy 모드를 사용하고
    쿠키용 비밀값도 따로 만듭니다. 비공개 주소에서만 수신하고 upstream을 앞서
    만든 비공개 ingress로 지정합니다.
@@ -217,9 +217,9 @@ Google 인증 입구가 필요하다면
    도메인 전체나 와일드카드 허용을 함께 설정하면 범위가 넓어질 수 있습니다.
    Google 테스트 사용자 목록이 프록시의 허용목록을 대신하지는 않습니다.
 4. 허용 계정, 다른 계정, 로그아웃한 브라우저로 각각 확인합니다.
-   허용 계정은 Rakazo 로그인 화면에 도착해야 합니다. 그곳에서는 저장해 둔
+   허용 계정은 Alexandria 로그인 화면에 도착해야 합니다. 그곳에서는 저장해 둔
    `OWNER_EMAIL`과 `OWNER_PASSWORD`를 사용합니다. 외부 Google 로그인은
-   Rakazo 내부 세션을 자동 생성하지 않습니다.
+   Alexandria 내부 세션을 자동 생성하지 않습니다.
 
 ### 모바일 앱도 같은 입구로 연결합니다
 
@@ -228,7 +228,7 @@ Google 인증 입구가 필요하다면
 그 응답이 아닙니다. 같은 휴대폰의 Safari에서 로그인했어도 앱의 요청은 별개입니다.
 
 앱에는 이미 **Server → Headers** 설정이 있습니다. 기기에 별도의 입구 키를
-주고, 그 뒤의 Rakazo 계정 로그인은 유지하면 됩니다. Caddy 예제의 선택적
+주고, 그 뒤의 Alexandria 계정 로그인은 유지하면 됩니다. Caddy 예제의 선택적
 `@native` 경로는 **올바른 `X-Access-Key`와 `/api/*` 또는 `/rpc/*` 경로가 모두
 일치할 때만** 통과시킵니다. 키가 없거나 틀리면 Google 인증을 유지합니다.
 서버에 설정한 키가 없거나 형식이 틀려도 이 경로는 비활성 상태입니다.
@@ -243,17 +243,17 @@ Google 인증 입구가 필요하다면
 비밀 관리 도구로 무작위 32바이트를 소문자 16진수 64자로 생성하세요.
 비공개 터미널에서는 `python3 -c 'import secrets; print(secrets.token_hex(32))'`로도
 만들 수 있습니다. 값을 안전하게 보관하고 **Caddy 프로세스 환경변수**
-`RAKAZO_NATIVE_ACCESS_KEY`에 넣은 뒤 설정을 검증·적용합니다.
+`ALEXANDRIA_NATIVE_ACCESS_KEY`에 넣은 뒤 설정을 검증·적용합니다.
 컨테이너의 env-file을 바꾼 경우에는 보통 Caddy 컨테이너를 재생성해야 프로세스
 환경이 바뀝니다. 설정 reload만으로 외부 env-file 변경까지 반영되지는 않습니다.
 연결 중단을 고려해 적용하세요. 화면·앱 인증·비공개 원본용 키와 재사용하지 마세요.
 
 휴대폰에는 HTTPS 서버 주소와 **Header name** `X-Access-Key`,
-**Header value**에 생성한 값을 입력하고 저장합니다. 이후 기존 Rakazo 계정으로
+**Header value**에 생성한 값을 입력하고 저장합니다. 이후 기존 Alexandria 계정으로
 로그인합니다. 앱은 헤더를 안전한 저장소에 보관하고 해당 서버에만 전송하며,
 헤더를 실은 요청의 리다이렉트를 거부합니다. 외부 입구는 키를 검사한 뒤 제거해서
-전달하고, Rakazo는 별도의 앱 세션과 접근 권한을 확인합니다.
-`X-Rakazo-*`는 앱이 예약한 이름이므로 사용자 헤더 이름으로 쓰지 마세요.
+전달하고, Alexandria는 별도의 앱 세션과 접근 권한을 확인합니다.
+`X-Alexandria-*`는 앱이 예약한 이름이므로 사용자 헤더 이름으로 쓰지 마세요.
 
 네 가지 결과를 구분해 확인하세요. 키 없음→Google, 틀린 키→Google,
 올바른 키→JSON 상태 응답, 올바른 키만 있고 앱 세션 없음→보호된 RPC 거절입니다.
@@ -263,7 +263,7 @@ Google 인증 입구가 필요하다면
 키는 비밀번호처럼 다루고 로그·스크린샷에 남기지 마세요. 개인 비밀번호 관리자로
 전달합니다. 예제는 모바일 키 하나이며, 여러 기기를 쓰려면 접근 프록시에서
 각각 회수할 수 있는 별도 자격증명을 사용하는 편이 좋습니다. 분실하면 Caddy의
-실제 프로세스 환경에서 키를 삭제·교체하고 적용한 뒤 기기의 Rakazo 세션도
+실제 프로세스 환경에서 키를 삭제·교체하고 적용한 뒤 기기의 Alexandria 세션도
 회수하세요. 브라우저에서 Google 로그아웃만 해서는 기기 키가 회수되지 않습니다.
 
 외부 webhook이나 다른 연동은 자체 인증 설계가 필요합니다. API 전체를 인증 없이
@@ -289,10 +289,10 @@ Google 인증 입구가 필요하다면
 
 ## 봇에게 준 컴퓨터가 넘지 못할 경계
 
-예제는 API와 worker에 `rakazo-sandboxes` 안의 Pod 생성·조회·삭제와 명령 실행만
+예제는 API와 worker에 `alexandria-sandboxes` 안의 Pod 생성·조회·삭제와 명령 실행만
 허용합니다. 별도의 생성 심사 정책은 고정한 컴퓨터 이미지, 호스트 볼륨 없음,
 추가 컨테이너 없음, 서비스 계정 토큰 없음, Secret 환경변수 참조 없음 등을
-확인합니다. Kustomize가 API·worker와 같은 `rakazo-config` 설정으로 허용 이미지를
+확인합니다. Kustomize가 API·worker와 같은 `alexandria-config` 설정으로 허용 이미지를
 정책에 채웁니다. 컴퓨터를 만들 때 별도 ConfigMap 매개변수를 조회하거나 컨트롤러에
 ConfigMap 읽기 권한을 추가할 필요가 없습니다. 정책 템플릿만 적용하지 말고
 렌더링된 설치 구성을 적용하세요.
@@ -329,8 +329,8 @@ ConfigMap과 Secret 이름은 고정되어 있습니다. 값을 적용해도 실
 그래서 다음 시도에는 단순한 DB 실행 이력과 별개로 **마지막으로 배포를 완료한
 릴리스의 마이그레이션 목록**을 전달해야 합니다.
 
-예제 Job은 `migration.env`에서 만든 `rakazo-migration-state` ConfigMap의
-`RAKAZO_DEPLOYED_MIGRATIONS`를 반드시 읽습니다. 초기 빈 값도 명시적인 값입니다.
+예제 Job은 `migration.env`에서 만든 `alexandria-migration-state` ConfigMap의
+`ALEXANDRIA_DEPLOYED_MIGRATIONS`를 반드시 읽습니다. 초기 빈 값도 명시적인 값입니다.
 이미 데이터가 있는 DB에서는 지연된 삭제를 보수적으로 계속 보류합니다.
 ConfigMap이나 키가 없으면 보호장치 없이 진행하는 대신 Job이 시작되지 않습니다.
 매 업그레이드마다 예제 파일로 덮어쓰지 마세요.
@@ -369,15 +369,15 @@ ConfigMap이나 키가 없으면 보호장치 없이 진행하는 대신 Job이 
 (
   set -eu
   # Proceed only when the Job is terminal; never delete a running Job.
-  complete=$(kubectl -n rakazo get job rakazo-migrate -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}')
+  complete=$(kubectl -n alexandria get job alexandria-migrate -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}')
   case "$complete" in
     True) ;;
     *) echo "Stop: inspect and recover the migration before replacing this Job."; exit 1 ;;
   esac
-  kubectl -n rakazo logs job/rakazo-migrate > migration-previous.log
-  kubectl -n rakazo delete job rakazo-migrate
-  kubectl apply -k . -l rakazo.example/phase=migrate
-  kubectl -n rakazo wait --for=condition=complete job/rakazo-migrate --timeout=300s
+  kubectl -n alexandria logs job/alexandria-migrate > migration-previous.log
+  kubectl -n alexandria delete job alexandria-migrate
+  kubectl apply -k . -l alexandria.example/phase=migrate
+  kubectl -n alexandria wait --for=condition=complete job/alexandria-migrate --timeout=300s
 )
 ```
 
@@ -390,5 +390,5 @@ ConfigMap이나 키가 없으면 보호장치 없이 진행하는 대신 Job이 
 [백업과 복원](../self-host-backups.md)에서 확인할 수 있습니다.
 
 처음의 검은 화면으로 돌아가면 확인할 순서가 생깁니다. 컴퓨터가 켜졌는지,
-web에서 접근할 수 있는지, 외부 입구가 화면 권한을 Rakazo까지 전달했는지입니다.
+web에서 접근할 수 있는지, 외부 입구가 화면 권한을 Alexandria까지 전달했는지입니다.
 각 구간을 따로 확인하면 기다려야 할 때와 설정을 고쳐야 할 때를 구분할 수 있습니다.

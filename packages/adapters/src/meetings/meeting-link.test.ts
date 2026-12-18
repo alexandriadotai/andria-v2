@@ -1,4 +1,4 @@
-import { ClientError } from "@rakazo/core";
+import { ClientError } from "@alexandria/core";
 import { describe, expect, it } from "vitest";
 import { parseMeetingUrl } from "./meeting-link.js";
 

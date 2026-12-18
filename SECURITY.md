@@ -1,25 +1,12 @@
-# Security
+# Alexandria security policy
 
 ## Reporting vulnerabilities
 
-Email **security@rakazo.com** only. Do not open public GitHub issues for security bugs.
-
-Please include:
-
-- Steps to reproduce
-- Impact (what an attacker could do)
-- Whether the issue is already public
-
-We will acknowledge your report and work on a fix. Please do not file a public issue for unfixed vulnerabilities.
-
-## Other contact
-
-- General support: **support@rakazo.com**
-- Maintainer: **elie@rakazo.com**
+Contact the maintainers privately through your organization’s support channel. Include the affected revision, a minimal reproduction with synthetic data, the impact and whether the issue is already public. Keep secrets and customer data out of the report.
 
 ## Scope
 
-This policy covers the Rakazo self-hosted product in **this repository**.
+This policy covers the Alexandria self-hosted product in **this repository**.
 
 Out of scope:
 

@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { dispatcherFetch, PiAgentRuntime } from "@rakazo/adapters";
-import type { ModelConnectInput } from "@rakazo/contracts";
+import { dispatcherFetch, PiAgentRuntime } from "@alexandria/adapters";
+import type { ModelConnectInput } from "@alexandria/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startModelEmulator } from "../model-emulator.js";
 import type { EvalCase, Evidence } from "./cases.js";
@@ -305,7 +305,7 @@ describe("run store", () => {
   let dir: string;
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
   const store = () => {
-    dir = mkdtempSync(path.join(tmpdir(), "rakazo-run-store-"));
+    dir = mkdtempSync(path.join(tmpdir(), "alexandria-run-store-"));
     return new RunStore(dir);
   };
   const plan = (s: RunStore, fingerprint = "f1", rubric = "meaning-v1") =>

@@ -1,8 +1,8 @@
+import type { McpServerHealth } from "@alexandria/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@alexandria/contracts";
+import type { Prisma, PrismaClient } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type { OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
-import type { McpServerHealth } from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
 
 const HEALTH_MESSAGE_MAX = 2000;
 

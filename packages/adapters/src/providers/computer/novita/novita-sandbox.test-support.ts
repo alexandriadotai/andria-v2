@@ -1,4 +1,4 @@
-import { deferred } from "@rakazo/core/test-async";
+import { deferred } from "@alexandria/core/test-async";
 import {
   AuthenticationError,
   CommandExitError,

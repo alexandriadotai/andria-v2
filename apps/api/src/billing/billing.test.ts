@@ -1,7 +1,7 @@
-import type { BillingProvider } from "@rakazo/adapter-kit";
-import { BillingPaymentNotCompletedError } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { BillingProvider } from "@alexandria/adapter-kit";
+import { BillingPaymentNotCompletedError } from "@alexandria/adapter-kit";
+import type { Actor } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { handleRpcError } from "../rpc-errors.js";
 import { createBillingService } from "./billing.js";
@@ -10,7 +10,7 @@ import { trialOutcome } from "./trial-outcome.js";
 const actor: Actor = {
   userId: "user-1",
   spaceId: "space-1",
-  email: "user@rakazo.test",
+  email: "user@alexandria.test",
   isDeploymentOwner: false,
 };
 const price = { amount: 1000, currency: "usd", interval: "month" as const, intervalCount: 1 };

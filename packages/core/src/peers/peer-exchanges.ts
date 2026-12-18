@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import { peerReceiptMarksUnread } from "@rakazo/contracts";
+import type { MessageBlock } from "@alexandria/contracts";
+import { peerReceiptMarksUnread } from "@alexandria/contracts";
 import { clampBotMessage } from "../bots/bot-messages.js";
 import type { FoldedTranscript } from "../messages/message-visibility.js";
 

@@ -1,6 +1,6 @@
-import type { AgentRunModel } from "@rakazo/adapter-kit";
-import type { ModelRoleChoice } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { AgentRunModel } from "@alexandria/adapter-kit";
+import type { ModelRoleChoice } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { resolveComputerRunModel, turnCheckpointModelResolver } from "./computer-model-settings.js";
 

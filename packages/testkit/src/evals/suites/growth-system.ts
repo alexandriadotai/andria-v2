@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunModel, AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { parseModelJson } from "@rakazo/adapters/model-json";
+import type { AgentRunModel, AgentRunRequest, AgentRuntime } from "@alexandria/adapter-kit";
+import { parseModelJson } from "@alexandria/adapters/model-json";
 import { z } from "zod";
 import type { JudgeInput } from "../judge.js";
 

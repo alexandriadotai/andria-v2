@@ -1,5 +1,4 @@
-import { ORPCError } from "@orpc/server";
-import { MemoryRevisionConflictError } from "@rakazo/adapter-kit";
+import { MemoryRevisionConflictError } from "@alexandria/adapter-kit";
 import {
   buildAgentMemoryPrompt,
   isScratchpadStatus,
@@ -9,11 +8,11 @@ import {
   memoryProviderDescriptors,
   readAgentMemory,
   reviewMemorySuggestion,
-} from "@rakazo/adapters";
-import type { Actor, SettingsScope } from "@rakazo/contracts";
-import { isDeletableMemoryDocument, MEMORY_INDEX_PATH } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor, SettingsScope } from "@alexandria/contracts";
+import { isDeletableMemoryDocument, MEMORY_INDEX_PATH } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { Prisma } from "@alexandria/db";
 import {
   accountPreferencesChangesScope,
   assertCanChangeLockedBot,
@@ -24,7 +23,8 @@ import {
   isPrivateBot,
   listMemorySuggestions,
   lockBotForSettings,
-} from "@rakazo/db";
+} from "@alexandria/db";
+import { ORPCError } from "@orpc/server";
 import {
   disconnectMemoryProvider,
   persistMemoryProviderConfig,

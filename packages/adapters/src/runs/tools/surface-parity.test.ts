@@ -1,4 +1,4 @@
-import { SPACE_SCOPED_TOOLS_CAPABILITY, spaceScopedToolsEnabled } from "@rakazo/contracts";
+import { SPACE_SCOPED_TOOLS_CAPABILITY, spaceScopedToolsEnabled } from "@alexandria/contracts";
 import { describe, expect, it } from "vitest";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 
@@ -32,7 +32,7 @@ const SPACE_SHARED_TOOLS = [
   "web_fetch",
 ];
 
-describe("Slack <-> Rakazo surface parity & private context isolation", () => {
+describe("Slack <-> Alexandria surface parity & private context isolation", () => {
   it("enables spaceScopedToolsAllowed only when SpacePolicy explicitly grants capability:space_scoped_tools", () => {
     expect(spaceScopedToolsEnabled({ allowedTools: null })).toBe(false);
     expect(spaceScopedToolsEnabled({ allowedTools: ["mcp:srv-1"] })).toBe(false);

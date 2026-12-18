@@ -1,6 +1,6 @@
+import type { AgentRunRequest, ConnectorTool } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
 import type { Model } from "@earendil-works/pi-ai";
-import type { AgentRunRequest, ConnectorTool } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { ToolHost } from "./pi-runtime-tools.js";
 import { releaseToolCallBudget, toAgentTools, toolCallBudgetFor } from "./pi-runtime-tools.js";

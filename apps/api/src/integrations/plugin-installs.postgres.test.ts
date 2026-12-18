@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { createRouterClient } from "@orpc/server";
 import {
   EncryptedSecretStore,
   McpOAuthBroker,
   previewPluginInstall,
   skillReadFromTool,
   withSecretPersistence,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { buildSkillMd } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { createDb, runAsSystem, runAsTenant } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { buildSkillMd } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { createDb, runAsSystem, runAsTenant } from "@alexandria/db";
+import { createRouterClient } from "@orpc/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAgentSkillsService } from "../bots/agent-skills.js";
 import type { RouterDeps } from "../router.js";

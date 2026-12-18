@@ -13,53 +13,53 @@ resources:
   - network-policy.yaml
   - sandbox-policy.yaml
 configMapGenerator:
-  - name: rakazo-config
-    namespace: rakazo
+  - name: alexandria-config
+    namespace: alexandria
     envs:
       - config.env
-  - name: rakazo-installation
-    namespace: rakazo
+  - name: alexandria-installation
+    namespace: alexandria
     envs:
       - installation.env
-  - name: rakazo-migration-state
-    namespace: rakazo
+  - name: alexandria-migration-state
+    namespace: alexandria
     envs:
       - migration.env
 secretGenerator:
-  - name: rakazo-secrets
-    namespace: rakazo
+  - name: alexandria-secrets
+    namespace: alexandria
     envs:
       - secrets.env
 generatorOptions:
   disableNameSuffixHash: true
   labels:
-    rakazo.example/phase: foundation
+    alexandria.example/phase: foundation
 replacements:
   - source:
       kind: ConfigMap
-      name: rakazo-installation
+      name: alexandria-installation
       fieldPath: data.KUBERNETES_API_CIDR
     targets:
       - select:
           kind: NetworkPolicy
-          name: rakazo-api
+          name: alexandria-api
         fieldPaths:
           - spec.egress.5.to.0.ipBlock.cidr
       - select:
           kind: NetworkPolicy
-          name: rakazo-worker
+          name: alexandria-worker
         fieldPaths:
           - spec.egress.5.to.0.ipBlock.cidr
   # Render the image boundary from the same setting as API/worker; no runtime
   # admission parameter lookup or extra ConfigMap access is needed by the controller.
   - source:
       kind: ConfigMap
-      name: rakazo-config
+      name: alexandria-config
       fieldPath: data.KUBERNETES_SANDBOX_COMPUTER_IMAGE
     targets:
       - select:
           kind: ValidatingAdmissionPolicy
-          name: rakazo-example-computers
+          name: alexandria-example-computers
         fieldPaths:
           - spec.validations.0.expression
         options:
@@ -67,12 +67,12 @@ replacements:
           index: 1
   - source:
       kind: ConfigMap
-      name: rakazo-installation
+      name: alexandria-installation
       fieldPath: data.PREVIOUS_COMPUTER_IMAGE
     targets:
       - select:
           kind: ValidatingAdmissionPolicy
-          name: rakazo-example-computers
+          name: alexandria-example-computers
         fieldPaths:
           - spec.validations.0.expression
         options:

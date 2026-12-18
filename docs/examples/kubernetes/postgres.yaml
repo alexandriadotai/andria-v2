@@ -2,21 +2,21 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: rakazo-postgres
+  name: alexandria-postgres
   labels:
-    rakazo.example/phase: foundation
-  namespace: rakazo
+    alexandria.example/phase: foundation
+  namespace: alexandria
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: rakazo-postgres
+      app: alexandria-postgres
   template:
     metadata:
       labels:
-        app: rakazo-postgres
+        app: alexandria-postgres
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -48,12 +48,12 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: rakazo-secrets
+                  name: alexandria-secrets
                   key: POSTGRES_PASSWORD
             - name: POSTGRES_USER
-              value: rakazo
+              value: alexandria
             - name: POSTGRES_DB
-              value: rakazo
+              value: alexandria
           ports:
             - containerPort: 5432
           readinessProbe:
@@ -67,18 +67,18 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: rakazo-database
+            claimName: alexandria-database
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: rakazo-postgres
+  name: alexandria-postgres
   labels:
-    rakazo.example/phase: foundation
-  namespace: rakazo
+    alexandria.example/phase: foundation
+  namespace: alexandria
 spec:
   selector:
-    app: rakazo-postgres
+    app: alexandria-postgres
   ports:
     - port: 5432
       targetPort: 5432

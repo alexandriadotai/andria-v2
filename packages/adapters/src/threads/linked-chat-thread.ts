@@ -1,5 +1,5 @@
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { ChatMovedError, ensureMemberThread, isPrivateBot } from "@rakazo/db";
+import type { Prisma, PrismaClient } from "@alexandria/db";
+import { ChatMovedError, ensureMemberThread, isPrivateBot } from "@alexandria/db";
 
 /**
  * The chat a person's own outside messages reach on their bot: its shared chat, or their own

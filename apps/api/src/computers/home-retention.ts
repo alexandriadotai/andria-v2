@@ -1,9 +1,9 @@
-import type { TransactionalEmailProvider } from "@rakazo/adapter-kit";
-import type { RemoteDiskAgentHomeStore } from "@rakazo/adapters";
-import { sandboxKindsWhere } from "@rakazo/adapters";
-import type { HomeDeletionReason } from "@rakazo/auth";
-import { emailLocale, homeDeletionEmail } from "@rakazo/auth";
-import type { PrismaClient } from "@rakazo/db";
+import type { TransactionalEmailProvider } from "@alexandria/adapter-kit";
+import type { RemoteDiskAgentHomeStore } from "@alexandria/adapters";
+import { sandboxKindsWhere } from "@alexandria/adapters";
+import type { HomeDeletionReason } from "@alexandria/auth";
+import { emailLocale, homeDeletionEmail } from "@alexandria/auth";
+import type { PrismaClient } from "@alexandria/db";
 import {
   assertLeaseHeld,
   hasModelAccess,
@@ -12,8 +12,8 @@ import {
   Prisma,
   runAsSystem,
   withLease,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PLAN_ENDED_DAYS = 30;

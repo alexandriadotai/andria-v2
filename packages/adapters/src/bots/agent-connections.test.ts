@@ -1,6 +1,6 @@
-import { BOT_MESSAGE_MAX_HOPS } from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { RunHistoryWriteError } from "@rakazo/db";
+import { BOT_MESSAGE_MAX_HOPS } from "@alexandria/core";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
+import { RunHistoryWriteError } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentConnectionDeps } from "./agent-connections.js";
 import {

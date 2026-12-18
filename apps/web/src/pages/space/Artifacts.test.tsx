@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
+import { deferred, flush } from "@alexandria/core/test-async";
 import { i18n } from "@lingui/core";
-import { deferred, flush } from "@rakazo/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -32,10 +32,10 @@ vi.mock("../../lib/pages/artifact-open", () => ({
   downloadArtifactBytes: vi.fn(),
 }));
 vi.mock("../../lib/locale/relative-time", () => ({ formatRelativeTime: () => "just now" }));
-vi.mock("@rakazo/chat-ui/web", () => ({
+vi.mock("@alexandria/chat-ui/web", () => ({
   ChatMarkdown: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@alexandria/ui-web", () => {
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     AlertDialog: ({ children }: { children?: ReactNode }) => (
@@ -729,7 +729,7 @@ it("closes an HTML artifact when Escape arrives from its focused sandboxed ifram
       window.dispatchEvent(
         new MessageEvent("message", {
           source: iframe.contentWindow,
-          data: { type: "rakazo-page:escape" },
+          data: { type: "alexandria-page:escape" },
         }),
       ),
     );
@@ -741,7 +741,7 @@ it("closes an HTML artifact when Escape arrives from its focused sandboxed ifram
       window.dispatchEvent(
         new MessageEvent("message", {
           source: iframe.contentWindow,
-          data: { type: "rakazo-page:escape" },
+          data: { type: "alexandria-page:escape" },
         }),
       ),
     );

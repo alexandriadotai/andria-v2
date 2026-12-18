@@ -1,6 +1,6 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import { deferred, flush } from "@rakazo/core/test-async";
+import type { AdapterContext } from "@alexandria/adapter-kit";
+import { SandboxFileTooLargeError } from "@alexandria/adapter-kit";
+import { deferred, flush } from "@alexandria/core/test-async";
 import type { Delegation, ListObjectsOptions, ListObjectsResult, PutObjectOptions } from "disk";
 import { describe, expect, it } from "vitest";
 import { createRemoteDiskProvider } from "../../../storage/create-remote-disk.js";
@@ -203,7 +203,7 @@ describe("archilRemoteDiskConfigFromEnv & createRemoteDiskProvider", () => {
     expect(archilRemoteDiskConfigFromEnv({ REMOTE_DISK_API_KEY: "arc_test" })).toEqual({
       apiKey: "arc_test",
       region: "aws-us-east-1",
-      prefix: "rakazo-",
+      prefix: "alexandria-",
       baseUrl: undefined,
       s3BaseUrl: undefined,
     });
@@ -237,7 +237,7 @@ describe("ArchilRemoteDiskProvider", () => {
   it("reclaims orphaned delegations, requires pre-installed CLI, and issues per-session tokens", async () => {
     const client = new FakeArchilClient();
     const provider = new ArchilRemoteDiskProvider(
-      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "rakazo-" },
+      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "alexandria-" },
       async () => client,
     );
 
@@ -271,7 +271,7 @@ describe("ArchilRemoteDiskProvider", () => {
   it("revokes late-created tokens when issueMount is aborted in flight", async () => {
     const client = new FakeArchilClient();
     const provider = new ArchilRemoteDiskProvider(
-      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "rakazo-" },
+      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "alexandria-" },
       async () => client,
     );
     const { diskId } = await provider.createDisk({ homeKey: "home-1" }, ctx());
@@ -301,7 +301,7 @@ describe("ArchilRemoteDiskProvider", () => {
   it("honors maxFileBytes and onOversizedFile before downloading objects during export", async () => {
     const client = new FakeArchilClient();
     const provider = new ArchilRemoteDiskProvider(
-      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "rakazo-" },
+      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "alexandria-" },
       async () => client,
     );
     const { diskId } = await provider.createDisk({ homeKey: "home-1" }, ctx());
@@ -337,7 +337,7 @@ describe("ArchilRemoteDiskProvider", () => {
   it("reads, writes, lists, and deletes files directly via the disk API", async () => {
     const client = new FakeArchilClient();
     const provider = new ArchilRemoteDiskProvider(
-      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "rakazo-" },
+      { apiKey: "arc_test", region: "aws-us-east-1", prefix: "alexandria-" },
       async () => client,
     );
     const { diskId } = await provider.createDisk({ homeKey: "home-1" }, ctx());
@@ -399,7 +399,7 @@ describe("ArchilRemoteDiskProvider", () => {
     );
     client.disks.set(
       "dsk-other-deploy",
-      new FakeArchilDisk("dsk-other-deploy", "rakazo-abcdef0123456789", "aws-us-east-1"),
+      new FakeArchilDisk("dsk-other-deploy", "alexandria-abcdef0123456789", "aws-us-east-1"),
     );
     const provider = new ArchilRemoteDiskProvider(
       { apiKey: "arc_test", region: "aws-us-east-1", prefix: "staging-" },

@@ -1,10 +1,5 @@
-/** The repository a stock Rakazo deployment tracks. */
-export const OFFICIAL_REPO_URL = "https://github.com/elie222/rakazo";
-/**
- * The same repository under the organization it is moving to. GitHub redirects the old address, so
- * an install cloned from either one tracks the official repository and pulls its published images.
- */
-const OFFICIAL_REPO_URLS = [OFFICIAL_REPO_URL, "https://github.com/rakazobot/rakazo"];
+/** The repository a stock Alexandria deployment tracks. */
+export const OFFICIAL_REPO_URL = "https://github.com/anvil-studios-mvp/andria-v2";
 export const DEFAULT_UPDATE_REMOTE = "origin";
 
 const SCP_LIKE = /^(?<user>[A-Za-z0-9._-]+)@(?<host>[A-Za-z0-9._-]+):(?<path>[^:]+)$/;
@@ -84,7 +79,7 @@ function normalizeRepoPath(raw: string): string | null {
   return segments.join("/");
 }
 
-/** `github.com/elie222/rakazo` for every spelling of the same remote, for comparison only. */
+/** `github.com/anvil-studios-mvp/andria-v2` for every spelling of the same remote, for comparison only. */
 export function repoIdentity(url: string): string | null {
   const normalized = normalizeRepoUrl(url);
   if ("error" in normalized) return null;
@@ -114,9 +109,7 @@ function safePath(url: string): string | null {
 
 export function isOfficialRepoUrl(url: string): boolean {
   const identity = repoIdentity(url);
-  return (
-    identity !== null && OFFICIAL_REPO_URLS.some((official) => identity === repoIdentity(official))
-  );
+  return identity !== null && identity === repoIdentity(OFFICIAL_REPO_URL);
 }
 
 export function normalizeUpdateBranch(input: string): BranchResult {
@@ -168,7 +161,7 @@ export type RestartSupervisor =
   | { kind: "systemd" | "pm2" | "declared"; label: string }
   | { kind: "none"; label: null };
 
-export const RESTART_SUPERVISOR_ENV = "RAKAZO_UPDATE_RESTART_SUPERVISOR";
+export const RESTART_SUPERVISOR_ENV = "ALEXANDRIA_UPDATE_RESTART_SUPERVISOR";
 
 /**
  * Whether something outside this process will start it again after it exits. Docker restart
@@ -187,7 +180,7 @@ export function detectRestartSupervisor(
 
 export function restartSupervisorAdvice(supervisor: RestartSupervisor): string {
   if (supervisor.kind !== "none") {
-    return `Rakazo will exit after updating and ${supervisor.label} will start it on the new code.`;
+    return `Alexandria will exit after updating and ${supervisor.label} will start it on the new code.`;
   }
-  return `No process supervisor was detected, so Rakazo will not exit on its own. Restart the API, worker, and web processes yourself, or set ${RESTART_SUPERVISOR_ENV} to the supervisor that restarts them (for example "docker" with restart: unless-stopped, or run under systemd with Restart=always).`;
+  return `No process supervisor was detected, so Alexandria will not exit on its own. Restart the API, worker, and web processes yourself, or set ${RESTART_SUPERVISOR_ENV} to the supervisor that restarts them (for example "docker" with restart: unless-stopped, or run under systemd with Restart=always).`;
 }

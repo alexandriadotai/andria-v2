@@ -1,12 +1,12 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { SidebarPin } from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging/best-effort";
+import type { SidebarPin } from "@alexandria/contracts";
+import { bestEffort } from "@alexandria/logging/best-effort";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, PinOff, Table2 } from "lucide-react";
 import { useRef, useState } from "react";

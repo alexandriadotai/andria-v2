@@ -1,6 +1,6 @@
-import type { ModelCatalogEntry } from "@rakazo/contracts";
-import { NO_SPACE_POLICY } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { ModelCatalogEntry } from "@alexandria/contracts";
+import { NO_SPACE_POLICY } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import { describe, expect, it } from "vitest";
 import { lockableSpacePolicy, ModelNotLockableError } from "./space-policy.js";
 

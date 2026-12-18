@@ -1,6 +1,6 @@
-import type { BillingSubscriptionSnapshot } from "@rakazo/adapter-kit";
-import { retry } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import type { BillingSubscriptionSnapshot } from "@alexandria/adapter-kit";
+import { retry } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging";
 import type { ScheduleLifecycleEmail } from "../email/lifecycle-email.js";
 import {
   AGENT_IMPORT_EMAIL_DELAY_MS,

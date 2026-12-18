@@ -12,7 +12,7 @@ import { usePasskeysSupported } from "../../lib/auth/passkeys";
 import { clearSpaceSelection } from "../../lib/query/rpc";
 import { AuthPage } from "./Auth";
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   Button: ({
     children,
     variant,
@@ -23,7 +23,7 @@ vi.mock("@rakazo/ui-web", () => ({
       {children}
     </button>
   ),
-  LogoAvatar: () => <svg aria-hidden="true" data-rakazo-logo="" />,
+  LogoAvatar: () => <svg aria-hidden="true" data-alexandria-logo="" />,
   Input: (props: React.ComponentProps<"input">) => <input {...props} />,
   InputOTP: ({
     maxLength,
@@ -91,7 +91,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.restoreAllMocks();
-  delete window.rakazoDesktop;
+  delete window.alexandriaDesktop;
   localStorage.clear();
 });
 async function render(mode: "in" | "up" | "forgot" = "in", entry = "/") {
@@ -162,7 +162,7 @@ it.each(["in", "up"] as const)("offers providers before the email form on %s", a
   expect(host.querySelector('input[name="email"]')).toBeNull();
   expect(provider.dataset.variant).toBe("outline");
   expect(emailChoice.dataset.variant).toBe("outline");
-  expect(host.querySelector("[data-rakazo-logo]")).not.toBeNull();
+  expect(host.querySelector("[data-alexandria-logo]")).not.toBeNull();
   expect(
     provider.compareDocumentPosition(emailChoice) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -197,7 +197,7 @@ it("shows a configured provider beside the password form and hides the rest", as
   expect(apple.querySelector("svg")).not.toBeNull();
   expect(emailChoice.dataset.variant).toBe("outline");
   expect(host.textContent).toContain("Welcome back");
-  expect(host.querySelector("[data-rakazo-logo]")).not.toBeNull();
+  expect(host.querySelector("[data-alexandria-logo]")).not.toBeNull();
   await act(async () => google.click());
   expect(authClient.signIn.social).toHaveBeenCalledWith(
     expect.objectContaining({ provider: "google" }),
@@ -244,7 +244,7 @@ it("hides SSO in password recovery", async () => {
 
 it("selects a non-redirecting SSO request on desktop", async () => {
   vi.spyOn(window, "open").mockReturnValue({ close: vi.fn() } as unknown as Window);
-  window.rakazoDesktop = {} as NonNullable<Window["rakazoDesktop"]>;
+  window.alexandriaDesktop = {} as NonNullable<Window["alexandriaDesktop"]>;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(capabilities);
   vi.mocked(authClient.signIn.social).mockResolvedValue({
     data: null,
@@ -263,7 +263,9 @@ it("selects a non-redirecting SSO request on desktop", async () => {
 
 it("lets the desktop app change its server from sign in", async () => {
   const change = vi.fn(async () => undefined);
-  window.rakazoDesktop = { server: { change } } as unknown as NonNullable<Window["rakazoDesktop"]>;
+  window.alexandriaDesktop = { server: { change } } as unknown as NonNullable<
+    Window["alexandriaDesktop"]
+  >;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(capabilities);
   await render();
   const button = Array.from(host.querySelectorAll("button")).find(
@@ -336,7 +338,7 @@ it("waits for a click when storage cannot save that it started", async () => {
 });
 
 it("waits for a click on desktop, where sign-in opens a window", async () => {
-  window.rakazoDesktop = {} as NonNullable<Window["rakazoDesktop"]>;
+  window.alexandriaDesktop = {} as NonNullable<Window["alexandriaDesktop"]>;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(ssoOnly);
   await render();
   expect(authClient.signIn.social).not.toHaveBeenCalled();

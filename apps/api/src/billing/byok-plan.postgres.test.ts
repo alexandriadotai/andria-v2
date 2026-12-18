@@ -1,9 +1,9 @@
-import type { MediaGenerationProvider, SandboxProvider } from "@rakazo/adapter-kit";
-import type * as Adapters from "@rakazo/adapters";
-import { BillingEmulator, sandboxAllowance } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { BYOK_TIERS } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { MediaGenerationProvider, SandboxProvider } from "@alexandria/adapter-kit";
+import type * as Adapters from "@alexandria/adapters";
+import { BillingEmulator, sandboxAllowance } from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { BYOK_TIERS } from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import {
   asSystem,
   billingAccountForOrganization,
@@ -12,12 +12,12 @@ import {
   createDb,
   planComputerSize,
   spaceHasModelAccess,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBillingService } from "./billing.js";
 
 // Computer use is read from runs and deployment settings that other suites share; tests set it.
-vi.mock("@rakazo/adapters", async (importOriginal) => ({
+vi.mock("@alexandria/adapters", async (importOriginal) => ({
   ...(await importOriginal<typeof Adapters>()),
   sandboxAllowance: vi.fn(async () => null),
 }));
@@ -31,7 +31,7 @@ dbTests("own-key plan", () => {
   const actor: Actor = {
     userId,
     spaceId,
-    email: `byok-${stamp}@rakazo.test`,
+    email: `byok-${stamp}@alexandria.test`,
     isDeploymentOwner: false,
   };
   const provider = new BillingEmulator({ modelCredits: true, namespace: `byok-${stamp}` });

@@ -1,4 +1,4 @@
-import { deferred, flush } from "@rakazo/core/test-async";
+import { deferred, flush } from "@alexandria/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startUpdateSchedule } from "./schedule.js";
 

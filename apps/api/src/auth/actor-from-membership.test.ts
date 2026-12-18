@@ -1,6 +1,6 @@
-import type { Auth } from "@rakazo/auth";
-import type { PrismaClient } from "@rakazo/db";
-import { requireMembership } from "@rakazo/db";
+import type { Auth } from "@alexandria/auth";
+import type { PrismaClient } from "@alexandria/db";
+import { requireMembership } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import { actorFromMembership, requestSessions } from "./request-session.js";
 

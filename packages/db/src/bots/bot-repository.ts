@@ -7,7 +7,7 @@ import type {
   ListedBot,
   MessageBlock,
   SpaceBot,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   canonicalPiProviderId,
   DEFAULT_NEW_BOT_AVATAR_SET,
@@ -15,8 +15,8 @@ import {
   InstructionVersionSchema,
   initialBotMemory,
   resolveBotAvatarSet,
-} from "@rakazo/contracts";
-import { ClientError, displayName, phoneCallSettings, ringingCall } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { ClientError, displayName, phoneCallSettings, ringingCall } from "@alexandria/core";
 import type { ComputerMode } from "../computers/computers.js";
 import {
   ensureComputerRecord,

@@ -1,6 +1,6 @@
+import { Button, buttonVariants } from "@alexandria/ui-web";
+import { cn } from "@alexandria/ui-web/lib/utils";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { Button, buttonVariants } from "@rakazo/ui-web";
-import { cn } from "@rakazo/ui-web/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
@@ -111,7 +111,7 @@ function ReleaseFreshnessNotice({
       />{" "}
       <a
         className="underline underline-offset-2"
-        href="https://rakazo.com/docs/self-host-upgrading/"
+        href="https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/self-host-upgrading.md"
         target="_blank"
         rel="noreferrer"
       >

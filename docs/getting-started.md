@@ -1,13 +1,12 @@
 # Getting started
 
-Rakazo gives you AI bots that each do a job for you. Each one has its own conversations, memory,
+Alexandria gives you AI bots that each do a job for you. Each one has its own conversations, memory,
 routines, and computer, and you can reach it from the web, desktop, and mobile apps.
 
 ## Start with your first bot
 
-1. Sign in at [app.rakazo.com](https://app.rakazo.com), or run your own instance with the
-   [self-hosting guide](./self-host.md).
-2. When you set up a new account, Rakazo creates your first bot, **Chief**. On the web and
+1. Sign in to your Alexandria deployment or [run it locally](../README.md#local-development-source-checkout).
+2. When you set up a new account, Alexandria creates your first bot, **Chief**. On the web and
    desktop, Chief's chat opens automatically. On mobile, tap **Chief** in the bot list. If
    there isn't a bot in your current space, choose **New bot**.
 3. Tell the bot its job in plain words. It asks for anything else it needs.
@@ -16,9 +15,8 @@ More in [Bots and chats](./bots-and-chats.md).
 
 ## Connect your apps
 
-Bots work in the apps you already use: Gmail, Slack, Notion, GitHub, and
-[1,400+ more](/integrations/). Ask a bot to connect one and approve the sign-in it sends you. See
-[Connect apps](./integrations.md).
+[Connect Slack](./messaging-apps.md#slack) to work with Chief in a thread. To use Gmail, Notion,
+GitHub or [other integrations](./integrations.md), ask Chief to connect the app and approve the sign-in.
 
 ## Give it a schedule
 

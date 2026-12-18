@@ -1,4 +1,4 @@
-import type { CredentialProxyProvider } from "@rakazo/adapter-kit";
+import type { CredentialProxyProvider } from "@alexandria/adapter-kit";
 import { OneCliCredentialProxy } from "../providers/credential-proxy/onecli/onecli-credential-proxy.js";
 
 /** The deployment's credential proxy, or undefined when none is configured. */

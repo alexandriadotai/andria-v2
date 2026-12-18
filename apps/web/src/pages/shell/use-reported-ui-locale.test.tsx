@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { deferred } from "@rakazo/core/test-async";
-import { installConsoleLogger } from "@rakazo/logging/console-logger";
+import { deferred } from "@alexandria/core/test-async";
+import { installConsoleLogger } from "@alexandria/logging/console-logger";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

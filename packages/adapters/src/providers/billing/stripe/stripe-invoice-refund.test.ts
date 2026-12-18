@@ -42,7 +42,7 @@ function fixture(options?: {
     id: "re_fixture",
     amount: 1000,
     status: "pending",
-    metadata: { rakazo_operator_refund: "1" },
+    metadata: { alexandria_operator_refund: "1" },
   };
   const latestCharge = { ...charge, ...options?.charge };
   const list = (data: unknown[]) => Response.json({ data, has_more: false });
@@ -107,7 +107,7 @@ describe("operator invoice refunds", () => {
       charge: "ch_fixture",
       amount: "1000",
       reason: "requested_by_customer",
-      "metadata[rakazo_operator_refund]": "1",
+      "metadata[alexandria_operator_refund]": "1",
     });
   });
 

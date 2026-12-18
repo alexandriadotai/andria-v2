@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { AccessGrant, CreditCodeSummary } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { AccessGrant, CreditCodeSummary } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -45,7 +45,7 @@ vi.mock("../../lib/query/user-error", () => ({
 }));
 vi.mock("../../components/WindowChrome", () => ({ WindowChrome: () => null }));
 vi.mock("../../components/PageLoading", () => ({ PageLoading: () => null }));
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@alexandria/ui-web", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Badge: Pass,

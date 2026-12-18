@@ -1,11 +1,14 @@
+import type {
+  ModelCredentialFailedState,
+  ModelCredentialRetireReason,
+} from "@alexandria/adapter-kit";
+import { isModelCredentialRejected } from "@alexandria/adapter-kit";
+import { containsSecret, redactSecrets } from "@alexandria/core";
+import type { Deferred } from "@alexandria/core/test-async";
+import { deferred, flush } from "@alexandria/core/test-async";
+import type { PrismaClient } from "@alexandria/db";
+import { createLogger, createTestSink, getLogger, installLogger } from "@alexandria/logging";
 import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
-import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@rakazo/adapter-kit";
-import { isModelCredentialRejected } from "@rakazo/adapter-kit";
-import { containsSecret, redactSecrets } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred, flush } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
-import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
 import type { Mock } from "vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

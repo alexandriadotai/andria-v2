@@ -1,10 +1,10 @@
-import type { AppearancePreference, ResolvedAppearance } from "@rakazo/ui-tokens";
+import type { AppearancePreference, ResolvedAppearance } from "@alexandria/ui-tokens";
 import {
   normalizeAppearancePreference,
   resolveAppearance,
   UI_APPEARANCE_STORAGE_KEY,
   webTokensForAppearance,
-} from "@rakazo/ui-tokens";
+} from "@alexandria/ui-tokens";
 import { createStoredPreference } from "./stored-preference";
 
 export type { AppearancePreference, ResolvedAppearance };

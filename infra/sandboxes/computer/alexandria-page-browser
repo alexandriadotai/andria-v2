@@ -2,7 +2,7 @@
 """Serve the page-browser commands on the Chromium showing on this computer's DISPLAY.
 
 agent-browser (pinned in the image) attaches to that Chromium over CDP and browses. This wrapper
-keeps Rakazo's contract and policy on top: which tab, refs that must still name the element the
+keeps Alexandria's contract and policy on top: which tab, refs that must still name the element the
 bot saw, the snapshot's size, masked secrets, upload confinement, and the computer_act fallback.
 Saved logins, cards and pay tokens go through page_secrets instead.
 """
@@ -27,13 +27,13 @@ import urllib.request
 from typing import Any, Callable
 from urllib.parse import unquote, urljoin, urlsplit
 
-sys.path[:0] = [os.path.dirname(os.path.realpath(__file__)), "/usr/local/lib/rakazo"]
+sys.path[:0] = [os.path.dirname(os.path.realpath(__file__)), "/usr/local/lib/alexandria"]
 import page_secrets  # noqa: E402
 from page_secrets import CardFieldUncertain, Refused, payment_frame_origin  # noqa: E402
 
 discover_ws_url = page_secrets.discover_ws_url
 
-AGENT_BROWSER = os.environ.get("RAKAZO_AGENT_BROWSER") or "/usr/local/bin/agent-browser"
+AGENT_BROWSER = os.environ.get("ALEXANDRIA_AGENT_BROWSER") or "/usr/local/bin/agent-browser"
 
 NO_ANSWER = "The page did not answer in time."
 STALE_REF = "Stale element ref: the page has changed since that snapshot. Use a ref from the page below."
@@ -127,10 +127,10 @@ def display_num() -> int:
 
 
 def cdp_port() -> int:
-    override = os.environ.get("RAKAZO_CDP_PORT")
+    override = os.environ.get("ALEXANDRIA_CDP_PORT")
     if override:
         return int(override)
-    # rakazo-browser uses 9221 + display number (:1 -> 9222).
+    # alexandria-browser uses 9221 + display number (:1 -> 9222).
     return 9221 + display_num()
 
 
@@ -349,7 +349,7 @@ class AgentBrowser:
 
     def __init__(self, port: int) -> None:
         self.port = port
-        self.home = os.path.join(tempfile.gettempdir(), f"rakazo-ab-{os.getuid()}")
+        self.home = os.path.join(tempfile.gettempdir(), f"alexandria-ab-{os.getuid()}")
         os.makedirs(self.home, mode=0o700, exist_ok=True)
         info = os.lstat(self.home)
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
@@ -469,12 +469,12 @@ PAGE_LOAD = r"""({ href: location.href, ready: document.readyState, began: perfo
 # dropdowns, and the merchant account a pay token checkout names in the page itself.
 PAGE_STATE = r"""(() => {
   const masked = [...document.querySelectorAll("input, textarea")]
-    .filter((el) => el.value && (el.type === "password" || el.hasAttribute("data-rakazo-filled")
+    .filter((el) => el.value && (el.type === "password" || el.hasAttribute("data-alexandria-filled")
       || getComputedStyle(el).webkitTextSecurity !== "none"))
     .map((el) => el.value);
   const choices = [];
   const visit = (root) => {
-    for (const select of root.querySelectorAll("select[data-rakazo-filled]")) {
+    for (const select of root.querySelectorAll("select[data-alexandria-filled]")) {
       for (const option of select.selectedOptions) {
         choices.push(option.value, (option.label || option.text).replace(/\s+/g, " ").trim());
       }
@@ -766,8 +766,8 @@ def frame_site(src: Any) -> str:
 # page tools cannot read. It is saved as a download of the tab's own address, once per document, so
 # the bot reads the file instead.
 SAVE_PDF = r"""(() => {
-  if (document.contentType !== "application/pdf" || window.__rakazoPdfSaved) return false;
-  window.__rakazoPdfSaved = true;
+  if (document.contentType !== "application/pdf" || window.__alexandriaPdfSaved) return false;
+  window.__alexandriaPdfSaved = true;
   const link = document.createElement("a");
   link.href = location.href;
   link.download = NAME;
@@ -1464,13 +1464,13 @@ TYPE_START = "(() => {" + CODE_BOXES + r"""
   } else if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.value) {
     empty(el);
   }
-  window.__rakazoTyping = { token: "TOKEN", el, code, start, leaving: () => leaving };
+  window.__alexandriaTyping = { token: "TOKEN", el, code, start, leaving: () => leaving };
   return { multiline: !(el instanceof HTMLInputElement) };
 })()"""
 
 # Focus may move on by itself to the next box of the code, and nowhere else.
 TYPE_CHECK = "(() => {" + CODE_BOXES + r"""
-  const typing = window.__rakazoTyping;
+  const typing = window.__alexandriaTyping;
   if (typing?.token !== "TOKEN" || typing.leaving()) throw new Error("Typing stopped: page");
   const active = focused();
   const { el, code } = typing;
@@ -1481,7 +1481,7 @@ TYPE_CHECK = "(() => {" + CODE_BOXES + r"""
 })()"""
 
 TYPE_DONE = "(() => {" + CODE_BOXES + r"""
-  const typing = window.__rakazoTyping;
+  const typing = window.__alexandriaTyping;
   if (typing?.token !== "TOKEN") return { kept: true };
   const { el, code, start } = typing;
   const letters = (value) => String(value).replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
@@ -1632,7 +1632,7 @@ class PageLoad:
 def max_file_bytes() -> int:
     """The most bytes a file moved between this computer and a page may have, uploaded or downloaded."""
     try:
-        override = int(os.environ.get("RAKAZO_BROWSER_UPLOAD_MAX_BYTES", ""))
+        override = int(os.environ.get("ALEXANDRIA_BROWSER_UPLOAD_MAX_BYTES", ""))
     except ValueError:
         return MAX_UPLOAD_BYTES
     return override if override > 0 else MAX_UPLOAD_BYTES
@@ -1732,7 +1732,7 @@ class Downloads:
 
     def __init__(self, client: CdpClient, folder: Any, session_id: str | None = None, home: str | None = None) -> None:
         self.client = client
-        self.home = os.path.realpath(home or os.environ.get("HOME") or "/home/rakazo")
+        self.home = os.path.realpath(home or os.environ.get("HOME") or "/home/alexandria")
         try:
             self.folder: str | None = download_folder(folder, self.home)
         except (RuntimeError, OSError):
@@ -1787,7 +1787,7 @@ class Downloads:
             # Detached and holding none of this call's files or connections, so the call ends now. Each
             # call that leaves a download running starts one; it ends with them or after FINISH_LATER_SECONDS.
             env = {key: value for key, value in os.environ.items()
-                   if key not in ("RAKAZO_BROWSER_ARGS_STDIN", "RAKAZO_BROWSER_WATCH_STDIN")}
+                   if key not in ("ALEXANDRIA_BROWSER_ARGS_STDIN", "ALEXANDRIA_BROWSER_WATCH_STDIN")}
             subprocess.Popen([sys.executable, os.path.abspath(__file__), "finish", json.dumps({"downloads": later})],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True, close_fds=True, env=env)
@@ -1882,7 +1882,7 @@ PURCHASE_REFUSED = ("This click would complete a purchase, so the user must appr
 # world, so the page cannot hide a button or fake an approval; it can only word its own text.
 PURCHASE_HELPERS = r"""
 (() => {
-  if (window.__rakazoPurchase) return true;
+  if (window.__alexandriaPurchase) return true;
   function visible(el) {
     if (!(el instanceof Element)) return false;
     const style = window.getComputedStyle(el);
@@ -2214,7 +2214,7 @@ PURCHASE_HELPERS = r"""
   // The window's page starts below its toolbar. Calibrated for a window with the plain toolbar and no side
   // panel or docked tools: anything else moves the page, so a spot cannot be placed.
   const TOOLBAR_HEIGHT = 87;
-  window.__rakazoPurchase = {
+  window.__alexandriaPurchase = {
     // Where a physical screen point lands in the page's CSS pixels.
     pagePoint(x, y, display) {
       const ratio = window.devicePixelRatio;
@@ -2324,7 +2324,7 @@ class Purchases:
         self.client.close()
 
     def ask(self, session: str, world: int | None, call: str) -> Any:
-        return page_secrets.eval_json(self.client, session, f"{PURCHASE_HELPERS}, window.__rakazoPurchase.{call}",
+        return page_secrets.eval_json(self.client, session, f"{PURCHASE_HELPERS}, window.__alexandriaPurchase.{call}",
                                       context_id=world)
 
     def where(self) -> dict[str, str]:
@@ -2448,7 +2448,7 @@ class Purchases:
                                                            "executionContextId": inner}, session_id=session)
                 value = page_secrets.page_value(client.call("Runtime.callFunctionOn", {
                     "objectId": resolved["object"]["objectId"], "returnByValue": True,
-                    "functionDeclaration": "function () { return window.__rakazoPurchase.purchaseOfNode(this, false); }",
+                    "functionDeclaration": "function () { return window.__alexandriaPurchase.purchaseOfNode(this, false); }",
                 }, session_id=session))
                 # Nothing paying in the frame itself: the page around it may still be the checkout.
                 return ("buy", value) if isinstance(value, dict) else ("unknown", None)
@@ -2556,7 +2556,7 @@ def resolve_upload_paths(paths: Any, home: str | None = None, roots: list[str] |
     """Resolve regular files within trusted roots before handing them to Chromium."""
     if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_UPLOAD_FILES:
         raise RuntimeError(f"upload needs 1 to {MAX_UPLOAD_FILES} file paths")
-    home = os.path.realpath(home or os.environ.get("HOME") or "/home/rakazo")
+    home = os.path.realpath(home or os.environ.get("HOME") or "/home/alexandria")
     location = "your folder or shared/" if roots is not None else "this computer's home folder"
     allowed = [home]
     if roots is not None:
@@ -2656,7 +2656,7 @@ def tab_deadline() -> float:
 
 
 def browser_health(tab_count: int | None) -> dict[str, Any]:
-    if os.environ.get("RAKAZO_BROWSER_VM_MEMORY") != "1":
+    if os.environ.get("ALEXANDRIA_BROWSER_VM_MEMORY") != "1":
         return {}
     try:
         with open("/proc/meminfo", encoding="ascii") as source:
@@ -2676,11 +2676,11 @@ def browser_health(tab_count: int | None) -> dict[str, Any]:
 
 
 def run(argv: list[str]) -> int:
-    stdin_args = read_stdin_line() if os.environ.get("RAKAZO_BROWSER_ARGS_STDIN") == "1" else None
-    if os.environ.get("RAKAZO_BROWSER_WATCH_STDIN") == "1":
+    stdin_args = read_stdin_line() if os.environ.get("ALEXANDRIA_BROWSER_ARGS_STDIN") == "1" else None
+    if os.environ.get("ALEXANDRIA_BROWSER_WATCH_STDIN") == "1":
         threading.Thread(target=exit_when_stdin_closes, daemon=True).start()
     if len(argv) < 2:
-        print(json.dumps({"ok": False, "error": "usage: rakazo-page-browser <command> [json-args]",
+        print(json.dumps({"ok": False, "error": "usage: alexandria-page-browser <command> [json-args]",
                           "fallback": "computer_act"}))
         return 2
     command = argv[1]

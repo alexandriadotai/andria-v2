@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@alexandria/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { blocksToAgentHistoryText } from "../messages/attachments.js";
 import { callIdFromClientNonce } from "./call-nonce.js";

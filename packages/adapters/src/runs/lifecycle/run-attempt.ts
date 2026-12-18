@@ -1,6 +1,6 @@
-import type { AgentContextStrategy } from "@rakazo/adapter-kit";
-import type { RunStatus } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isTerminal } from "@rakazo/core";
+import type { AgentContextStrategy } from "@alexandria/adapter-kit";
+import type { RunStatus } from "@alexandria/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isTerminal } from "@alexandria/core";
 import {
   accountDeactivated,
   appendEventInTransaction,
@@ -15,8 +15,8 @@ import {
   settleReleasedTakeoverCards,
   spacePaused,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
-import { bestEffort, enrichLogContext, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, enrichLogContext, getLogger } from "@alexandria/logging";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import {
   acquireComputerExecutionLease,

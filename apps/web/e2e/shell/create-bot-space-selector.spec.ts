@@ -4,7 +4,12 @@ import { captureScreenshot, completeOnboarding, openNewBot, signup } from "../he
 test("the New bot dialog defaults to the current space and offers another space", async ({
   page,
 }, testInfo) => {
-  await signup(page, `bot-space-selector-${Date.now()}@rakazo.test`, "password12", "Bot Creator");
+  await signup(
+    page,
+    `bot-space-selector-${Date.now()}@alexandria.test`,
+    "password12",
+    "Bot Creator",
+  );
   await completeOnboarding(page);
 
   const secondSpace = await page.request.post("/rpc/spaces/create", {

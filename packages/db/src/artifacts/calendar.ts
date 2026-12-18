@@ -1,12 +1,12 @@
-import type { CalendarRangeQuery, CalendarSource } from "@rakazo/adapter-kit";
+import type { CalendarRangeQuery, CalendarSource } from "@alexandria/adapter-kit";
 import type {
   CalendarEntry,
   CalendarEntryStatus,
   CreateCalendarEntryInput,
   UpdateCalendarEntryInput,
-} from "@rakazo/contracts";
-import { CalendarEntryStatusSchema } from "@rakazo/contracts";
-import { ClientError, calendarOccurrences } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { CalendarEntryStatusSchema } from "@alexandria/contracts";
+import { ClientError, calendarOccurrences } from "@alexandria/core";
 import { routineActorVisibleWhere } from "../bots/member-threads.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type { ThreadEvents } from "../threads/events.js";

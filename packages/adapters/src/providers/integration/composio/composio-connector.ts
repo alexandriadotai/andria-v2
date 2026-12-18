@@ -1,9 +1,4 @@
 import type {
-  Composio,
-  ConnectedAccountStatus,
-  ToolRouterCreateSessionConfig,
-} from "@composio/core";
-import type {
   AdapterContext,
   ConnectedConnector,
   ConnectorCall,
@@ -11,10 +6,15 @@ import type {
   ConnectorEvent,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
-import { ConnectorAuthUnavailableError } from "@rakazo/adapter-kit";
-import { isVitestRuntime } from "@rakazo/core/node/test-runtime";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import { ConnectorAuthUnavailableError } from "@alexandria/adapter-kit";
+import { isVitestRuntime } from "@alexandria/core/node/test-runtime";
+import { bestEffort, getLogger } from "@alexandria/logging";
+import type {
+  Composio,
+  ConnectedAccountStatus,
+  ToolRouterCreateSessionConfig,
+} from "@composio/core";
 import { collectPages, filterCatalog } from "../../../integrations/connector-catalog.js";
 import { isLazyCatalogControlRoute } from "../../../tools/lazy-tool-catalog.js";
 import { connectedCalendarProvider } from "./calendar.js";
@@ -485,7 +485,7 @@ export class ComposioConnector implements ComposioProvider {
   }
 
   private async loadDirectory(): Promise<ToolkitDirectoryEntry[]> {
-    const session = await this.sessionFor("__rakazo_catalog__");
+    const session = await this.sessionFor("__alexandria_catalog__");
     const [toolkits, metadata] = await Promise.all([
       collectPages((cursor) => session.toolkits({ limit: 50, cursor })),
       // Without this lookup every app stays listed, as before.

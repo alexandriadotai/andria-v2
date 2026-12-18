@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { AdapterContext, MessagingInboundEvent, SecretStore } from "@rakazo/adapter-kit";
+import type { AdapterContext, MessagingInboundEvent, SecretStore } from "@alexandria/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   ChatSdkMessagingSurface,
@@ -108,7 +108,7 @@ function inboundWhatsAppEvent(
         ...(overrides.from !== undefined ? { from: overrides.from } : { from: SHARED_LINE }),
         status: "received",
         created_at: createdAt,
-        parts: overrides.parts ?? [{ type: "text", body: "Bonjour Rakazo" }],
+        parts: overrides.parts ?? [{ type: "text", body: "Bonjour Alexandria" }],
       },
     },
   };
@@ -370,7 +370,7 @@ describe("Linq WhatsApp webhook verification, rotation & intake", () => {
       threadId: "linq-whatsapp:wchat-1",
       handle: "m-fr",
       from: FRENCH_USER,
-      content: "Bonjour Rakazo",
+      content: "Bonjour Alexandria",
       isDirect: true,
       sentAt: new Date("2026-11-05T10:00:00.000Z"),
     });

@@ -1,20 +1,20 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown, LinkFaviconsContext, RemoteImagesContext } from "@rakazo/chat-ui/web";
+import { ChatMarkdown, LinkFaviconsContext, RemoteImagesContext } from "@alexandria/chat-ui/web";
 import type {
   Bot,
   BotTemplate,
   BotTemplateListing,
   ConnectionCatalogItem,
-} from "@rakazo/contracts";
-import { isBotTemplateChanged } from "@rakazo/contracts";
+} from "@alexandria/contracts";
+import { isBotTemplateChanged } from "@alexandria/contracts";
 import {
   botTemplateApps,
   botTemplateInstructionsText,
   botTemplateSkillText,
   formatCron,
-} from "@rakazo/core";
-import { cronLabels } from "@rakazo/i18n/cron";
-import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
+} from "@alexandria/core";
+import { cronLabels } from "@alexandria/i18n/cron";
+import { Button, SectionHeading, Spinner } from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {

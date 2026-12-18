@@ -1,6 +1,6 @@
-import { messagingReplyJobKey } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { externalConversationAsksPath, pageWebAppUrl } from "@rakazo/contracts";
+import { messagingReplyJobKey } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
+import { externalConversationAsksPath, pageWebAppUrl } from "@alexandria/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   BOT_MESSAGE_MAX_HOPS,
@@ -14,8 +14,8 @@ import {
   pageLinksAsTitles,
   productTextLines,
   teamChatResponseText,
-} from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@alexandria/core";
+import type { Prisma } from "@alexandria/db";
 import {
   accountDeactivated,
   appendEventInTransaction,
@@ -31,7 +31,7 @@ import {
   sharedBotMessagingIdentity,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { z } from "zod";
 import { isExactNoResponse } from "../runs/assembly/silent-reply.js";
 import { loadRunOrigin } from "../runs/lifecycle/run-origin.js";
@@ -322,7 +322,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
             body:
               kind === "spending" || kind === "credit" || kind === "key"
                 ? "I couldn’t finish because the model provider rejected the request. Check the account balance and spending limits before retrying."
-                : "I couldn’t finish this request. Open Rakazo for details.",
+                : "I couldn’t finish this request. Open Alexandria for details.",
           },
         ],
         files: [],
@@ -625,7 +625,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
           : this.teamChatReplyText(reply, run, provider, ambient)
         : ambient
           ? ""
-          : `${run.bot.name} could not complete that request. Open Rakazo for details.`;
+          : `${run.bot.name} could not complete that request. Open Alexandria for details.`;
     const recorded = await this.deps.prisma.$transaction(async (tx) => {
       const claimed = await tx.externalMessage.updateMany({
         where: { id: message.id, status: "running" },
@@ -749,7 +749,7 @@ export class MessagingDelivery extends MessagingOutboundQueue {
       run.status === "completed" ? await loadTeamChatReply(this.deps.prisma, run.id) : undefined;
     const body =
       run.status === "failed"
-        ? `${run.bot.name} could not complete the delegated request. Open Rakazo for details.`
+        ? `${run.bot.name} could not complete the delegated request. Open Alexandria for details.`
         : this.teamChatReplyText(reply, run, origin.externalConversation.provider, true);
     if (!body) return undefined;
     const lane = {

@@ -1,11 +1,11 @@
+import { routineWakeupJob, WorkspaceTooLargeError } from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
+import { FLEET_TOOL_NAMES } from "@alexandria/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isOwnerStartedRun, ONCE_ROUTINE_CRON } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { personalOrManagedOrganizationItemIn, RunHistoryWriteError } from "@alexandria/db";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
 import { normalizeContext } from "@earendil-works/pi-ai";
-import { routineWakeupJob, WorkspaceTooLargeError } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isOwnerStartedRun, ONCE_ROUTINE_CRON } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { personalOrManagedOrganizationItemIn, RunHistoryWriteError } from "@rakazo/db";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
 import { parseUpdateBotPatch } from "../../bots/update-bot-patch.js";
 import {
@@ -35,9 +35,9 @@ import {
 import { linkedReplyIdentity } from "../../threads/linked-chat-thread.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
+  ALEXANDRIA_PLATFORM_INSTRUCTION,
   dockerComputerToolInstruction,
   persistentComputerInstruction,
-  RAKAZO_PLATFORM_INSTRUCTION,
   threadContextForRun,
   userTurnInstructions,
   VOICE_CALL_INSTRUCTION,
@@ -1761,7 +1761,7 @@ describe("userTurnInstructions", () => {
     }).filter(Boolean);
 
     expect(instructions).toEqual([
-      RAKAZO_PLATFORM_INSTRUCTION,
+      ALEXANDRIA_PLATFORM_INSTRUCTION,
       "Bot instructions",
       computerLine,
       memoryLine,
@@ -1772,7 +1772,7 @@ describe("userTurnInstructions", () => {
       archiveBot,
       "Connected plugins: none",
       "Agent skills",
-      expect.stringContaining("read the Rakazo skill"),
+      expect.stringContaining("read the Alexandria skill"),
       "Taught skills",
       ...stableTail,
       "Group context",
@@ -1800,7 +1800,7 @@ describe("userTurnInstructions", () => {
     }).filter(Boolean);
 
     expect(instructions).toEqual([
-      RAKAZO_PLATFORM_INSTRUCTION,
+      ALEXANDRIA_PLATFORM_INSTRUCTION,
       "Bot instructions",
       computerLine,
       memoryLine,
@@ -1851,7 +1851,7 @@ describe("userTurnInstructions", () => {
     }).filter(Boolean);
 
     expect(instructions).toEqual([
-      RAKAZO_PLATFORM_INSTRUCTION,
+      ALEXANDRIA_PLATFORM_INSTRUCTION,
       "Bot instructions",
       computerLine,
       memoryLine,

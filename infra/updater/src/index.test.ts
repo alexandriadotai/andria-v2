@@ -1,9 +1,9 @@
 import { chmod, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ServerUpdateRun } from "@rakazo/contracts";
-import { pollUntil } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+import type { ServerUpdateRun } from "@alexandria/contracts";
+import { pollUntil } from "@alexandria/core";
+import { deferred } from "@alexandria/core/test-async";
 import { afterEach, describe, expect, it } from "vitest";
 import type { UpdaterCommandRunner } from "./index.js";
 import {
@@ -18,8 +18,8 @@ import { resolveUpdaterConfig } from "./updater-logic.js";
 const token = "fake-review-updater-token-000000000000";
 const app = createUpdaterApp(
   resolveUpdaterConfig({
-    RAKAZO_DEPLOY_DIR: "/rakazo-updater-tests-no-such-directory",
-    RAKAZO_UPDATER_TOKEN: token,
+    ALEXANDRIA_DEPLOY_DIR: "/alexandria-updater-tests-no-such-directory",
+    ALEXANDRIA_UPDATER_TOKEN: token,
   }),
 );
 const authorized = { authorization: `Bearer ${token}`, "content-type": "application/json" };
@@ -33,13 +33,18 @@ afterEach(async () => {
   );
 });
 
-async function deployment(env = "RAKAZO_IMAGE_TAG=v1.0.0\nRAKAZO_IMAGE_TAG_PREVIOUS=v0.9.0\n") {
-  const deployDir = await mkdtemp(path.join(os.tmpdir(), "rakazo-updater-test-"));
+async function deployment(
+  env = "ALEXANDRIA_IMAGE_TAG=v1.0.0\nALEXANDRIA_IMAGE_TAG_PREVIOUS=v0.9.0\n",
+) {
+  const deployDir = await mkdtemp(path.join(os.tmpdir(), "alexandria-updater-test-"));
   temporaryDirectories.push(deployDir);
   await writeFile(path.join(deployDir, ".env"), env);
   return {
     deployDir,
-    config: resolveUpdaterConfig({ RAKAZO_DEPLOY_DIR: deployDir, RAKAZO_UPDATER_TOKEN: token }),
+    config: resolveUpdaterConfig({
+      ALEXANDRIA_DEPLOY_DIR: deployDir,
+      ALEXANDRIA_UPDATER_TOKEN: token,
+    }),
   };
 }
 
@@ -118,7 +123,10 @@ describe("updater HTTP surface", () => {
     const response = await app.request("/apply", {
       method: "POST",
       headers: authorized,
-      body: JSON.stringify({ repoUrl: "https://github.com/elie222/rakazo", branch: "--exec=id" }),
+      body: JSON.stringify({
+        repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
+        branch: "--exec=id",
+      }),
     });
     expect(response.status).toBe(400);
   });
@@ -128,7 +136,7 @@ describe("updater HTTP surface", () => {
     const response = await createUpdaterApp(fixture.config).request("/apply", {
       method: "POST",
       headers: authorized,
-      body: JSON.stringify({ repoUrl: "https://github.com/someone/rakazo", branch: "main" }),
+      body: JSON.stringify({ repoUrl: "https://github.com/someone/alexandria", branch: "main" }),
     });
     expect(response.status).toBe(400);
     const payload = (await response.json()) as { error: string };
@@ -140,7 +148,7 @@ describe("updater HTTP surface", () => {
     fixture.config.autoUpdateIntervalMs = 6 * 3_600_000;
     fixture.config.updateServices = ["api", "worker", "web", "supervisor", "computer"];
     let runningCommit = currentCommit;
-    let computerRef = "ghcr.io/elie222/rakazo/computer:latest";
+    let computerRef = "ghcr.io/anvil-studios-mvp/andria-v2/computer:latest";
     const calls: Array<{ command: string; args: string[] }> = [];
     const run: UpdaterCommandRunner = async (command, args) => {
       calls.push({ command, args });
@@ -159,18 +167,18 @@ describe("updater HTTP surface", () => {
       if (command === "docker" && args[0] === "ps") return ok("a".repeat(12));
       if (command === "docker" && args[0] === "exec")
         return ok(
-          args.at(-1) === "process.env.RAKAZO_COMPUTER_IMAGE" ? computerRef : runningCommit,
+          args.at(-1) === "process.env.ALEXANDRIA_COMPUTER_IMAGE" ? computerRef : runningCommit,
         );
       if (args.includes("up")) {
         runningCommit = targetCommit;
-        computerRef = `ghcr.io/elie222/rakazo/computer:sha-${targetCommit}`;
+        computerRef = `ghcr.io/anvil-studios-mvp/andria-v2/computer:sha-${targetCommit}`;
       }
       return ok();
     };
     const subject = createUpdaterApp(fixture.config, { run });
     await applyStableUpdate(subject);
     expect(await readFile(fixture.config.envFile, "utf8")).toContain(
-      `RAKAZO_IMAGE_TAG=sha-${targetCommit}`,
+      `ALEXANDRIA_IMAGE_TAG=sha-${targetCommit}`,
     );
     expect(calls.find(({ args }) => args.includes("ls-remote"))?.args).toContain("--tags");
     expect(calls.find(({ args }) => args.includes("pull"))?.args).toContain("computer");
@@ -185,7 +193,7 @@ describe("updater HTTP surface", () => {
   it.each(["worker", "web", "supervisor", "missing-worker"])(
     "reconciles %s even when the API and environment are already current",
     async (outdated) => {
-      const env = `RAKAZO_IMAGE_TAG=sha-${targetCommit}\nRAKAZO_IMAGE_TAG_PREVIOUS=sha-${currentCommit}\n`;
+      const env = `ALEXANDRIA_IMAGE_TAG=sha-${targetCommit}\nALEXANDRIA_IMAGE_TAG_PREVIOUS=sha-${currentCommit}\n`;
       const fixture = await deployment(env);
       fixture.config.updateServices = ["api", "worker", "web", "supervisor"];
       const ids = {
@@ -224,7 +232,7 @@ describe("updater HTTP surface", () => {
       expect(reconciled).toBe(true);
       expect(calls.filter((args) => args.includes("up"))).toHaveLength(1);
       expect(await readFile(fixture.config.envFile, "utf8")).toContain(
-        `RAKAZO_IMAGE_TAG_PREVIOUS=sha-${currentCommit}`,
+        `ALEXANDRIA_IMAGE_TAG_PREVIOUS=sha-${currentCommit}`,
       );
       await applyStableUpdate(subject);
       expect(calls.filter((args) => args.includes("up"))).toHaveLength(1);
@@ -232,7 +240,7 @@ describe("updater HTTP surface", () => {
   );
 
   it.each(["latest", "local"])("accepts a current stable build stamped under %s", async (tag) => {
-    const fixture = await deployment(`RAKAZO_IMAGE_TAG=${tag}\n`);
+    const fixture = await deployment(`ALEXANDRIA_IMAGE_TAG=${tag}\n`);
     fixture.config.autoUpdateIntervalMs = 6 * 3_600_000;
     const run: UpdaterCommandRunner = async (command, args) => {
       if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
@@ -244,7 +252,7 @@ describe("updater HTTP surface", () => {
     };
     await applyStableUpdate(createUpdaterApp(fixture.config, { run }));
     expect(await readFile(fixture.config.envFile, "utf8")).toBe(
-      `RAKAZO_IMAGE_TAG=sha-${targetCommit}\n`,
+      `ALEXANDRIA_IMAGE_TAG=sha-${targetCommit}\n`,
     );
   });
 
@@ -257,7 +265,7 @@ describe("updater HTTP surface", () => {
   ])(
     "refuses an unverified running build even when the environment pin is %s",
     async (tag, runningCommit) => {
-      const fixture = await deployment(`RAKAZO_IMAGE_TAG=${tag}\n`);
+      const fixture = await deployment(`ALEXANDRIA_IMAGE_TAG=${tag}\n`);
       fixture.config.autoUpdateIntervalMs = 6 * 3_600_000;
       const run: UpdaterCommandRunner = async (command, args) => {
         if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
@@ -270,12 +278,12 @@ describe("updater HTTP surface", () => {
       await expect(applyStableUpdate(createUpdaterApp(fixture.config, { run }))).rejects.toThrow(
         /avoid downgrading an edge or unknown build/,
       );
-      expect(await readFile(fixture.config.envFile, "utf8")).toBe(`RAKAZO_IMAGE_TAG=${tag}\n`);
+      expect(await readFile(fixture.config.envFile, "utf8")).toBe(`ALEXANDRIA_IMAGE_TAG=${tag}\n`);
     },
   );
 
   it("keeps an operator's apply independent from scheduled source safeguards", async () => {
-    const fixture = await deployment("RAKAZO_IMAGE_TAG=edge\n");
+    const fixture = await deployment("ALEXANDRIA_IMAGE_TAG=edge\n");
     fixture.config.autoUpdateIntervalMs = 6 * 3_600_000;
     const run: UpdaterCommandRunner = async (command, args) => {
       if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
@@ -288,7 +296,7 @@ describe("updater HTTP surface", () => {
     const subject = createUpdaterApp(fixture.config, { run });
     await expect(applyStableUpdate(subject)).rejects.toThrow(/avoid downgrading/);
     const response = await request(subject, "/apply", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
     });
     expect(response.status).toBe(200);
@@ -298,10 +306,10 @@ describe("updater HTTP surface", () => {
   it("leaves status, apply and rollback available when mirror scheduling is disabled", async () => {
     const fixture = await deployment();
     const config = resolveUpdaterConfig({
-      RAKAZO_DEPLOY_DIR: fixture.deployDir,
-      RAKAZO_UPDATER_TOKEN: token,
-      RAKAZO_IMAGE: "registry.example.com/mirror/app",
-      RAKAZO_AUTO_UPDATE_INTERVAL_HOURS: "6",
+      ALEXANDRIA_DEPLOY_DIR: fixture.deployDir,
+      ALEXANDRIA_UPDATER_TOKEN: token,
+      ALEXANDRIA_IMAGE: "registry.example.com/mirror/app",
+      ALEXANDRIA_AUTO_UPDATE_INTERVAL_HOURS: "6",
     });
     const run: UpdaterCommandRunner = async (command) =>
       command === "git" ? ok(`${targetCommit}\trefs/tags/v1.1.0\n`) : ok();
@@ -314,7 +322,7 @@ describe("updater HTTP surface", () => {
     });
     await expect(applyStableUpdate(subject)).rejects.toThrow(/official stable release image/);
     const applied = await request(subject, "/apply", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
     });
     await expect(applied.json()).resolves.toMatchObject({ ok: true });
@@ -325,11 +333,11 @@ describe("updater HTTP surface", () => {
   it("reports a disabled schedule for a managed computer mirror", async () => {
     const fixture = await deployment();
     const config = resolveUpdaterConfig({
-      RAKAZO_DEPLOY_DIR: fixture.deployDir,
-      RAKAZO_UPDATER_TOKEN: token,
-      RAKAZO_COMPUTER_IMAGE: "registry.example.com/mirror/computer",
-      RAKAZO_UPDATE_SERVICES: "supervisor,computer",
-      RAKAZO_AUTO_UPDATE_INTERVAL_HOURS: "6",
+      ALEXANDRIA_DEPLOY_DIR: fixture.deployDir,
+      ALEXANDRIA_UPDATER_TOKEN: token,
+      ALEXANDRIA_COMPUTER_IMAGE: "registry.example.com/mirror/computer",
+      ALEXANDRIA_UPDATE_SERVICES: "supervisor,computer",
+      ALEXANDRIA_AUTO_UPDATE_INTERVAL_HOURS: "6",
     });
     const subject = createUpdaterApp(config, { run: async () => ok() });
     const state = await subject.request("/state", { headers: authorized });
@@ -351,7 +359,7 @@ describe("updater HTTP surface", () => {
       if (args[0] === "ps") return ok("a".repeat(12));
       if (args[0] === "exec") return ok(currentCommit);
       if (args.includes("up")) {
-        if (options.env?.RAKAZO_IMAGE_TAG === `sha-${currentCommit}` && recovered) return ok();
+        if (options.env?.ALEXANDRIA_IMAGE_TAG === `sha-${currentCommit}` && recovered) return ok();
         return failed("container health check failed");
       }
       return ok();
@@ -386,11 +394,11 @@ describe("updater HTTP surface", () => {
     await expect(applyStableUpdate(createUpdaterApp(fixture.config, { run }))).rejects.toThrow(
       /no published release tags/,
     );
-    expect(await readFile(fixture.config.envFile, "utf8")).toContain("RAKAZO_IMAGE_TAG=v1.0.0");
+    expect(await readFile(fixture.config.envFile, "utf8")).toContain("ALEXANDRIA_IMAGE_TAG=v1.0.0");
   });
 
   it("refuses a rollback when no previous tag was recorded", async () => {
-    const fixture = await deployment("RAKAZO_IMAGE_TAG=v1.0.0\n");
+    const fixture = await deployment("ALEXANDRIA_IMAGE_TAG=v1.0.0\n");
     const response = await createUpdaterApp(fixture.config).request("/rollback", {
       method: "POST",
       headers: authorized,
@@ -427,11 +435,11 @@ describe("updater HTTP surface", () => {
     try {
       const subject = createUpdaterApp(
         resolveUpdaterConfig({
-          RAKAZO_DEPLOY_DIR: "/rakazo-updater-tests-no-such-directory",
-          RAKAZO_UPDATER_TOKEN: token,
+          ALEXANDRIA_DEPLOY_DIR: "/alexandria-updater-tests-no-such-directory",
+          ALEXANDRIA_UPDATER_TOKEN: token,
         }),
       );
-      const input = { repoUrl: "https://github.com/elie222/rakazo", branch: "main" };
+      const input = { repoUrl: "https://github.com/anvil-studios-mvp/andria-v2", branch: "main" };
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const response = await request(subject, "/plan", input);
         expect(response.status).toBe(400);
@@ -460,7 +468,7 @@ describe("updater orchestration", () => {
       return ok();
     };
     const subject = createUpdaterApp(fixture.config, { run });
-    const input = { repoUrl: "https://github.com/elie222/rakazo", branch: "main" };
+    const input = { repoUrl: "https://github.com/anvil-studios-mvp/andria-v2", branch: "main" };
     const first = request(subject, "/apply", input);
     await atRemote.promise;
     const second = await request(subject, "/apply", input);
@@ -552,7 +560,7 @@ describe("updater orchestration", () => {
     };
     const subject = createUpdaterApp(fixture.config, { run });
     const response = await request(subject, "/apply", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
     });
     const record = (await response.json()) as ServerUpdateRun;
@@ -564,10 +572,10 @@ describe("updater orchestration", () => {
     expect(composeUp[0]?.args).toEqual(expect.arrayContaining(["--wait", "--pull", "never"]));
     expect(composeUp[0]?.args).toContain("--no-build");
     expect(composeUp[1]?.args).toContain("--no-build");
-    expect(composeUp[0]?.env?.RAKAZO_IMAGE_TAG).toBe(`sha-${targetCommit}`);
-    expect(composeUp[1]?.env?.RAKAZO_IMAGE_TAG).toBe("v1.0.0");
+    expect(composeUp[0]?.env?.ALEXANDRIA_IMAGE_TAG).toBe(`sha-${targetCommit}`);
+    expect(composeUp[1]?.env?.ALEXANDRIA_IMAGE_TAG).toBe("v1.0.0");
     expect(await readFile(path.join(fixture.deployDir, ".env"), "utf8")).toContain(
-      "RAKAZO_IMAGE_TAG=v1.0.0",
+      "ALEXANDRIA_IMAGE_TAG=v1.0.0",
     );
 
     const state = await subject.request("/state", { method: "GET", headers: authorized });
@@ -579,7 +587,7 @@ describe("updater orchestration", () => {
   });
 
   it("resets a fork checkout when recreate fails after the fast-forward", async () => {
-    const fixture = await deployment("RAKAZO_IMAGE_TAG=local\n");
+    const fixture = await deployment("ALEXANDRIA_IMAGE_TAG=local\n");
     await mkdir(path.join(fixture.deployDir, ".git"));
     const calls: string[][] = [];
     let upCalls = 0;
@@ -617,12 +625,12 @@ describe("updater orchestration", () => {
     ]);
     expect(calls).toContainEqual(["checkout", "-B", "main", currentCommit]);
     expect(await readFile(path.join(fixture.deployDir, ".env"), "utf8")).toContain(
-      "RAKAZO_IMAGE_TAG=local",
+      "ALEXANDRIA_IMAGE_TAG=local",
     );
   });
 
   it("restores the prior branch when merge fails after checkout switches", async () => {
-    const fixture = await deployment("RAKAZO_IMAGE_TAG=local\n");
+    const fixture = await deployment("ALEXANDRIA_IMAGE_TAG=local\n");
     await mkdir(path.join(fixture.deployDir, ".git"));
     const calls: string[][] = [];
     const run: UpdaterCommandRunner = async (_command, args) => {
@@ -668,14 +676,14 @@ describe("updater orchestration", () => {
   });
 
   it("preserves the environment owner and surrounding values with mode 0600", async () => {
-    const fixture = await deployment("FAKE_SETTING=kept\nRAKAZO_IMAGE_TAG=v1.0.0\n");
+    const fixture = await deployment("FAKE_SETTING=kept\nALEXANDRIA_IMAGE_TAG=v1.0.0\n");
     const envFile = path.join(fixture.deployDir, ".env");
     await chmod(envFile, 0o644);
     const before = await lstat(envFile);
     const run: UpdaterCommandRunner = async (command) =>
       command === "git" ? ok(`${targetCommit}\trefs/tags/v1.1.0\n`) : ok();
     const response = await request(createUpdaterApp(fixture.config, { run }), "/apply", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
     });
     expect(response.status).toBe(200);
@@ -690,7 +698,7 @@ describe("updater orchestration", () => {
   });
 
   it("adds a missing app database password before recreating, so newer Compose files start", async () => {
-    const fixture = await deployment("POSTGRES_PASSWORD=kept\nRAKAZO_IMAGE_TAG=v1.0.0\n");
+    const fixture = await deployment("POSTGRES_PASSWORD=kept\nALEXANDRIA_IMAGE_TAG=v1.0.0\n");
     const envFile = path.join(fixture.deployDir, ".env");
     let envAtRecreate = "";
     const run: UpdaterCommandRunner = async (command, args) => {
@@ -699,7 +707,7 @@ describe("updater orchestration", () => {
       return ok();
     };
     const response = await request(createUpdaterApp(fixture.config, { run }), "/apply", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
     });
     await expect(response.json()).resolves.toMatchObject({ ok: true });
@@ -711,13 +719,13 @@ describe("updater orchestration", () => {
     const fixture = await deployment();
     const envFile = path.join(fixture.deployDir, ".env");
     const target = path.join(fixture.deployDir, "fake-target");
-    await writeFile(target, "RAKAZO_IMAGE_TAG=v1.0.0\n");
+    await writeFile(target, "ALEXANDRIA_IMAGE_TAG=v1.0.0\n");
     await rm(envFile);
     await symlink(target, envFile);
     const run: UpdaterCommandRunner = async (command) =>
       command === "git" ? ok(`${targetCommit}\trefs/tags/v1.1.0\n`) : ok();
     const response = await request(createUpdaterApp(fixture.config, { run }), "/apply", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
     });
     expect(response.status).toBe(200);
@@ -725,7 +733,7 @@ describe("updater orchestration", () => {
       ok: false,
       error: expect.stringMatching(/persist/),
     });
-    expect(await readFile(target, "utf8")).toBe("RAKAZO_IMAGE_TAG=v1.0.0\n");
+    expect(await readFile(target, "utf8")).toBe("ALEXANDRIA_IMAGE_TAG=v1.0.0\n");
   });
 
   it("fails closed when it cannot verify checkout cleanliness", async () => {
@@ -750,7 +758,7 @@ describe("updater orchestration", () => {
   });
 
   it("plans and applies the official main branch build when channel is main", async () => {
-    const fixture = await deployment("RAKAZO_IMAGE_TAG=v1.0.0\n");
+    const fixture = await deployment("ALEXANDRIA_IMAGE_TAG=v1.0.0\n");
     const run: UpdaterCommandRunner = async (command, args) => {
       if (command === "git" && args.includes("ls-remote") && args.includes("--heads")) {
         return ok(`${targetCommit}\trefs/heads/main\n`);
@@ -760,7 +768,7 @@ describe("updater orchestration", () => {
     const app = createUpdaterApp(fixture.config, { run });
 
     const plan = await request(app, "/plan", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
       channel: "main",
     });
@@ -773,7 +781,7 @@ describe("updater orchestration", () => {
     });
 
     const applied = await request(app, "/apply?async=1", {
-      repoUrl: "https://github.com/elie222/rakazo",
+      repoUrl: "https://github.com/anvil-studios-mvp/andria-v2",
       branch: "main",
       channel: "main",
     });
@@ -814,18 +822,18 @@ describe("child process environment", () => {
     // The child environment is rebuilt from an allowlist, so GIT_CONFIG_* set on the Compose
     // service never reaches git. Without these three, every git call exits 128 with "detected
     // dubious ownership" on the layout docs/self-host-production.md recommends.
-    const env = commandEnvironment({ RAKAZO_DEPLOY_DIR: "/srv/rakazo" });
+    const env = commandEnvironment({ ALEXANDRIA_DEPLOY_DIR: "/srv/alexandria" });
     expect(env.GIT_CONFIG_COUNT).toBe("1");
     expect(env.GIT_CONFIG_KEY_0).toBe("safe.directory");
-    expect(env.GIT_CONFIG_VALUE_0).toBe("/srv/rakazo");
+    expect(env.GIT_CONFIG_VALUE_0).toBe("/srv/alexandria");
   });
 
   it("keeps the exemption scoped to the deployment directory, whoever calls it", () => {
     const env = commandEnvironment(
-      { RAKAZO_DEPLOY_DIR: "/opt/rakazo" },
+      { ALEXANDRIA_DEPLOY_DIR: "/opt/alexandria" },
       { GIT_CONFIG_VALUE_0: "*", GIT_CONFIG_COUNT: "9" },
     );
-    expect(env.GIT_CONFIG_VALUE_0).toBe("/opt/rakazo");
+    expect(env.GIT_CONFIG_VALUE_0).toBe("/opt/alexandria");
     expect(env.GIT_CONFIG_COUNT).toBe("1");
   });
 
@@ -846,12 +854,12 @@ describe("child process environment", () => {
         AXIOM_TOKEN: "fake-axiom-token",
         LOG_LEVEL: "debug",
       },
-      { RAKAZO_IMAGE_TAG: "sha-123" },
+      { ALEXANDRIA_IMAGE_TAG: "sha-123" },
     );
     expect(env).toMatchObject({
       PATH: "/usr/bin",
       HTTPS_PROXY: "http://proxy.invalid",
-      RAKAZO_IMAGE_TAG: "sha-123",
+      ALEXANDRIA_IMAGE_TAG: "sha-123",
       GIT_TERMINAL_PROMPT: "0",
     });
     expect(env.BETTER_AUTH_SECRET).toBeUndefined();
@@ -882,7 +890,7 @@ describe("child process environment", () => {
 
 describe("runHostCommand", () => {
   it("passes shell syntax to git as one argument and refuses any other program", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "rakazo-host-command-"));
+    const dir = await mkdtemp(path.join(os.tmpdir(), "alexandria-host-command-"));
     temporaryDirectories.push(dir);
     const bin = path.join(dir, "bin");
     await mkdir(bin);

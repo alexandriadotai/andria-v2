@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
 
 export const SPACE_ONTOLOGY_MANAGE_TOOL = "space_ontology_manage";
 export const SPACE_INBOX_MANAGE_TOOL = "space_inbox_manage";

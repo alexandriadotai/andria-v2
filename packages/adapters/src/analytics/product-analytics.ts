@@ -1,7 +1,11 @@
 import { createHmac, randomUUID } from "node:crypto";
-import type { ProductAnalytics } from "@rakazo/adapter-kit";
-import { AnalyticsEvent, AnalyticsPersonProperties, AnalyticsVisitorId } from "@rakazo/contracts";
-import { getLogger } from "@rakazo/logging";
+import type { ProductAnalytics } from "@alexandria/adapter-kit";
+import {
+  AnalyticsEvent,
+  AnalyticsPersonProperties,
+  AnalyticsVisitorId,
+} from "@alexandria/contracts";
+import { getLogger } from "@alexandria/logging";
 
 /** Vendor configuration and translation stay here; no SDK ever reads the UI or request context. */
 export function createProductAnalytics(

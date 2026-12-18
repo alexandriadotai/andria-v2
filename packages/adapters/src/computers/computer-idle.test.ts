@@ -1,8 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { FetchError } from "@boatdev/sdk";
-import type { AgentHomeStore, JobPublisher, SandboxProvider } from "@rakazo/adapter-kit";
+import type { AgentHomeStore, JobPublisher, SandboxProvider } from "@alexandria/adapter-kit";
 import {
   SandboxDamagedError,
   SandboxDiskTooLargeError,
@@ -12,9 +11,10 @@ import {
   SandboxUnresponsiveError,
   WorkspaceSaveFailedError,
   WorkspaceTooLargeError,
-} from "@rakazo/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+} from "@alexandria/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
+import { FetchError } from "@boatdev/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   boatError,
@@ -242,7 +242,13 @@ describe("sandbox idle", () => {
     expect(harness.sandbox.execute).toHaveBeenCalledWith(
       expect.objectContaining({ id: harness.computer.providerRef }),
       expect.objectContaining({
-        argv: ["bash", "-c", BACKGROUND_WORK_PROBE, "rakazo-background-probe", harness.computer.id],
+        argv: [
+          "bash",
+          "-c",
+          BACKGROUND_WORK_PROBE,
+          "alexandria-background-probe",
+          harness.computer.id,
+        ],
       }),
       expect.anything(),
     );
@@ -1791,7 +1797,7 @@ describe("background work launch and probe", () => {
   function probeBackgroundWork(markerId: string, setup = ""): Promise<number> {
     const child = spawn(
       "bash",
-      ["-c", `${setup}\n${BACKGROUND_WORK_PROBE}`, "rakazo-background-probe", markerId],
+      ["-c", `${setup}\n${BACKGROUND_WORK_PROBE}`, "alexandria-background-probe", markerId],
       { stdio: "ignore", detached: true },
     );
     children.push(child);
@@ -1804,14 +1810,14 @@ describe("background work launch and probe", () => {
       const databaseId = `computer-db-[literal]*?-${randomUUID()}`;
       const providerRef = `provider-${randomUUID()}`;
       const launchId = "active";
-      markers.add(`/tmp/rakazo-background-${databaseId}-run-1-${launchId}`);
+      markers.add(`/tmp/alexandria-background-${databaseId}-run-1-${launchId}`);
 
       const launched = spawn(
         "bash",
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           databaseId,
           "run-1",
           launchId,
@@ -1831,10 +1837,10 @@ describe("background work launch and probe", () => {
     "sweeps every stale marker with held background work: %s",
     async (held) => {
       const markerId = `computer-sweep-${randomUUID()}`;
-      const activeMarker = `/tmp/rakazo-background-${markerId}-run-1-a-held`;
+      const activeMarker = `/tmp/alexandria-background-${markerId}-run-1-a-held`;
       const staleMarkers = [
-        `/tmp/rakazo-background-${markerId}-run-1-b-stale`,
-        `/tmp/rakazo-background-${markerId}-run-2-c-stale`,
+        `/tmp/alexandria-background-${markerId}-run-1-b-stale`,
+        `/tmp/alexandria-background-${markerId}-run-2-c-stale`,
       ];
       for (const marker of [activeMarker, ...staleMarkers]) markers.add(marker);
 
@@ -1844,7 +1850,7 @@ describe("background work launch and probe", () => {
           [
             "-c",
             BACKGROUND_WORK_LAUNCH,
-            "rakazo-background-launch",
+            "alexandria-background-launch",
             markerId,
             "run-1",
             "a-held",
@@ -1868,8 +1874,8 @@ describe("background work launch and probe", () => {
     "cleans a completed marker without blocking a later launch",
     async () => {
       const markerId = `computer-relaunch-${randomUUID()}`;
-      const completedMarker = `/tmp/rakazo-background-${markerId}-run-1-completed`;
-      const activeMarker = `/tmp/rakazo-background-${markerId}-run-1-active`;
+      const completedMarker = `/tmp/alexandria-background-${markerId}-run-1-completed`;
+      const activeMarker = `/tmp/alexandria-background-${markerId}-run-1-active`;
       markers.add(completedMarker);
       markers.add(activeMarker);
       const completed = spawn(
@@ -1877,7 +1883,7 @@ describe("background work launch and probe", () => {
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           markerId,
           "run-1",
           "completed",
@@ -1896,7 +1902,7 @@ describe("background work launch and probe", () => {
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           markerId,
           "run-1",
           "active",
@@ -1913,8 +1919,8 @@ describe("background work launch and probe", () => {
     "does not run the command when its marker cannot be opened",
     async () => {
       const markerId = `computer-marker-error-${randomUUID()}`;
-      const marker = `/tmp/rakazo-background-${markerId}-run-1-collision`;
-      const commandRan = `/tmp/rakazo-background-command-ran-${markerId}`;
+      const marker = `/tmp/alexandria-background-${markerId}-run-1-collision`;
+      const commandRan = `/tmp/alexandria-background-command-ran-${markerId}`;
       markers.add(marker);
       markers.add(commandRan);
       mkdirSync(marker);
@@ -1923,7 +1929,7 @@ describe("background work launch and probe", () => {
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           markerId,
           "run-1",
           "collision",
@@ -1942,8 +1948,8 @@ describe("background work launch and probe", () => {
     "does not follow a pre-existing marker symlink",
     async () => {
       const markerId = `computer-marker-symlink-${randomUUID()}`;
-      const marker = `/tmp/rakazo-background-${markerId}-run-1-collision`;
-      const commandRan = `/tmp/rakazo-background-command-ran-${markerId}`;
+      const marker = `/tmp/alexandria-background-${markerId}-run-1-collision`;
+      const commandRan = `/tmp/alexandria-background-command-ran-${markerId}`;
       markers.add(marker);
       markers.add(commandRan);
       symlinkSync(commandRan, marker);
@@ -1952,7 +1958,7 @@ describe("background work launch and probe", () => {
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           markerId,
           "run-1",
           "collision",
@@ -1973,7 +1979,7 @@ describe("background work launch and probe", () => {
       const computerId = `computer-cancel-${randomUUID()}`;
       const runId = "run-cancel-1";
       const launchId = "active";
-      const marker = `/tmp/rakazo-background-${computerId}-${runId}-${launchId}`;
+      const marker = `/tmp/alexandria-background-${computerId}-${runId}-${launchId}`;
       markers.add(marker);
 
       const launched = spawn(
@@ -1981,7 +1987,7 @@ describe("background work launch and probe", () => {
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           computerId,
           runId,
           launchId,
@@ -1996,7 +2002,7 @@ describe("background work launch and probe", () => {
       const launchedDone = processExit(launched);
       const cancel = spawn(
         "bash",
-        ["-c", CANCEL_COMPUTER_RUN_WORK, "rakazo-cancel-run-work", computerId, runId],
+        ["-c", CANCEL_COMPUTER_RUN_WORK, "alexandria-cancel-run-work", computerId, runId],
         { stdio: "ignore", detached: true },
       );
       children.push(cancel);
@@ -2010,16 +2016,16 @@ describe("background work launch and probe", () => {
     "cancels every holder of a deleted marker on a duplicated FD without touching another run",
     async () => {
       const computerId = `computer-deleted-${randomUUID()}`;
-      const marker = `/tmp/rakazo-background-${computerId}-cancel-active`;
-      const otherMarker = `/tmp/rakazo-background-${computerId}-other-active`;
-      const ready = `/tmp/rakazo-background-ready-${randomUUID()}`;
+      const marker = `/tmp/alexandria-background-${computerId}-cancel-active`;
+      const otherMarker = `/tmp/alexandria-background-${computerId}-other-active`;
+      const ready = `/tmp/alexandria-background-ready-${randomUUID()}`;
       for (const file of [marker, otherMarker, ready]) markers.add(file);
       const launched = spawn(
         "bash",
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           computerId,
           "cancel",
           "active",
@@ -2032,7 +2038,7 @@ describe("background work launch and probe", () => {
         [
           "-c",
           BACKGROUND_WORK_LAUNCH,
-          "rakazo-background-launch",
+          "alexandria-background-launch",
           computerId,
           "other",
           "active",
@@ -2049,7 +2055,7 @@ describe("background work launch and probe", () => {
       const launchedDone = processExit(launched);
       const cancel = spawn(
         "bash",
-        ["-c", CANCEL_COMPUTER_RUN_WORK, "rakazo-cancel-run-work", computerId, "cancel"],
+        ["-c", CANCEL_COMPUTER_RUN_WORK, "alexandria-cancel-run-work", computerId, "cancel"],
         { stdio: "ignore", detached: true },
       );
       children.push(cancel);
@@ -2071,7 +2077,7 @@ describe("background work launch and probe", () => {
     "keeps markers and returns unknown when the filesystem scan fails with %j",
     async ({ status, partial }) => {
       const computerId = `computer-unknown-${randomUUID()}`;
-      const marker = `/tmp/rakazo-background-${computerId}-run-active`;
+      const marker = `/tmp/alexandria-background-${computerId}-run-active`;
       markers.add(marker);
       writeFileSync(marker, "");
       const unrelated = spawn("sleep", ["30"], { stdio: "ignore", detached: true });
@@ -2101,7 +2107,7 @@ describe("background work launch and probe", () => {
     { operation: "scandir", errno: 13, status: 2 },
   ])("handles filesystem errors without widening scan authority %j", async (failure) => {
     const computerId = `computer-errno-${randomUUID()}`;
-    const marker = `/tmp/rakazo-background-${computerId}-run-active`;
+    const marker = `/tmp/alexandria-background-${computerId}-run-active`;
     markers.add(marker);
     writeFileSync(marker, "");
     const script = [
@@ -2271,7 +2277,7 @@ function idleHarness(
         yield { type: "exit", code: 0 } as const;
         return;
       }
-      if (request.argv[3] === "rakazo-coding-agent-probe") {
+      if (request.argv[3] === "alexandria-coding-agent-probe") {
         if (options.codingAgent)
           yield { type: "stdout", data: `${options.codingAgent}\n` } as const;
         yield { type: "exit", code: options.codingAgent ? 0 : 1 } as const;
@@ -2279,7 +2285,7 @@ function idleHarness(
       }
       const code = backgroundWorkProbeCodes.shift() ?? options.backgroundWorkProbeCode ?? 1;
       if (code === 1 && !options.backgroundWorkProbeFailed) {
-        yield { type: "stdout", data: "rakazo-background-idle\n" } as const;
+        yield { type: "stdout", data: "alexandria-background-idle\n" } as const;
       }
       yield { type: "exit", code } as const;
     }),
@@ -2338,7 +2344,7 @@ function takeOver(harness: ReturnType<typeof idleHarness>) {
 
 function backgroundProbes(harness: ReturnType<typeof idleHarness>) {
   return harness.sandbox.execute.mock.calls.filter(
-    ([, request]) => request.argv[3] === "rakazo-background-probe",
+    ([, request]) => request.argv[3] === "alexandria-background-probe",
   );
 }
 

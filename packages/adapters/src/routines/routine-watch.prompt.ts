@@ -1,4 +1,4 @@
-import type { RestockObservation } from "@rakazo/contracts";
+import type { RestockObservation } from "@alexandria/contracts";
 import type { RoutineMcpEventBatch } from "./routine-mcp-watch.js";
 
 /** Starts the note a change trigger appends to a routine's prompt; what follows is not the owner's. */

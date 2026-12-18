@@ -1,5 +1,5 @@
-import { Button } from "@rakazo/ui-web/components/ui/button";
-import { cn } from "@rakazo/ui-web/lib/utils";
+import { Button } from "@alexandria/ui-web/components/ui/button";
+import { cn } from "@alexandria/ui-web/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import { CheckIcon, CopyIcon } from "lucide-react";

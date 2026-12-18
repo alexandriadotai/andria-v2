@@ -1,6 +1,6 @@
-import type { UnreferencedMachine, UnreferencedMachineRecords } from "@rakazo/adapter-kit";
-import { deadlineSignal, retry, withAbort } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { UnreferencedMachine, UnreferencedMachineRecords } from "@alexandria/adapter-kit";
+import { deadlineSignal, retry, withAbort } from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
 
 const ATTEMPTS = 4;
 /**

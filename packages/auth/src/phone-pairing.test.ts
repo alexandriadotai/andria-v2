@@ -1,5 +1,5 @@
 import http from "node:http";
-import { buildPhonePairingUrl, parsePhonePairingUrl } from "@rakazo/contracts";
+import { buildPhonePairingUrl, parsePhonePairingUrl } from "@alexandria/contracts";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { parseSetCookieHeader } from "better-auth/cookies";
@@ -95,7 +95,7 @@ function createHarness(options: { enabled?: boolean } = {}) {
   const auth = betterAuth({
     baseURL: origin,
     secret: "offline-auth-secret-at-least-32-characters",
-    trustedOrigins: [origin, "rakazo://"],
+    trustedOrigins: [origin, "alexandria://"],
     database: memoryAdapter(db),
     emailAndPassword: { enabled: true },
     databaseHooks: {
@@ -151,7 +151,7 @@ function createHarness(options: { enabled?: boolean } = {}) {
       new Request(`${origin}/api/auth${path}`, {
         method: options.body === undefined ? "GET" : "POST",
         headers: {
-          origin: options.requestOrigin ?? "rakazo://",
+          origin: options.requestOrigin ?? "alexandria://",
           "content-type": "application/json",
           ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
         },
@@ -402,7 +402,7 @@ describe("phone pairing auth plugin", () => {
       authInstance = betterAuth({
         baseURL: serverOrigin,
         secret: "e2e-pairing-secret-at-least-32-characters",
-        trustedOrigins: [serverOrigin, "rakazo://"],
+        trustedOrigins: [serverOrigin, "alexandria://"],
         database: memoryAdapter(db),
         emailAndPassword: { enabled: true },
         verification: {
@@ -445,7 +445,7 @@ describe("phone pairing auth plugin", () => {
       const health = (await (
         await fetch(`${parsed.server}/rpc/health`, {
           method: "POST",
-          headers: { "content-type": "application/json", origin: "rakazo://" },
+          headers: { "content-type": "application/json", origin: "alexandria://" },
           body: JSON.stringify({ json: {} }),
         })
       ).json()) as { json?: { ok?: boolean } };
@@ -453,7 +453,7 @@ describe("phone pairing auth plugin", () => {
 
       const exchanged = await fetch(`${parsed.server}/api/auth/phone-pairing/exchange`, {
         method: "POST",
-        headers: { "content-type": "application/json", origin: "rakazo://" },
+        headers: { "content-type": "application/json", origin: "alexandria://" },
         body: JSON.stringify({ code: parsed.code, deviceName: "iPhone 16" }),
       });
       const token = exchanged.headers.get("set-auth-token");
@@ -462,7 +462,7 @@ describe("phone pairing auth plugin", () => {
 
       const session = (await (
         await fetch(`${parsed.server}/api/auth/get-session`, {
-          headers: { origin: "rakazo://", authorization: `Bearer ${token}` },
+          headers: { origin: "alexandria://", authorization: `Bearer ${token}` },
         })
       ).json()) as { user?: { email?: string } } | null;
       expect(session?.user?.email).toBe("host@example.test");
@@ -476,7 +476,7 @@ describe("phone pairing auth plugin", () => {
 
       const afterRevoke = await (
         await fetch(`${parsed.server}/api/auth/get-session`, {
-          headers: { origin: "rakazo://", authorization: `Bearer ${token}` },
+          headers: { origin: "alexandria://", authorization: `Bearer ${token}` },
         })
       ).json();
       expect(afterRevoke).toBeNull();

@@ -1,4 +1,4 @@
-import { redactSecrets, sliceWellFormed } from "@rakazo/core";
+import { redactSecrets, sliceWellFormed } from "@alexandria/core";
 
 /** The longest recalled memory a run is shown, whichever provider recalled it. */
 export const MAX_RECALLED_MEMORY_CHARS = 10_000;

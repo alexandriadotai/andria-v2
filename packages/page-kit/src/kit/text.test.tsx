@@ -2,8 +2,8 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expectLinearTime } from "@rakazo/contracts/test-timing";
-import { pageKitPalette } from "@rakazo/ui-tokens";
+import { expectLinearTime } from "@alexandria/contracts/test-timing";
+import { pageKitPalette } from "@alexandria/ui-tokens";
 import type { ReactElement } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -332,7 +332,7 @@ describe("links and legend", () => {
     const host = mount(<LinkCards links={[{ title: "Docs", href: "https://example.com/docs" }]} />);
     act(() => host.querySelector("a")!.click());
     expect(post).toHaveBeenCalledWith(
-      { type: "rakazo-page:open-link", url: "https://example.com/docs" },
+      { type: "alexandria-page:open-link", url: "https://example.com/docs" },
       "*",
     );
     post.mockRestore();
@@ -512,7 +512,7 @@ describe("inline links", () => {
     try {
       const host = mount(<Text>{url}</Text>);
       act(() => host.querySelector("a")!.click());
-      expect(postMessage).toHaveBeenCalledWith({ type: "rakazo-page:open-link", url }, "*");
+      expect(postMessage).toHaveBeenCalledWith({ type: "alexandria-page:open-link", url }, "*");
     } finally {
       postMessage.mockRestore();
     }

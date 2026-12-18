@@ -1,15 +1,20 @@
-import type { BackgroundJob, JobTransaction } from "@rakazo/adapter-kit";
+import type { BackgroundJob, JobTransaction } from "@alexandria/adapter-kit";
 import {
   messagingReplyJob,
   messagingReplyJobKey,
   teamChatAmbientJob,
   teamChatEngageJob,
   teamChatEngageJobKey,
-} from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { teamChatAmbientPrompt, teamChatPrompt } from "@rakazo/core";
-import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@rakazo/db";
-import { SendClaimLostError, SpaceDeletionInProgressError } from "@rakazo/db";
+} from "@alexandria/adapter-kit";
+import type { MessageBlock } from "@alexandria/contracts";
+import { teamChatAmbientPrompt, teamChatPrompt } from "@alexandria/core";
+import type {
+  Prisma,
+  PrismaClient,
+  SendUserMessageInput,
+  SendUserMessageResult,
+} from "@alexandria/db";
+import { SendClaimLostError, SpaceDeletionInProgressError } from "@alexandria/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   inboundDeliveryClientNonce,

@@ -1,6 +1,6 @@
+import { formatBillingAmount } from "@alexandria/i18n/billing";
+import { Button, cn, Field, FieldLabel, Input } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { formatBillingAmount } from "@rakazo/i18n/billing";
-import { Button, cn, Field, FieldLabel, Input } from "@rakazo/ui-web";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { EMAIL_CODE_LENGTH, EmailCodeInput } from "../../components/account/EmailCodeInput";
@@ -66,7 +66,7 @@ export function RedeemPage() {
         }}
       >
         <Button type="submit" size="xl" className={submitClass}>
-          <Trans>Open Rakazo</Trans>
+          <Trans>Open Alexandria</Trans>
         </Button>
       </AuthFrame>
     );

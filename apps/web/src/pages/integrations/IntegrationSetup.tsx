@@ -1,7 +1,7 @@
+import type { Bot } from "@alexandria/contracts";
+import { newClientId } from "@alexandria/core";
+import { Button, OptionSelect, Spinner, toast } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import type { Bot } from "@rakazo/contracts";
-import { newClientId } from "@rakazo/core";
-import { Button, OptionSelect, Spinner, toast } from "@rakazo/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { IntegrationSetup } from "../../components/integrations/IntegrationSetup";

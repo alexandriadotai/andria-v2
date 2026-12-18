@@ -1,6 +1,11 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { Bot, Ticket, TicketListScope, TicketPriority, TicketStatus } from "@rakazo/contracts";
+import { ChatMarkdown } from "@alexandria/chat-ui/web";
+import type {
+  Bot,
+  Ticket,
+  TicketListScope,
+  TicketPriority,
+  TicketStatus,
+} from "@alexandria/contracts";
 import {
   TICKET_COMMENT_MAX_LENGTH,
   TICKET_DESCRIPTION_MAX_LENGTH,
@@ -8,9 +13,9 @@ import {
   TICKET_STATUSES,
   TICKET_TITLE_MAX_LENGTH,
   ticketInScope,
-} from "@rakazo/contracts";
-import { followStream } from "@rakazo/core";
-import { writeSaved } from "@rakazo/core/query";
+} from "@alexandria/contracts";
+import { followStream } from "@alexandria/core";
+import { writeSaved } from "@alexandria/core/query";
 import {
   Button,
   buttonVariants,
@@ -31,7 +36,8 @@ import {
   Spinner,
   Textarea,
   toast,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, MessageCircle, Plus, SquareKanban } from "lucide-react";
 import { useEffect, useId, useState } from "react";

@@ -1,4 +1,7 @@
 import { createServer } from "node:http";
+import type { CommandRequest, ComputerRef, ProcessEvent } from "@alexandria/adapter-kit";
+import { SandboxRateLimitError } from "@alexandria/adapter-kit";
+import { deferred } from "@alexandria/core/test-async";
 import type { CommandResult, EntryInfo } from "@e2b/desktop";
 import {
   AuthenticationError,
@@ -13,9 +16,6 @@ import {
   SandboxUnreachableError,
   TimeoutError,
 } from "@e2b/desktop";
-import type { CommandRequest, ComputerRef, ProcessEvent } from "@rakazo/adapter-kit";
-import { SandboxRateLimitError } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { sandboxIdleMs, sleepDeferReason } from "../../../computers/computer-idle.js";
 import { shouldSkipPortableWorkspaceFile } from "../../../computers/computer-workspace.js";
@@ -63,10 +63,10 @@ describe("E2B computer backend", () => {
 
   it("revokes an extra display's control without starting or waiting for its view", async () => {
     const command = vi.fn(async (value: string) => {
-      if (value.includes("RAKAZO_SCREEN_INDEX=")) {
-        return { stdout: "RAKAZO_SCREEN_INDEX=1\n", stderr: "", exitCode: 0 };
+      if (value.includes("ALEXANDRIA_SCREEN_INDEX=")) {
+        return { stdout: "ALEXANDRIA_SCREEN_INDEX=1\n", stderr: "", exitCode: 0 };
       }
-      if (value.includes("RAKAZO_SCREEN_PASSWORD=") || value.includes("flock 8")) {
+      if (value.includes("ALEXANDRIA_SCREEN_PASSWORD=") || value.includes("flock 8")) {
         throw new Error("extra view is unavailable");
       }
       return { stdout: "", stderr: "", exitCode: 0 };
@@ -96,7 +96,7 @@ describe("E2B computer backend", () => {
 
   it("reconnects concurrent primary viewers without using the SDK's global VNC lifecycle", async () => {
     const command = vi.fn(async (_value: string) => ({
-      stdout: "RAKAZO_DESKTOP=0:savedkey\n",
+      stdout: "ALEXANDRIA_DESKTOP=0:savedkey\n",
       stderr: "",
       exitCode: 0,
     }));
@@ -151,7 +151,7 @@ describe("E2B computer backend", () => {
         setTimeout: async () => undefined,
         commands: {
           run: async () => ({
-            stdout: "RAKAZO_DESKTOP=0:savedkey\n",
+            stdout: "ALEXANDRIA_DESKTOP=0:savedkey\n",
             stderr: "",
             exitCode: 0,
           }),
@@ -296,7 +296,7 @@ describe("E2B computer backend", () => {
     }
   });
 
-  it("creates new computers from the Rakazo computer template", async () => {
+  it("creates new computers from the Alexandria computer template", async () => {
     const sdk: E2BSandboxSdk = {
       create: vi.fn().mockResolvedValue({ sandboxId: "fresh" }),
       connect: vi.fn(),
@@ -316,9 +316,12 @@ describe("E2B computer backend", () => {
   });
 
   it("falls back to the stock desktop template when this account has not built it", async () => {
-    const missing = Object.assign(new SandboxError("404: template 'rakazo-computer' not found"), {
-      statusCode: 404,
-    });
+    const missing = Object.assign(
+      new SandboxError("404: template 'alexandria-computer' not found"),
+      {
+        statusCode: 404,
+      },
+    );
     const sdk: E2BSandboxSdk = {
       create: vi.fn().mockRejectedValueOnce(missing).mockResolvedValue({ sandboxId: "stock" }),
       connect: vi.fn(),

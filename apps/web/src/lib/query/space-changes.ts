@@ -1,6 +1,6 @@
-import type { OnboardingChecklist, SpaceChangeKind } from "@rakazo/contracts";
-import { CAPABILITY_READ_PATHS } from "@rakazo/contracts";
-import { refreshQueriesAfterInFlight, refreshQueriesAfterSignal } from "@rakazo/core";
+import type { OnboardingChecklist, SpaceChangeKind } from "@alexandria/contracts";
+import { CAPABILITY_READ_PATHS } from "@alexandria/contracts";
+import { refreshQueriesAfterInFlight, refreshQueriesAfterSignal } from "@alexandria/core";
 import type { QueryFilters } from "@tanstack/react-query";
 import { queryClient } from "./query";
 import type { RpcClient } from "./rpc";

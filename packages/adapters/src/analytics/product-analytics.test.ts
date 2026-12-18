@@ -1,4 +1,4 @@
-import { AnalyticsEvent, AnalyticsScreenInput } from "@rakazo/contracts";
+import { AnalyticsEvent, AnalyticsScreenInput } from "@alexandria/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductAnalytics } from "./product-analytics.js";
 
@@ -221,7 +221,7 @@ describe("content-free product analytics", () => {
       AnalyticsEvent.safeParse({ name: "model_connected", method: "api_key", provider: "openai" })
         .success,
     ).toBe(true);
-    for (const app of ["Work Gmail", "user@rakazo.test", ""]) {
+    for (const app of ["Work Gmail", "user@alexandria.test", ""]) {
       expect(AnalyticsEvent.safeParse({ name: "tool_connected", app }).success).toBe(false);
     }
     expect(AnalyticsEvent.safeParse({ name: "tool_connected", app: "gmail" }).success).toBe(true);

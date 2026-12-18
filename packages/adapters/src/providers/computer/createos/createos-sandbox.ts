@@ -16,20 +16,20 @@ import type {
   ScreenSession,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError, SandboxUnavailableError } from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
+import { SandboxFileTooLargeError, SandboxUnavailableError } from "@alexandria/adapter-kit";
 import {
   deadlineSignal,
   ResponseTooLargeError,
   readErrorTextWithin,
   readResponseWithin,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import {
   browserProfilePathForScreen,
   DEFAULT_DESKTOP_ENV,
   quiesceBrowserProfilesCommand,
-} from "@rakazo/core/node/desktop-runtime";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
+} from "@alexandria/core/node/desktop-runtime";
+import { boundedSandboxCommandTimeoutMs } from "@alexandria/core/node/sandbox-command";
 import { computerIdleSleepEnabled, sandboxIdleMs } from "../../../computers/computer-idle.js";
 import {
   deleteUnreferencedMachine,
@@ -80,8 +80,8 @@ function createosChromiumProfile(screenId: string) {
   return browserProfilePathForScreen(screenId, createosDesktopEnv());
 }
 const CREATEOS_DRAINING_SCREEN = "draining:";
-const CREATEOS_SCREEN_MAP_PATH = `${CREATEOS_WORKSPACE}/.rakazo/screens.json`;
-export const CREATEOS_SCREEN_MAP_SENTINEL = "RAKAZO_SCREEN_MAP_V1";
+const CREATEOS_SCREEN_MAP_PATH = `${CREATEOS_WORKSPACE}/.alexandria/screens.json`;
+export const CREATEOS_SCREEN_MAP_SENTINEL = "ALEXANDRIA_SCREEN_MAP_V1";
 const CREATEOS_SCREEN_MAP_NEED_CREATE = "NEED_CREATE";
 const DEFAULT_CREATEOS_BASE_URL = "https://api.sb.createos.sh";
 const CREATEOS_INGRESS_ZONE = "sb.createos.sh";
@@ -1217,7 +1217,7 @@ print(json.dumps(out))
         `--user-data-dir=${profileQuoted}`,
         "--new-tab",
         shellQuote(uri),
-        ">/tmp/rakazo-chrome.log 2>&1 </dev/null &",
+        ">/tmp/alexandria-chrome.log 2>&1 </dev/null &",
       ].join(" "),
       "else",
       `python3 -I -c ${shellQuote(CHROME_STOP_PROFILE_SCRIPT)} ${profileQuoted}`,
@@ -1250,7 +1250,7 @@ print(json.dumps(out))
         "--remote-debugging-port=$debug_port",
         `--user-data-dir=${profileQuoted}`,
         shellQuote(uri),
-        ">/tmp/rakazo-chrome.log 2>&1 </dev/null &",
+        ">/tmp/alexandria-chrome.log 2>&1 </dev/null &",
       ].join(" "),
       "probe=0",
       'while [ "$probe" -lt 8 ]; do',
@@ -1730,7 +1730,7 @@ function isTransientCreateOSHttpStatus(status: number): boolean {
 }
 
 function shouldSkipCreateOSWorkspaceFile(relative: string, isDirectory = false): boolean {
-  if (relative === ".rakazo" || relative.startsWith(".rakazo/")) return true;
+  if (relative === ".alexandria" || relative.startsWith(".alexandria/")) return true;
   return shouldSkipPortableWorkspaceFile(relative, isDirectory);
 }
 

@@ -6,7 +6,7 @@ const fixture = "/e2e/fixtures/tool-activity.html";
 const REPLY_TEXT = "Tuesday at 2 pm is free.";
 const NOTE_TEXT = "Anna is free all Tuesday afternoon.";
 const THINKING_TEXT = "Checking Anna's calendar and comparing Tuesday afternoon slots.";
-const STORAGE_KEY = "rakazo.showToolActivity";
+const STORAGE_KEY = "alexandria.showToolActivity";
 
 const viewports = [
   { name: "desktop-1440x900", width: 1440, height: 900 },

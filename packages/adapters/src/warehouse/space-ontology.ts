@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort } from "@alexandria/logging";
 import { resolveBrandWarehouseDir } from "./brand-warehouse.js";
 import { readSpaceMetricSources } from "./source-diagnostics.js";
 

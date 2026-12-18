@@ -1,10 +1,10 @@
-import type { PageAppIconPage } from "@rakazo/page-kit/app-icon";
+import type { PageAppIconPage } from "@alexandria/page-kit/app-icon";
 
 const SIZES = [16, 32, 64, 128, 256, 512, 1024];
 
 /** The page's desktop app icon as SVG. Loaded only when someone installs a page. */
 export async function pageAppIconSvg(page: PageAppIconPage): Promise<string> {
-  const { pageAppIconSvg } = await import("@rakazo/page-kit/app-icon");
+  const { pageAppIconSvg } = await import("@alexandria/page-kit/app-icon");
   return pageAppIconSvg(page);
 }
 

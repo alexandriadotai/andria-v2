@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   Button: ({ children, ...props }: React.ComponentProps<"button">) => (
     <button type="button" {...props}>
       {children}
@@ -324,7 +324,7 @@ it("hides server updates and never requests server authority", async () => {
 });
 
 it("shows Updates in the desktop app", async () => {
-  vi.stubGlobal("rakazoDesktop", { update: {} });
+  vi.stubGlobal("alexandriaDesktop", { update: {} });
   const { container, cleanup } = await render({});
   try {
     expect(updatesNav(container)).not.toBeNull();

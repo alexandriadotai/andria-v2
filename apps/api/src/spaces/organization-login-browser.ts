@@ -1,4 +1,4 @@
-import { configuredProtectedBrowser, EncryptedSecretStore } from "@rakazo/adapters";
+import { configuredProtectedBrowser, EncryptedSecretStore } from "@alexandria/adapters";
 
 export async function organizationLoginBrowser(encryptionKey: string) {
   const launch = await configuredProtectedBrowser();

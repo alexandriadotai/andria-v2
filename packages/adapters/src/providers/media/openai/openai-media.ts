@@ -4,8 +4,8 @@ import type {
   MediaGenerationInput,
   MediaGenerationProvider,
   MediaVideoJob,
-} from "@rakazo/adapter-kit";
-import { MediaGenerationError } from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
+import { MediaGenerationError } from "@alexandria/adapter-kit";
 import {
   checkMediaModelId,
   imageDataUrl,

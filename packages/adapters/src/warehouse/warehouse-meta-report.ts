@@ -1,5 +1,5 @@
-import { abortableDelay } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { abortableDelay } from "@alexandria/core";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { readBrandOntology } from "./brand-ontology-store.js";
 import type { DiscoveredConnectorHelper } from "./warehouse-connector.js";
 import { asNumber, findRowsArray } from "./warehouse-connector.js";

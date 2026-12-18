@@ -1,6 +1,6 @@
+import { DEFAULT_MODEL_MAX_TOKENS } from "@alexandria/contracts";
+import { sliceWellFormed } from "@alexandria/core";
 import type { Api, Model } from "@earendil-works/pi-ai";
-import { DEFAULT_MODEL_MAX_TOKENS } from "@rakazo/contracts";
-import { sliceWellFormed } from "@rakazo/core";
 import { LOCAL_PROVIDER_ID } from "./models/pi-local-provider-id.js";
 
 /** Per-attempt wait for response headers; this does not cap active streaming duration. */
@@ -155,13 +155,13 @@ export function effectiveOutputReserve(contextWindow: number, maxTokens: number)
 
 /**
  * The output cap the operator chose for a model that has no per-connection field: the local
- * model server's own limit, when RAKAZO_LOCAL_MAX_TOKENS is set. Unset, and for other providers,
+ * model server's own limit, when ALEXANDRIA_LOCAL_MAX_TOKENS is set. Unset, and for other providers,
  * the defaults apply.
  */
 export function operatorMaxTokens(
   model: Pick<Model<Api>, "provider" | "maxTokens">,
 ): number | undefined {
-  return model.provider === LOCAL_PROVIDER_ID && process.env.RAKAZO_LOCAL_MAX_TOKENS?.trim()
+  return model.provider === LOCAL_PROVIDER_ID && process.env.ALEXANDRIA_LOCAL_MAX_TOKENS?.trim()
     ? model.maxTokens
     : undefined;
 }

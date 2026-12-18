@@ -15,14 +15,14 @@
 
 脚本使用 `pg_dump` 备份数据库，并将 `data/` 打包到 `backups/<stamp>/`。
 备份目录权限是 `0700`，文件权限是 `0600`，即使复用已有路径也会设置权限。
-没有 `data/` 时备份会失败；设置 `RAKAZO_BACKUP_SKIP_HOMES=1` 时只备份数据库，并生成空归档，恢复时视为未包含主目录。
+没有 `data/` 时备份会失败；设置 `ALEXANDRIA_BACKUP_SKIP_HOMES=1` 时只备份数据库，并生成空归档，恢复时视为未包含主目录。
 数据库导出或文件打包失败时，同名旧备份仍可使用。目标目录里有其他文件时，请换一个备份名。
 `backups/.pending/` 用于暂存。如果脚本在替换备份时被强制终止，请先确认备份进程已结束。
 若原备份目录消失，请先将 `.pending/<stamp>/previous` 移回 `backups/<stamp>`，再清理这个备份名的暂存目录。
 
 ### 恢复源码备份
 
-`scripts/restore.sh` 只接收上面脚本生成的备份，目标是开发 Compose 中的空 `rakazo` 数据库：
+`scripts/restore.sh` 只接收上面脚本生成的备份，目标是开发 Compose 中的空 `alexandria` 数据库：
 
 ```bash
 ./scripts/restore.sh backups/<stamp>
@@ -39,26 +39,26 @@ SQL 成功后，原目录移到 `data.rollback.<random>/data`，脚本打印回�
 
 全部成功后才启动服务。如果关闭写入后又发生失败，脚本会再次尝试停止服务。
 SQL 提交后的文件替换失败不能自动回滚数据库。应保持应用停止，保留两个目录，恢复与回滚目录配套的数据库后再恢复文件。
-需要回滚时，必须事先单独备份恢复前的数据库。此脚本不能读取生产备份的 `rakazo.dump` 或 `appdata.tgz`。
+需要回滚时，必须事先单独备份恢复前的数据库。此脚本不能读取生产备份的 `alexandria.dump` 或 `appdata.tgz`。
 
 ## 生产快照
 
-单虚拟机生产部署使用 `infra/compose/backup-prod.sh`，安装到 `/usr/local/sbin/rakazo-backup`，
-并启用配套的 `rakazo-backup.timer`。它在 `/var/backups/rakazo` 创建经过验证的 Postgres 自定义格式备份和应用数据归档，文件权限为 `0600`。
+单虚拟机生产部署使用 `infra/compose/backup-prod.sh`，安装到 `/usr/local/sbin/alexandria-backup`，
+并启用配套的 `alexandria-backup.timer`。它在 `/var/backups/alexandria` 创建经过验证的 Postgres 自定义格式备份和应用数据归档，文件权限为 `0600`。
 安装步骤见[生产部署（英文）](../self-host-production.md)。
 
-默认保留 `RAKAZO_BACKUP_KEEP=3` 份快照，受 `RAKAZO_BACKUP_MAX_GB=50` GiB 限制，并保留至少
-`RAKAZO_BACKUP_MIN_FREE_GB=5` GiB 可用磁盘空间。
+默认保留 `ALEXANDRIA_BACKUP_KEEP=3` 份快照，受 `ALEXANDRIA_BACKUP_MAX_GB=50` GiB 限制，并保留至少
+`ALEXANDRIA_BACKUP_MIN_FREE_GB=5` GiB 可用磁盘空间。
 脚本先清理遗留的未完成快照和超额历史，再检查容量；空间不足时保留最新的已验证快照，失败时清理该次未完成输出。
 仅有本地快照无法应对整台服务器丢失。
 
-默认部署目录是 `/srv/rakazo`。其他目录可在 root 所有、权限为 `0600` 的 `/etc/rakazo/backup.env` 中设置：
+默认部署目录是 `/srv/alexandria`。其他目录可在 root 所有、权限为 `0600` 的 `/etc/alexandria/backup.env` 中设置：
 
 ```env
-RAKAZO_DEPLOY_DIR=/srv/rakazo
-RAKAZO_BACKUP_KEEP=3
-RAKAZO_BACKUP_MAX_GB=50
-RAKAZO_BACKUP_MIN_FREE_GB=5
+ALEXANDRIA_DEPLOY_DIR=/srv/alexandria
+ALEXANDRIA_BACKUP_KEEP=3
+ALEXANDRIA_BACKUP_MAX_GB=50
+ALEXANDRIA_BACKUP_MIN_FREE_GB=5
 ```
 
 自定义 Compose 项目名时，还要设置相同的 `COMPOSE_PROJECT_NAME`。
@@ -66,46 +66,46 @@ RAKAZO_BACKUP_MIN_FREE_GB=5
 
 ### 已发布镜像安装
 
-同一脚本也能备份用 `install-images.sh` 安装、没有源码检出的部署。将 `RAKAZO_DEPLOY_DIR`
+同一脚本也能备份用 `install-images.sh` 安装、没有源码检出的部署。将 `ALEXANDRIA_DEPLOY_DIR`
 设为存放 `docker-compose.images.yml` 和 `.env` 的目录；该目录中没有生产 Compose 文件时，脚本使用
 `docker-compose.images.yml`，存在 `docker-compose.override.yml` 时也一并使用。如需其他文件组合，
-在 `RAKAZO_COMPOSE_FILE` 中按顺序列出部署目录内的路径，分隔方式与[更新器](./self-host-upgrading.md#叠加-compose-文件)相同。
-部署的 `.env` 中已为更新器设置的列表会原样使用；`/etc/rakazo/backup.env` 中的值优先于它。
+在 `ALEXANDRIA_COMPOSE_FILE` 中按顺序列出部署目录内的路径，分隔方式与[更新器](./self-host-upgrading.md#叠加-compose-文件)相同。
+部署的 `.env` 中已为更新器设置的列表会原样使用；`/etc/alexandria/backup.env` 中的值优先于它。
 
 获取与当前运行版本对应的脚本和服务单元，然后启用定时器：
 
 ```bash
-base=https://raw.githubusercontent.com/elie222/rakazo/vX.Y.Z/infra
-sudo curl -fsSL "$base/compose/backup-prod.sh" -o /usr/local/sbin/rakazo-backup
-sudo chmod 755 /usr/local/sbin/rakazo-backup
-for unit in rakazo-backup.service rakazo-backup.timer; do
+base=https://raw.githubusercontent.com/anvil-studios-mvp/andria-v2/vX.Y.Z/infra
+sudo curl -fsSL "$base/compose/backup-prod.sh" -o /usr/local/sbin/alexandria-backup
+sudo chmod 755 /usr/local/sbin/alexandria-backup
+for unit in alexandria-backup.service alexandria-backup.timer; do
   sudo curl -fsSL "$base/systemd/$unit" -o "/etc/systemd/system/$unit"
 done
-sudo install -d -m 700 /etc/rakazo
-printf '\nRAKAZO_DEPLOY_DIR=%s\n' "$PWD" | sudo tee -a /etc/rakazo/backup.env >/dev/null
-sudo chmod 600 /etc/rakazo/backup.env
+sudo install -d -m 700 /etc/alexandria
+printf '\nALEXANDRIA_DEPLOY_DIR=%s\n' "$PWD" | sudo tee -a /etc/alexandria/backup.env >/dev/null
+sudo chmod 600 /etc/alexandria/backup.env
 sudo systemctl daemon-reload
-sudo systemctl enable --now rakazo-backup.timer
-sudo systemctl start rakazo-backup.service
+sudo systemctl enable --now alexandria-backup.timer
+sudo systemctl start alexandria-backup.service
 ```
 
-请在部署目录中运行。部署目录会以单独一行追加到 `/etc/rakazo/backup.env`，不会替换已有设置。
-最后一条命令立即执行首次备份，配置错误会马上出现在 `journalctl -u rakazo-backup.service` 中。
+请在部署目录中运行。部署目录会以单独一行追加到 `/etc/alexandria/backup.env`，不会替换已有设置。
+最后一条命令立即执行首次备份，配置错误会马上出现在 `journalctl -u alexandria-backup.service` 中。
 [恢复](#演练与恢复生产快照)一节说明了此安装需要改动的地方。在按[加密与异地备份](#加密与异地备份)
 设置接收者之前，首次备份是明文的；演练只读取加密快照。演练脚本不包含在此安装中。在保存身份文件的机器上
 获取脚本，并对复制过去的加密快照运行：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/elie222/rakazo/vX.Y.Z/infra/compose/backup-drill.sh
-bash backup-drill.sh ./<stamp> rakazo-backup.key
+curl -fsSLO https://raw.githubusercontent.com/anvil-studios-mvp/andria-v2/vX.Y.Z/infra/compose/backup-drill.sh
+bash backup-drill.sh ./<stamp> alexandria-backup.key
 ```
 
 该堆栈运行 Postgres 16，因此演练需要 `pg_restore` 16 或更高版本。`.env` 中使用 `$` 引用的文件列表会被拒绝，
-因为脚本不会展开它：请在 `/etc/rakazo/backup.env` 中设置不含引用的列表。
+因为脚本不会展开它：请在 `/etc/alexandria/backup.env` 中设置不含引用的列表。
 
 使用专用备份盘时，应持久挂载该磁盘，并把它的 `backups` 目录 bind mount 到 `/var/backups`。
 在 `/etc/fstab` 的 bind 挂载选项中加上 `x-systemd.requires-mounts-for=/mnt/your-backup-volume`。
-在 `/etc/rakazo/backup.env` 中设置 `RAKAZO_BACKUP_REQUIRE_VOLUME=1`，并为备份服务添加
+在 `/etc/alexandria/backup.env` 中设置 `ALEXANDRIA_BACKUP_REQUIRE_VOLUME=1`，并为备份服务添加
 `[Unit]` drop-in，写入：
 
 ```ini
@@ -121,28 +121,28 @@ AssertPathIsMountPoint=/var/backups
 在自己掌控的另一台机器上生成 age 密钥，不要在服务器上生成或保存私钥：
 
 ```bash
-age-keygen -pq -o rakazo-backup.key   # 输出 "Public key: age1pq1..."
+age-keygen -pq -o alexandria-backup.key   # 输出 "Public key: age1pq1..."
 ```
 
-`-pq` 会生成混合后量子密钥，即使将来量子计算机破解 X25519，今天复制的备份仍可保持机密。`age` 拒绝混用后量子和经典接收者，因此请为每位运维人员分配 `-pq` 密钥。生成密钥、备份和恢复所在的所有机器都需要 `age` 1.3 或更新版本；许多发行版软件源中的版本较旧，因此 `harden-host.sh` 会在服务器上安装新版本。替换经典密钥时，请保留旧私钥直到用它加密的所有快照都已过期。将公钥填入 `/etc/rakazo/backup.env`（以空格分隔，或指向每行一个公钥的文件）：
+`-pq` 会生成混合后量子密钥，即使将来量子计算机破解 X25519，今天复制的备份仍可保持机密。`age` 拒绝混用后量子和经典接收者，因此请为每位运维人员分配 `-pq` 密钥。生成密钥、备份和恢复所在的所有机器都需要 `age` 1.3 或更新版本；许多发行版软件源中的版本较旧，因此 `harden-host.sh` 会在服务器上安装新版本。替换经典密钥时，请保留旧私钥直到用它加密的所有快照都已过期。将公钥填入 `/etc/alexandria/backup.env`（以空格分隔，或指向每行一个公钥的文件）：
 
 ```env
-RAKAZO_BACKUP_AGE_RECIPIENTS=age1pq1exampleprimaryrecipient age1pq1examplerecoveryrecipient
+ALEXANDRIA_BACKUP_AGE_RECIPIENTS=age1pq1exampleprimaryrecipient age1pq1examplerecoveryrecipient
 # 也可指定每行一个公钥的文件：
-# RAKAZO_BACKUP_AGE_RECIPIENTS_FILE=/etc/rakazo/backup-recipients.txt
+# ALEXANDRIA_BACKUP_AGE_RECIPIENTS_FILE=/etc/alexandria/backup-recipients.txt
 ```
 
-示例公钥必须替换为实际公钥。设置后，快照包含 `rakazo.dump.age`、`appdata.tgz.age`、`SOURCE_SIZE_KB` 和 `SHA256SUMS`。
+示例公钥必须替换为实际公钥。设置后，快照包含 `alexandria.dump.age`、`appdata.tgz.age`、`SOURCE_SIZE_KB` 和 `SHA256SUMS`。
 数据库和文件流直接进入 age，明文不落盘；验证过程不需要私钥。
 未设置接收者时会生成明文并告警；一旦成功生成过加密备份，之后缺少接收者会拒绝备份。
-只有明确接受明文风险时才设置 `RAKAZO_BACKUP_ALLOW_PLAINTEXT=1`。
+只有明确接受明文风险时才设置 `ALEXANDRIA_BACKUP_ALLOW_PLAINTEXT=1`。
 
 异地备份需要 `rclone`。在同一设置文件中把目标设为任意 rclone 远端和路径，
 例如 S3 兼容存储桶或 SFTP 服务器：
 
 ```env
-RAKAZO_BACKUP_OFFSITE_REMOTE=offsite:rakazo-backups
-RAKAZO_BACKUP_OFFSITE_KEEP=14
+ALEXANDRIA_BACKUP_OFFSITE_REMOTE=offsite:alexandria-backups
+ALEXANDRIA_BACKUP_OFFSITE_KEEP=14
 RCLONE_CONFIG_OFFSITE_TYPE=s3
 RCLONE_CONFIG_OFFSITE_PROVIDER=Other
 RCLONE_CONFIG_OFFSITE_ENDPOINT=https://s3.example.com
@@ -152,7 +152,7 @@ RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=replace-me
 
 将占位值替换为自己的配置。异地副本必须加密；上传后通过 `rclone check` 校验，最后上传 `SHA256SUMS` 标记完成。
 默认保留最新 14 份完整异地快照，与本地保留数量独立。
-设置 `RAKAZO_BACKUP_OFFSITE_KEEP=0` 可让存储桶生命周期规则负责删除，此时凭据无需删除权限。
+设置 `ALEXANDRIA_BACKUP_OFFSITE_KEEP=0` 可让存储桶生命周期规则负责删除，此时凭据无需删除权限。
 上传失败保留本地快照，但备份服务会失败并触发告警。
 
 ## 演练与恢复生产快照
@@ -160,8 +160,8 @@ RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=replace-me
 在私钥所在机器取回快照，再运行验证演练；不要将私钥留在服务器：
 
 ```bash
-rclone copy offsite:rakazo-backups/<stamp> ./<stamp>
-bash infra/compose/backup-drill.sh ./<stamp> rakazo-backup.key
+rclone copy offsite:alexandria-backups/<stamp> ./<stamp>
+bash infra/compose/backup-drill.sh ./<stamp> alexandria-backup.key
 ```
 
 需要 `age`、`tar`，以及与服务器 Postgres 主版本相同或更新的 `pg_restore`；生产 Compose 当前使用 Postgres 18。
@@ -175,40 +175,40 @@ bash infra/compose/backup-drill.sh ./<stamp> rakazo-backup.key
 以下命令应在存放身份文件的机器上、同一个 Bash 会话中执行。先替换快照目录和卷名。
 `VOLUME` 必须是 API 当前挂载到 `/data` 的数据卷；使用自定义 Compose 项目名时，卷名通常也会不同。
 
-对于[已发布镜像安装](#已发布镜像安装)，在其部署目录中执行相同步骤（代替 `/srv/rakazo`），并使用
-`COMPOSE="sudo docker compose --env-file .env -f docker-compose.images.yml"`（每叠加一个 overlay 就再加一个 `-f`）和 `VOLUME=rakazo_appdata`。
+对于[已发布镜像安装](#已发布镜像安装)，在其部署目录中执行相同步骤（代替 `/srv/alexandria`），并使用
+`COMPOSE="sudo docker compose --env-file .env -f docker-compose.images.yml"`（每叠加一个 overlay 就再加一个 `-f`）和 `VOLUME=alexandria_appdata`。
 该栈的 `supervisor` 也会写入数据卷，因此凡是步骤中写 `api worker web` 的地方，都改为停止和启动 `api worker web supervisor`。
 
 ```bash
 set -euo pipefail
 umask 077
 COMPOSE="sudo docker compose --env-file .env -f infra/compose/docker-compose.prod.yml"
-VOLUME=rakazo-prod_appdata
+VOLUME=alexandria-prod_appdata
 
-ssh deploy@app.example.com "cd /srv/rakazo && $COMPOSE stop api worker web"
+ssh deploy@app.example.com "cd /srv/alexandria && $COMPOSE stop api worker web"
 ROLLBACK_DUMP="$(mktemp "$PWD/before-restore.dump.XXXXXX")"
 if ! ssh deploy@app.example.com \
-  "cd /srv/rakazo && $COMPOSE exec -T postgres sh -c 'pg_dump -Fc -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"'" \
+  "cd /srv/alexandria && $COMPOSE exec -T postgres sh -c 'pg_dump -Fc -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"'" \
   > "$ROLLBACK_DUMP"; then
   printf '恢复前数据库导出失败。不要使用 %s 这个不完整文件，并保持应用停止。\n' "$ROLLBACK_DUMP" >&2
   exit 1
 fi
 
 APPDATA="$(ssh deploy@app.example.com "sudo docker volume inspect -f '{{.Mountpoint}}' '$VOLUME'")"
-RESTORE="$(ssh deploy@app.example.com "sudo mktemp -d '${APPDATA%/*}/rakazo-restore.XXXXXX'")"
+RESTORE="$(ssh deploy@app.example.com "sudo mktemp -d '${APPDATA%/*}/alexandria-restore.XXXXXX'")"
 ssh deploy@app.example.com "sudo mkdir '$RESTORE/staged'"
 printf '记录这组回滚路径：\n数据库导出：%s\n远程数据目录：%s/previous\n' \
   "$ROLLBACK_DUMP" "$RESTORE"
-age -d -i rakazo-backup.key <stamp>/appdata.tgz.age | ssh deploy@app.example.com \
+age -d -i alexandria-backup.key <stamp>/appdata.tgz.age | ssh deploy@app.example.com \
   "sudo tar -xzf - --numeric-owner -C '$RESTORE/staged'"
 
-age -d -i rakazo-backup.key <stamp>/rakazo.dump.age | ssh deploy@app.example.com \
-  "cd /srv/rakazo && $COMPOSE exec -T postgres sh -c 'pg_restore --clean --if-exists --no-owner --exit-on-error --single-transaction -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
+age -d -i alexandria-backup.key <stamp>/alexandria.dump.age | ssh deploy@app.example.com \
+  "cd /srv/alexandria && $COMPOSE exec -T postgres sh -c 'pg_restore --clean --if-exists --no-owner --exit-on-error --single-transaction -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"'"
 
 ssh deploy@app.example.com \
   "sudo mv -- '$APPDATA' '$RESTORE/previous' && sudo mv -- '$RESTORE/staged' '$APPDATA'"
 ssh deploy@app.example.com \
-  "cd /srv/rakazo && $COMPOSE up -d --force-recreate --wait --pull never api worker web"
+  "cd /srv/alexandria && $COMPOSE up -d --force-recreate --wait --pull never api worker web"
 ```
 
 归档必须先成功解包，然后才能开始导入 SQL。干净的临时目录和回滚目录都位于数据卷活动目录的同级，
@@ -228,7 +228,7 @@ ssh deploy@app.example.com \
 如果第一次目录移动就失败了，旧目录仍在 `$APPDATA`；移动任何内容前先检查两个路径。
 只切回文件目录不会回滚数据库。
 
-明文快照没有 `.age` 后缀，应分别用 `cat` 代替 `age -d`，文件名是 `rakazo.dump` 和 `appdata.tgz`；
+明文快照没有 `.age` 后缀，应分别用 `cat` 代替 `age -d`，文件名是 `alexandria.dump` 和 `appdata.tgz`；
 干净目录与回滚步骤不变。
 
 恢复到新部署时，必须先创建 `rakazo_app` 角色，再执行上述流程。备份会把权限授予该角色，
@@ -236,8 +236,8 @@ ssh deploy@app.example.com \
 不要先运行迁移：比快照更新的表会阻止恢复；流程最后启动应用时才会应用迁移。
 
 ```bash
-ssh deploy@app.example.com "cd /srv/rakazo && $COMPOSE up -d --wait postgres"
-ssh deploy@app.example.com "cd /srv/rakazo && $COMPOSE exec -T postgres sh -c 'psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"CREATE ROLE rakazo_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE\"'"
+ssh deploy@app.example.com "cd /srv/alexandria && $COMPOSE up -d --wait postgres"
+ssh deploy@app.example.com "cd /srv/alexandria && $COMPOSE exec -T postgres sh -c 'psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"CREATE ROLE rakazo_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE\"'"
 ```
 
 ## 时间点恢复
@@ -264,7 +264,7 @@ Postgres 为复制槽最多再保留同样大小的 WAL（`max_slot_wal_keep_siz
 ```env
 COMPOSE_PROFILES=pitr
 PITR_DATABASE_PASSWORD=replace-with-openssl-rand-hex-24
-PITR_BUCKET=example-rakazo-pitr
+PITR_BUCKET=example-alexandria-pitr
 PITR_ENDPOINT=https://s3.example.com
 PITR_REGION=example-region
 PITR_ACCESS_KEY_ID=replace-me
@@ -281,23 +281,23 @@ PITR_AGE_RECIPIENTS=age1pq1exampleprimaryrecipient age1pq1examplerecoveryrecipie
 sudo infra/compose/pitr.sh enable
 ```
 
-该命令会创建 `rakazo_pitr` 复制登录、在 `pg_hba.conf` 中允许它，设置 `archive_timeout` 和
+该命令会创建 `alexandria_pitr` 复制登录、在 `pg_hba.conf` 中允许它，设置 `archive_timeout` 和
 `max_slot_wal_keep_size`，并重新加载 Postgres，不会重启它。随后 sidecar 会创建第一份基础备份。
 修改 `PITR_DATABASE_PASSWORD` 或 `PITR_MAX_WAL_GB` 后，以及把 Postgres 移到新集群后，都要再次运行 `enable`。
 上传内容按集群的系统标识分组，因此新集群不会覆盖旧集群的 WAL。
 
 上传等待超过十分钟、接收暂停、复制槽没有流，或最近基础备份超过 30 小时时，sidecar 的健康检查会失败。
-设置 `RAKAZO_MONITOR_COMPOSE_PROJECT` 后，宿主机检查会对此告警。可查看详细状态：
+设置 `ALEXANDRIA_MONITOR_COMPOSE_PROJECT` 后，宿主机检查会对此告警。可查看详细状态：
 
 ```bash
-sudo docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec pitr rakazo-pitr health
+sudo docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec pitr alexandria-pitr health
 ```
 
 任何装有 Docker 且有这份代码的机器都可以执行恢复。身份文件从标准输入传入，只存在于恢复容器内存中。
 先验证最近一个恢复点能恢复到临时卷，演练结束后会删除该卷。启用后、修改 PITR 脚本后以及定期都应执行：
 
 ```bash
-sudo infra/compose/pitr.sh drill < rakazo-backup.key
+sudo infra/compose/pitr.sh drill < alexandria-backup.key
 ```
 
 不在服务器上操作时，把 `PITR_ENV_FILE` 指向一个只含 `PITR_` 存储设置的文件。
@@ -306,11 +306,11 @@ sudo infra/compose/pitr.sh drill < rakazo-backup.key
 
 ```bash
 COMPOSE="sudo docker compose --env-file .env -f infra/compose/docker-compose.prod.yml"
-ssh deploy@app.example.com "cd /srv/rakazo && $COMPOSE stop api worker web pitr postgres"
+ssh deploy@app.example.com "cd /srv/alexandria && $COMPOSE stop api worker web pitr postgres"
 ssh deploy@app.example.com \
-  "cd /srv/rakazo && sudo infra/compose/pitr.sh restore '2026-01-31 09:41:00+00' rakazo-prod_postgres" \
-  < rakazo-backup.key
-ssh deploy@app.example.com "cd /srv/rakazo && $COMPOSE up -d --wait"
+  "cd /srv/alexandria && sudo infra/compose/pitr.sh restore '2026-01-31 09:41:00+00' alexandria-prod_postgres" \
+  < alexandria-backup.key
+ssh deploy@app.example.com "cd /srv/alexandria && $COMPOSE up -d --wait"
 ```
 
 恢复会选择目标时间之前最近完成的完整基础备份，重放 WAL 到目标时间并提升数据库，从而开启新的时间线；
@@ -318,7 +318,7 @@ sidecar 会为它创建新的基础备份。恢复期间应暂停 CI 部署。�
 
 ```bash
 ssh deploy@app.example.com \
-  "cd /srv/rakazo && $COMPOSE run --rm --no-deps --entrypoint sh postgres -c 'rm -rf \"\$PGDATA\".before-restore-*'"
+  "cd /srv/alexandria && $COMPOSE run --rm --no-deps --entrypoint sh postgres -c 'rm -rf \"\$PGDATA\".before-restore-*'"
 ```
 
 关闭 PITR 时，先从 `COMPOSE_PROFILES` 中移除 `pitr`，再运行 `sudo infra/compose/pitr.sh disable`。
@@ -326,7 +326,7 @@ ssh deploy@app.example.com \
 
 ## 在不同实例间迁移账号
 
-在不同 Rakazo 实例之间迁移账号，可在旧实例“设置 → 导出数据”，在新实例导入。
+在不同 Alexandria 实例之间迁移账号，可在旧实例“设置 → 导出数据”，在新实例导入。
 导出 ZIP 包含所属空间的机器人、聊天、文件、记忆、例行任务、技能、工作区文件，以及自己拥有空间的看板。
 ZIP 中的内容已解密，应保密保存。导入会创建自己拥有的新空间，例行任务默认关闭。
 模型密钥和其他连接凭据（包括应用、MCP 服务器和消息集成）不会迁移，需重新连接。

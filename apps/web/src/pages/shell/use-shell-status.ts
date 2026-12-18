@@ -1,6 +1,6 @@
-import type { AgentSkillCatalogEntry, VoiceStatus } from "@rakazo/contracts";
-import type { BotChatConnection } from "@rakazo/core/messaging-providers";
-import { chatConnections as chatConnectionsFrom } from "@rakazo/core/messaging-providers";
+import type { AgentSkillCatalogEntry, VoiceStatus } from "@alexandria/contracts";
+import type { BotChatConnection } from "@alexandria/core/messaging-providers";
+import { chatConnections as chatConnectionsFrom } from "@alexandria/core/messaging-providers";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import type { SpaceQueries } from "../../lib/query/query";

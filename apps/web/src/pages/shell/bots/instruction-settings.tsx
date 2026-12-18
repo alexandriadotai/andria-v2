@@ -1,9 +1,9 @@
+import type { ListedBot } from "@alexandria/contracts";
+import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@alexandria/contracts";
+import { Button, Disclosure, Textarea } from "@alexandria/ui-web";
+import { Popover, PopoverContent, PopoverTrigger } from "@alexandria/ui-web/components/ui/popover";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import type { ListedBot } from "@rakazo/contracts";
-import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
-import { Button, Disclosure, Textarea } from "@rakazo/ui-web";
-import { Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web/components/ui/popover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";

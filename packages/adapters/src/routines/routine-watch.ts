@@ -8,15 +8,19 @@ import type {
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
-import type { RoutineWatch, RoutineWatchState, StoredRoutineWatchState } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import { routineJobKey, routineWakeupJob } from "@alexandria/adapter-kit";
+import type {
+  RoutineWatch,
+  RoutineWatchState,
+  StoredRoutineWatchState,
+} from "@alexandria/contracts";
 import {
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineWatchSchema,
   RoutineWatchStateSchema,
-} from "@rakazo/contracts";
-import type { ActionApprovalRule } from "@rakazo/core";
+} from "@alexandria/contracts";
+import type { ActionApprovalRule } from "@alexandria/core";
 import {
   connectorKindFromToolName,
   connectorToolApprovalIdentity,
@@ -24,8 +28,8 @@ import {
   isTimeoutError,
   redactSecrets,
   watchToolRefusal,
-} from "@rakazo/core";
-import type { ComputerMode, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@alexandria/core";
+import type { ComputerMode, PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
@@ -35,8 +39,8 @@ import {
   PRIVATE_CHAT_COMPUTER_OFF,
   parseComputerMode,
   reportJsonColumnOnce,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { routineSleepNotAfter, scheduleComputerSleep } from "../computers/computer-idle.js";
 import { ComputerBusyError, provisionComputer } from "../computers/computer-lifecycle.js";
 import { nativeShellCommandArgv } from "../computers/host/native-shell.js";
@@ -106,7 +110,7 @@ export {
  */
 
 /** Virtual root for validating watch paths; providers resolve the actual workspace. */
-const WORKSPACE = "/home/rakazo";
+const WORKSPACE = "/home/alexandria";
 const CHECK_TIMEOUT_MS = 60_000;
 /** Starting a stopped computer can take longer than a check; it gets its own budget. */
 const PROVISION_TIMEOUT_MS = 5 * 60_000;

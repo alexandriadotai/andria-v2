@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
-import type { ArtifactStore } from "@rakazo/adapter-kit";
-import type { Actor, PageComment, PageImageSource, PageReview, PageState } from "@rakazo/contracts";
-import { PageRevisionStatus } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { ArtifactStore } from "@alexandria/adapter-kit";
+import type {
+  Actor,
+  PageComment,
+  PageImageSource,
+  PageReview,
+  PageState,
+} from "@alexandria/contracts";
+import { PageRevisionStatus } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
 import {
   cancelPageGrantRequests,
   canPageRequestRevision,
@@ -20,7 +26,7 @@ import {
   signalPage,
   signalPageUsers,
   verifiedPageAccount,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { readPageImage } from "./pages.js";
 
 const LIST_SIZE = 40;

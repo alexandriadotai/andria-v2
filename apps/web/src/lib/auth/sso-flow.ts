@@ -1,7 +1,7 @@
+import type { AlexandriaDesktop } from "@alexandria/contracts";
+import { DESKTOP_SSO_RETURN_URL } from "@alexandria/contracts";
+import { newClientId } from "@alexandria/core";
 import { t } from "@lingui/core/macro";
-import type { RakazoDesktop } from "@rakazo/contracts";
-import { DESKTOP_SSO_RETURN_URL } from "@rakazo/contracts";
-import { newClientId } from "@rakazo/core";
 import { desktopBridge } from "../platform/desktop";
 
 type SsoResult = {
@@ -11,7 +11,7 @@ type SsoResult = {
 type Begin = (disableRedirect: boolean, callbackURL: (url: string) => string) => Promise<SsoResult>;
 
 export const SSO_CALLBACK_PATH = "/sso/callback";
-const SSO_CHANNEL = "rakazo-sso-oauth";
+const SSO_CHANNEL = "alexandria-sso-oauth";
 const SSO_TIMEOUT_MS = 5 * 60_000;
 /** How Electron words a handler's rejection for the renderer, around the handler's own message. */
 const IPC_WRAPPER = /^Error invoking remote method '[^']+': (?:Error: )?/;
@@ -176,7 +176,7 @@ export async function runSsoFlow(
  * counts, so a late one from another cannot sign this page in.
  */
 async function signInThroughBrowser(
-  sso: NonNullable<RakazoDesktop["sso"]>,
+  sso: NonNullable<AlexandriaDesktop["sso"]>,
   begin: Begin,
   callbacks: readonly URL[],
 ): Promise<SsoResult> {

@@ -99,6 +99,6 @@ with **Customize**. **Use defaults** goes back to your account settings.
 Space owners can also lock one model for every bot in the space, stop members from creating bots,
 and limit which apps, MCP servers and capabilities the space may use. Under **Bots → Export** (web
 and desktop), you can export selected bots or whole groups as a `.zip` archive to restore later
-through [Import an agent](./import-an-agent.md#from-rakazo).
+through [Import an agent](./import-an-agent.md#from-alexandria).
 
 **Delete space** removes the space and its bots. This can't be undone.

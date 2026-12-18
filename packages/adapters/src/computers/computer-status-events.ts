@@ -1,4 +1,4 @@
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { PrismaClient, ThreadEvents } from "@alexandria/db";
 
 export async function announceComputerStatus(
   deps: { prisma: PrismaClient; events: ThreadEvents },

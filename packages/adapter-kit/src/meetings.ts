@@ -3,7 +3,7 @@ import type {
   MeetingPlatform,
   MeetingStatus,
   MeetingTurn,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import type { AdapterDescriptor } from "./types.js";
 
 export interface MeetingJoinRequest {

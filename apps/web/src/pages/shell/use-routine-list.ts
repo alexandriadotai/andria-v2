@@ -1,6 +1,6 @@
-import type { Bot, Routine, ThreadSnapshot } from "@rakazo/contracts";
-import { isActive } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging/best-effort";
+import type { Bot, Routine, ThreadSnapshot } from "@alexandria/contracts";
+import { isActive } from "@alexandria/core";
+import { bestEffort } from "@alexandria/logging/best-effort";
 import type { ComponentProps, RefObject } from "react";
 import { useRef } from "react";
 import type { SpaceQueries } from "../../lib/query/query";

@@ -1,4 +1,4 @@
-import type { RealtimeFanout } from "@rakazo/adapter-kit";
+import type { RealtimeFanout } from "@alexandria/adapter-kit";
 import { publishSpaceChange } from "../spaces/space-changes.js";
 
 /** A transient "this board changed" signal. Clients refetch the list on any frame. */

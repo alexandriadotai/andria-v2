@@ -1,5 +1,5 @@
-import { deferred } from "@rakazo/core/test-async";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import { deferred } from "@alexandria/core/test-async";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 
 type Queries = Pick<PrismaClient, "$executeRaw">;
 

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { MeetingAttendance, MeetingTurn } from "@rakazo/contracts";
-import { MeetingAttendanceSchema, MeetingTurnSchema } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
+import type { MeetingAttendance, MeetingTurn } from "@alexandria/contracts";
+import { MeetingAttendanceSchema, MeetingTurnSchema } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@alexandria/db";
 
 export const MEETING_TRANSCRIPT_STORAGE_PREFIX = "meeting-transcript:";
 

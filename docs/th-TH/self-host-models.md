@@ -26,67 +26,67 @@ Google Vertex ทำงานแบบเดียวกันด้วย `PI_D
 
 ### ค่าเริ่มต้นสำหรับทุกคน
 
-ผู้ดูแล (`RAKAZO_ADMIN_EMAILS`) ตั้งโมเดลของ deployment ใน **ตั้งค่า (Settings) → Models → Default for everyone** แทนได้: เลือกผู้ให้บริการที่เชื่อมด้วย API key วาง key แล้วเลือกโมเดล ค่านี้แทน `PI_DEFAULT_PROVIDER` และ `PI_DEFAULT_MODEL` สำหรับทุกคนที่ไม่มีโมเดลของตัวเอง ตั้งแต่ run ถัดไปโดยไม่ต้อง restart ส่วน **Default** จะกลับไปใช้ค่าจากสภาพแวดล้อม key ถูกเก็บแบบเข้ารหัส จะไม่แสดงอีก และถูกปิดบังใน output ของ run เหมือน key จากสภาพแวดล้อม ทุกการเปลี่ยนแปลงถูกบันทึกใน security audit log
+ผู้ดูแล (`ALEXANDRIA_ADMIN_EMAILS`) ตั้งโมเดลของ deployment ใน **ตั้งค่า (Settings) → Models → Default for everyone** แทนได้: เลือกผู้ให้บริการที่เชื่อมด้วย API key วาง key แล้วเลือกโมเดล ค่านี้แทน `PI_DEFAULT_PROVIDER` และ `PI_DEFAULT_MODEL` สำหรับทุกคนที่ไม่มีโมเดลของตัวเอง ตั้งแต่ run ถัดไปโดยไม่ต้อง restart ส่วน **Default** จะกลับไปใช้ค่าจากสภาพแวดล้อม key ถูกเก็บแบบเข้ารหัส จะไม่แสดงอีก และถูกปิดบังใน output ของ run เหมือน key จากสภาพแวดล้อม ทุกการเปลี่ยนแปลงถูกบันทึกใน security audit log
 
-`RAKAZO_MODEL_PROVIDER_ALLOWLIST` ใช้กับค่านี้เหมือนการเชื่อมต่อที่บัญชีใดก็ตามสร้าง: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ และค่าที่บันทึกไว้จะหยุดใช้งานแล้วกลับไปใช้โมเดลจากสภาพแวดล้อม deployment ที่มี model credits จะรันบนการเชื่อมต่อของผู้ดูแลระบบเสมอ จึงไม่มีส่วนนี้ให้เลือกและค่าที่บันทึกไว้จะถูกข้าม การเรียกที่ผู้ดูแลระบบจ่าย เช่นตัวตรวจการอนุมัติของ deployment ยังใช้ key จากสภาพแวดล้อม แอป messaging ที่เปิดสมัครเสรีจะเปิดตอนเริ่มระบบเฉพาะเมื่อสภาพแวดล้อมตั้งค่าโมเดลไว้
+`ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST` ใช้กับค่านี้เหมือนการเชื่อมต่อที่บัญชีใดก็ตามสร้าง: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ และค่าที่บันทึกไว้จะหยุดใช้งานแล้วกลับไปใช้โมเดลจากสภาพแวดล้อม deployment ที่มี model credits จะรันบนการเชื่อมต่อของผู้ดูแลระบบเสมอ จึงไม่มีส่วนนี้ให้เลือกและค่าที่บันทึกไว้จะถูกข้าม การเรียกที่ผู้ดูแลระบบจ่าย เช่นตัวตรวจการอนุมัติของ deployment ยังใช้ key จากสภาพแวดล้อม แอป messaging ที่เปิดสมัครเสรีจะเปิดตอนเริ่มระบบเฉพาะเมื่อสภาพแวดล้อมตั้งค่าโมเดลไว้
 
-`RAKAZO_LIVE_MODEL_CATALOG=off` (หรือ `false`, `0`, `no`) ปิดการตรวจ catalog แบบสดของผู้ให้บริการและ Codex ค่าเริ่มต้นคือเปิด และค่าที่ไม่รู้จักจะทำให้ API หยุดตอนเริ่ม
+`ALEXANDRIA_LIVE_MODEL_CATALOG=off` (หรือ `false`, `0`, `no`) ปิดการตรวจ catalog แบบสดของผู้ให้บริการและ Codex ค่าเริ่มต้นคือเปิด และค่าที่ไม่รู้จักจะทำให้ API หยุดตอนเริ่ม
 
 ## การอนุมัติ
 
 การอนุมัติมีสามโหมดใน **ตั้งค่า (Settings) → Approvals**: Never ask ข้ามการขออนุมัติปกติ, Auto ให้โมเดลอนุมัติผ่านการกระทำที่ตรงกับคำขอ และ Ask ถามก่อนทุกการเปลี่ยนแปลง space เริ่มต้นที่ Auto ซึ่งจะถามแบบ Ask จนกว่าจะมีโมเดลอนุมัติให้ใช้ แต่ละคนอนุญาตหรือบล็อกเครื่องมือและเว็บไซต์ทีละรายการได้ในทุกโหมด และ space ปรับการอนุมัติแยกจากบัญชีได้
 ทุกโหมดยังบังคับใช้กฎบล็อกและการตรวจความปลอดภัย การซื้อต้องได้รับอนุมัติจากคนเสมอ run ที่ไม่มีคนดูแลและขออนุมัติไม่ได้จะปฏิเสธการซื้อ
 
-ใน **ตั้งค่า (Settings) → Models → Approval model** ผู้ใช้แต่ละคนเลือกโมเดลจากการเชื่อมต่อที่มีอยู่ และเพิ่มตัวสำรองตามลำดับได้ แยกจากโมเดลหลัก การเชื่อมต่อส่วนตัวใช้ credentials ของตัวเอง การเรียกแบบ hosted ใช้กฎ credit ของ Rakazo เหมือนแชท ตัวสำรองจะถูกใช้เฉพาะเมื่อตัวตรวจล้มเหลว การสั่งให้ถามอย่างชัดเจน รวมถึงการตัดสินที่ไม่แน่ใจ ยังต้องให้คนตอบ
+ใน **ตั้งค่า (Settings) → Models → Approval model** ผู้ใช้แต่ละคนเลือกโมเดลจากการเชื่อมต่อที่มีอยู่ และเพิ่มตัวสำรองตามลำดับได้ แยกจากโมเดลหลัก การเชื่อมต่อส่วนตัวใช้ credentials ของตัวเอง การเรียกแบบ hosted ใช้กฎ credit ของ Alexandria เหมือนแชท ตัวสำรองจะถูกใช้เฉพาะเมื่อตัวตรวจล้มเหลว การสั่งให้ถามอย่างชัดเจน รวมถึงการตัดสินที่ไม่แน่ใจ ยังต้องให้คนตอบ
 
-เมื่อไม่ได้เลือกโมเดลอนุมัติ ตัวตรวจของ deployment ยังเป็นค่าเริ่มต้น สำหรับ OpenRouter Jev ให้ตั้ง `RAKAZO_AUTO_REVIEW_PROVIDER=openrouter` และ `RAKAZO_AUTO_REVIEW_MODEL=typesafe/jev-1.14` ซึ่งใช้ `OPENROUTER_API_KEY` และ Decisions API ส่วน TypeSafe โดยตรงยังใช้ได้ผ่าน `RAKAZO_AUTO_REVIEW_PROVIDER=jev` และ `TYPESAFE_API_KEY` ระบบหลักทำงานได้โดยไม่ต้องใช้บริการ hosted ทั้งสอง
+เมื่อไม่ได้เลือกโมเดลอนุมัติ ตัวตรวจของ deployment ยังเป็นค่าเริ่มต้น สำหรับ OpenRouter Jev ให้ตั้ง `ALEXANDRIA_AUTO_REVIEW_PROVIDER=openrouter` และ `ALEXANDRIA_AUTO_REVIEW_MODEL=typesafe/jev-1.14` ซึ่งใช้ `OPENROUTER_API_KEY` และ Decisions API ส่วน TypeSafe โดยตรงยังใช้ได้ผ่าน `ALEXANDRIA_AUTO_REVIEW_PROVIDER=jev` และ `TYPESAFE_API_KEY` ระบบหลักทำงานได้โดยไม่ต้องใช้บริการ hosted ทั้งสอง
 
-เมื่อใช้ TypeSafe `RAKAZO_AUTO_REVIEW_MODEL` มีค่าเริ่มต้นเป็น `jev-latest` และ `RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE` (0 ถึง 1) คือระดับความมั่นใจที่ต่ำกว่านั้น Auto จะถามคนแทน ถ้าไม่ตั้ง โมเดลตัดสินแต่ละตัวใช้เกณฑ์ที่ปรับเทียบไว้ของตัวเอง (`0.5` สำหรับ Jev) `RAKAZO_AUTO_REVIEW_TIMEOUT_MS` (200 ถึง 30000 ค่าเริ่มต้น `10000`) จำกัดเวลาของการตรวจแต่ละครั้ง
+เมื่อใช้ TypeSafe `ALEXANDRIA_AUTO_REVIEW_MODEL` มีค่าเริ่มต้นเป็น `jev-latest` และ `ALEXANDRIA_AUTO_REVIEW_MIN_CONFIDENCE` (0 ถึง 1) คือระดับความมั่นใจที่ต่ำกว่านั้น Auto จะถามคนแทน ถ้าไม่ตั้ง โมเดลตัดสินแต่ละตัวใช้เกณฑ์ที่ปรับเทียบไว้ของตัวเอง (`0.5` สำหรับ Jev) `ALEXANDRIA_AUTO_REVIEW_TIMEOUT_MS` (200 ถึง 30000 ค่าเริ่มต้น `10000`) จำกัดเวลาของการตรวจแต่ละครั้ง
 
 ## โมเดลในเครื่อง
 
 ถ้าจะใช้ server แบบ OpenAI-compatible ที่ผู้ดูแลระบบควบคุม เช่น Ollama, LM Studio, llama.cpp หรือ MLX ให้ระบุ id ของโมเดลและ endpoint ที่ทั้ง process ของ API และ worker เข้าถึงได้:
 
 ```env
-RAKAZO_LOCAL_MODELS=qwen3:4b,llama3.1:8b,qwen3-vl
-RAKAZO_LOCAL_MODELS_URL=http://127.0.0.1:11434/v1
+ALEXANDRIA_LOCAL_MODELS=qwen3:4b,llama3.1:8b,qwen3-vl
+ALEXANDRIA_LOCAL_MODELS_URL=http://127.0.0.1:11434/v1
 # Optional: key for a server that requires one, sent as the bearer token.
-RAKAZO_LOCAL_MODELS_API_KEY=
-RAKAZO_LOCAL_CONTEXT_WINDOW=32768
-RAKAZO_LOCAL_MAX_TOKENS=4096
+ALEXANDRIA_LOCAL_MODELS_API_KEY=
+ALEXANDRIA_LOCAL_CONTEXT_WINDOW=32768
+ALEXANDRIA_LOCAL_MAX_TOKENS=4096
 # Optional: model ids on this endpoint that accept images (screenshot computer tools).
-RAKAZO_LOCAL_VISION_MODELS=qwen3-vl
+ALEXANDRIA_LOCAL_VISION_MODELS=qwen3-vl
 # Optional: model ids on this endpoint that accept OpenAI-style reasoning_effort.
-RAKAZO_LOCAL_REASONING_MODELS=qwen3:4b
+ALEXANDRIA_LOCAL_REASONING_MODELS=qwen3:4b
 # Optional: prompt tokens per minute the server accepts (a rate-limited key or quota).
-RAKAZO_LOCAL_TOKENS_PER_MINUTE=200000
+ALEXANDRIA_LOCAL_TOKENS_PER_MINUTE=200000
 # Optional: off when the server does not cache prompts.
-RAKAZO_LOCAL_PROMPT_CACHE=off
+ALEXANDRIA_LOCAL_PROMPT_CACHE=off
 ```
 
-ตั้ง `RAKAZO_LOCAL_MODELS_API_KEY` เมื่อ server ต้องใช้ key เช่น LiteLLM, vLLM ที่เริ่มด้วย `--api-key` หรือ gateway ขององค์กร ทุกคำขอไปยัง `RAKAZO_LOCAL_MODELS_URL` จะส่ง key นี้เป็น `Authorization: Bearer` ถ้าไม่ตั้ง คำขอจะส่งค่า placeholder `local` เหมือน key อื่นของ deployment ค่านี้อยู่บน API และ worker เท่านั้น และถูกปิดบังใน output ของ run ใช้ HTTPS เว้นแต่เครือข่ายเชื่อถือได้ ถ้าจะให้โมเดลในเครื่องเป็นโมเดลของ deployment ให้ตั้ง `PI_DEFAULT_PROVIDER=local`, `PI_DEFAULT_MODEL` เป็นหนึ่งใน `RAKAZO_LOCAL_MODELS` และ `PI_DEFAULT_CREDENTIALS=host`
+ตั้ง `ALEXANDRIA_LOCAL_MODELS_API_KEY` เมื่อ server ต้องใช้ key เช่น LiteLLM, vLLM ที่เริ่มด้วย `--api-key` หรือ gateway ขององค์กร ทุกคำขอไปยัง `ALEXANDRIA_LOCAL_MODELS_URL` จะส่ง key นี้เป็น `Authorization: Bearer` ถ้าไม่ตั้ง คำขอจะส่งค่า placeholder `local` เหมือน key อื่นของ deployment ค่านี้อยู่บน API และ worker เท่านั้น และถูกปิดบังใน output ของ run ใช้ HTTPS เว้นแต่เครือข่ายเชื่อถือได้ ถ้าจะให้โมเดลในเครื่องเป็นโมเดลของ deployment ให้ตั้ง `PI_DEFAULT_PROVIDER=local`, `PI_DEFAULT_MODEL` เป็นหนึ่งใน `ALEXANDRIA_LOCAL_MODELS` และ `PI_DEFAULT_CREDENTIALS=host`
 
-โมเดลใน `RAKAZO_LOCAL_REASONING_MODELS` มีระดับ thinking ให้เลือก และส่งระดับที่เลือกเป็น `reasoning_effort` (ค่าเริ่มต้น `medium` และ `none` เมื่อปิด thinking) โมเดลในเครื่องตัวอื่นจะไม่ได้รับ field นี้
+โมเดลใน `ALEXANDRIA_LOCAL_REASONING_MODELS` มีระดับ thinking ให้เลือก และส่งระดับที่เลือกเป็น `reasoning_effort` (ค่าเริ่มต้น `medium` และ `none` เมื่อปิด thinking) โมเดลในเครื่องตัวอื่นจะไม่ได้รับ field นี้
 
-`RAKAZO_LOCAL_MAX_TOKENS` คือขีดจำกัด output ที่ส่งไปกับทุกคำขอถึงโมเดลในเครื่อง เว้นแต่การเชื่อมต่อตั้งค่า max-tokens ของตัวเอง ค่านี้ไม่เกินหนึ่งในสี่ของ `RAKAZO_LOCAL_CONTEXT_WINDOW` ส่วนที่เหลือจึงเป็นของ prompt ขีดจำกัดที่สูงขึ้นทำให้ prompt มีพื้นที่น้อยลง แชทยาวจึงถูกย่อเร็วขึ้น
+`ALEXANDRIA_LOCAL_MAX_TOKENS` คือขีดจำกัด output ที่ส่งไปกับทุกคำขอถึงโมเดลในเครื่อง เว้นแต่การเชื่อมต่อตั้งค่า max-tokens ของตัวเอง ค่านี้ไม่เกินหนึ่งในสี่ของ `ALEXANDRIA_LOCAL_CONTEXT_WINDOW` ส่วนที่เหลือจึงเป็นของ prompt ขีดจำกัดที่สูงขึ้นทำให้ prompt มีพื้นที่น้อยลง แชทยาวจึงถูกย่อเร็วขึ้น
 
-server ที่อยู่หลัง key ที่จำกัดอัตรา (free tier หรือโควตา token ขององค์กร) มักตอบ `429` พร้อม `Retry-After` คงที่หนึ่งนาที การเรียกที่ถูกปฏิเสธแต่ละครั้งจึงเสียเวลาหนึ่งนาที ตั้ง `RAKAZO_LOCAL_TOKENS_PER_MINUTE` เป็นขีดจำกัด prompt token ของ server แล้ว Rakazo จะคุมจังหวะการเรียกไปยังผู้ให้บริการในเครื่องให้อยู่ใต้ค่านั้นด้วยหน้าต่างเลื่อนหนึ่งนาที และรอเท่าที่หน้าต่างต้องการเท่านั้น ค่าประมาณจะปรับเทียบกับ prompt token ที่ server รายงาน เผื่อไว้บ้างถ้า client อื่นใช้ key ร่วมกัน ถ้ายังเกิด `429` จะจัดการ `Retry-After` ตามปกติ ถ้าไม่ตั้ง การเรียกจะส่งทันทีที่พร้อม เหมือนขีดจำกัด token อื่น ค่าที่ไม่ใช่จำนวนเต็มบวกจะถูกปฏิเสธเมื่อตั้งค่าผู้ให้บริการในเครื่อง
+server ที่อยู่หลัง key ที่จำกัดอัตรา (free tier หรือโควตา token ขององค์กร) มักตอบ `429` พร้อม `Retry-After` คงที่หนึ่งนาที การเรียกที่ถูกปฏิเสธแต่ละครั้งจึงเสียเวลาหนึ่งนาที ตั้ง `ALEXANDRIA_LOCAL_TOKENS_PER_MINUTE` เป็นขีดจำกัด prompt token ของ server แล้ว Alexandria จะคุมจังหวะการเรียกไปยังผู้ให้บริการในเครื่องให้อยู่ใต้ค่านั้นด้วยหน้าต่างเลื่อนหนึ่งนาที และรอเท่าที่หน้าต่างต้องการเท่านั้น ค่าประมาณจะปรับเทียบกับ prompt token ที่ server รายงาน เผื่อไว้บ้างถ้า client อื่นใช้ key ร่วมกัน ถ้ายังเกิด `429` จะจัดการ `Retry-After` ตามปกติ ถ้าไม่ตั้ง การเรียกจะส่งทันทีที่พร้อม เหมือนขีดจำกัด token อื่น ค่าที่ไม่ใช่จำนวนเต็มบวกจะถูกปฏิเสธเมื่อตั้งค่าผู้ให้บริการในเครื่อง
 
-Rakazo คงข้อความก่อนหน้าของ run ไว้ไม่เปลี่ยนระหว่างการเรียก เพื่อให้ prompt cache ของ server ยังใช้ได้ และตัด page state เก่าออกเฉพาะเมื่อประหยัดได้มากกว่าที่ cache ประหยัด ข้อความใหม่ในแชทเดียวกันจะเริ่มด้วย turn ก่อนหน้าตรงตามที่ส่งไปทุกประการ cache จึงใช้ต่อได้ข้าม turn ด้วย server ที่ไม่มี prompt cache (gateway แบบ hosted หลายตัวและ endpoint แบบ confidential compute ไม่รายงาน cached token) ไม่ได้ประโยชน์จากส่วนนี้ และ page snapshot เก่าจะถูกส่งซ้ำทุกการเรียก ตั้ง `RAKAZO_LOCAL_PROMPT_CACHE=off` เพื่อระบุเรื่องนี้: page state ที่ค้างจะถูกตัดออกเมื่อสะสมถึงประมาณ 3,000 token ถ้าไม่ตั้ง พฤติกรรมจะเหมือนเดิม
+Alexandria คงข้อความก่อนหน้าของ run ไว้ไม่เปลี่ยนระหว่างการเรียก เพื่อให้ prompt cache ของ server ยังใช้ได้ และตัด page state เก่าออกเฉพาะเมื่อประหยัดได้มากกว่าที่ cache ประหยัด ข้อความใหม่ในแชทเดียวกันจะเริ่มด้วย turn ก่อนหน้าตรงตามที่ส่งไปทุกประการ cache จึงใช้ต่อได้ข้าม turn ด้วย server ที่ไม่มี prompt cache (gateway แบบ hosted หลายตัวและ endpoint แบบ confidential compute ไม่รายงาน cached token) ไม่ได้ประโยชน์จากส่วนนี้ และ page snapshot เก่าจะถูกส่งซ้ำทุกการเรียก ตั้ง `ALEXANDRIA_LOCAL_PROMPT_CACHE=off` เพื่อระบุเรื่องนี้: page state ที่ค้างจะถูกตัดออกเมื่อสะสมถึงประมาณ 3,000 token ถ้าไม่ตั้ง พฤติกรรมจะเหมือนเดิม
 
-ค่า loopback เริ่มต้นเหมาะเมื่อรัน Rakazo จาก source checkout ถ้ารันจากคอนเทนเนอร์ ให้ใช้ที่อยู่ LAN แบบ RFC1918 ที่คงที่ (ไม่ใช่แค่ DNS ของ service ใน Compose) บน Docker Desktop ใช้ `host.docker.internal` ได้เช่นกัน
+ค่า loopback เริ่มต้นเหมาะเมื่อรัน Alexandria จาก source checkout ถ้ารันจากคอนเทนเนอร์ ให้ใช้ที่อยู่ LAN แบบ RFC1918 ที่คงที่ (ไม่ใช่แค่ DNS ของ service ใน Compose) บน Docker Desktop ใช้ `host.docker.internal` ได้เช่นกัน
 บน Docker Desktop shell ของ bot computer มักเข้าถึงบริการที่ bind กับ `127.0.0.1` ของเครื่อง host ผ่าน hostname เดียวกันได้ อย่ารันบริการที่ละเอียดอ่อนและไม่มีการยืนยันตัวตนบน loopback ขณะ bot ทำงาน หรือใช้ firewall บล็อกเส้นทางนั้น Linux ไม่มี `host.docker.internal` แบบเดียวกันเป็นค่าเริ่มต้น
-ตั้งค่าเฉพาะ endpoint ที่คุณควบคุม: prompt, ไฟล์แนบ และผลลัพธ์ของเครื่องมือที่ส่งให้โมเดลนั้นจะออกจาก Rakazo ผ่าน URL นี้ ปล่อย `RAKAZO_LOCAL_MODELS` ว่างเพื่อปิดผู้ให้บริการนี้
+ตั้งค่าเฉพาะ endpoint ที่คุณควบคุม: prompt, ไฟล์แนบ และผลลัพธ์ของเครื่องมือที่ส่งให้โมเดลนั้นจะออกจาก Alexandria ผ่าน URL นี้ ปล่อย `ALEXANDRIA_LOCAL_MODELS` ว่างเพื่อปิดผู้ให้บริการนี้
 
 ## Claude Code CLI
 
-แผน Claude Pro และ Max ใช้ได้กับทุกการติดตั้งอยู่แล้วผ่าน **Sign in with Claude** ใน **ตั้งค่า (Settings) → Models** ([model subscriptions](../model-subscriptions.md)) อีกทางหนึ่งคือ เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรันโมเดลของ deployment ผ่าน Claude Code CLI ทางการ ที่ sign-in ด้วยบัญชีของคุณเองได้ ในแต่ละ turn ของโมเดล Rakazo จะเริ่มคำสั่ง `claude` ที่ติดตั้งบนเซิร์ฟเวอร์และอ่านคำตอบ Rakazo ไม่อ่าน ไม่เก็บ ไม่ส่งต่อ และไม่ refresh การ sign-in Claude ของคุณ และทุกคำขอถึง Anthropic เป็นของ CLI เอง Rakazo ดูแลบทสนทนา เครื่องมือ memory และการอนุมัติ: CLI แค่ตอบในฐานะโมเดล โดยปิดเครื่องมือ การตั้งค่า และไฟล์ project ของตัวเอง แต่ละ turn ของโมเดลจะต่อจาก session ที่ CLI บันทึกไว้จาก turn ก่อนหน้า รวมถึง turn แรกของข้อความใหม่ในแชทเดียวกัน prompt cache ของ CLI จึงใช้ต่อได้ และ Rakazo จะลบแต่ละ session เมื่อไปต่อแล้ว
+แผน Claude Pro และ Max ใช้ได้กับทุกการติดตั้งอยู่แล้วผ่าน **Sign in with Claude** ใน **ตั้งค่า (Settings) → Models** ([model subscriptions](../model-subscriptions.md)) อีกทางหนึ่งคือ เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรันโมเดลของ deployment ผ่าน Claude Code CLI ทางการ ที่ sign-in ด้วยบัญชีของคุณเองได้ ในแต่ละ turn ของโมเดล Alexandria จะเริ่มคำสั่ง `claude` ที่ติดตั้งบนเซิร์ฟเวอร์และอ่านคำตอบ Alexandria ไม่อ่าน ไม่เก็บ ไม่ส่งต่อ และไม่ refresh การ sign-in Claude ของคุณ และทุกคำขอถึง Anthropic เป็นของ CLI เอง Alexandria ดูแลบทสนทนา เครื่องมือ memory และการอนุมัติ: CLI แค่ตอบในฐานะโมเดล โดยปิดเครื่องมือ การตั้งค่า และไฟล์ project ของตัวเอง แต่ละ turn ของโมเดลจะต่อจาก session ที่ CLI บันทึกไว้จาก turn ก่อนหน้า รวมถึง turn แรกของข้อความใหม่ในแชทเดียวกัน prompt cache ของ CLI จึงใช้ต่อได้ และ Alexandria จะลบแต่ละ session เมื่อไปต่อแล้ว
 
 สิ่งที่ต้องมี:
 
 - API และ worker รันจาก source checkout บนเครื่องเดียวกับ CLI ในนามผู้ใช้ OS คนเดียวกัน Docker image ทางการและ local stack ของแอป desktop ไม่มี Claude Code และไม่รองรับการเพิ่มเข้าไป
-- Claude Code 2.1.280 ขึ้นไปใน `PATH` ของผู้ใช้นั้น และ sign-in ครั้งหนึ่งใน terminal ในนามผู้ใช้นั้นด้วย `claude auth login` บนเซิร์ฟเวอร์ที่ไม่มีเบราว์เซอร์ CLI ใช้ token ที่ `claude setup-token` สร้างแทนได้: ตั้งเป็น `CLAUDE_CODE_OAUTH_TOKEN` พร้อม `RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1` ในสภาพแวดล้อมของ API และ worker ไม่ว่าแบบไหนก็ไม่มีการ sign-in Claude ภายใน Rakazo แนะนำให้ใช้ token: ถ้าใช้ `claude auth login` CLI จะบอกอีเมลของบัญชีที่ sign-in ไว้ให้โมเดลรู้ bot จึงอาจพูดอีเมลนั้นออกมา ถ้าใช้ token CLI จะรันด้วยไดเรกทอรี config ว่างของตัวเอง และอีเมลจะไม่ถูกส่งไป
-- มีบัญชีเดียวบนเซิร์ฟเวอร์ การ sign-in Claude เป็นของคนคนเดียว Rakazo จึงปฏิเสธ run ของ Claude Code เมื่อเซิร์ฟเวอร์มีมากกว่าหนึ่งบัญชี (ไม่นับคนที่แค่ส่งข้อความหา bot จากแอปแชท) หรือเรียกเก็บเงินค่าใช้โมเดล
+- Claude Code 2.1.280 ขึ้นไปใน `PATH` ของผู้ใช้นั้น และ sign-in ครั้งหนึ่งใน terminal ในนามผู้ใช้นั้นด้วย `claude auth login` บนเซิร์ฟเวอร์ที่ไม่มีเบราว์เซอร์ CLI ใช้ token ที่ `claude setup-token` สร้างแทนได้: ตั้งเป็น `CLAUDE_CODE_OAUTH_TOKEN` พร้อม `ALEXANDRIA_CLAUDE_CODE_SETUP_TOKEN=1` ในสภาพแวดล้อมของ API และ worker ไม่ว่าแบบไหนก็ไม่มีการ sign-in Claude ภายใน Alexandria แนะนำให้ใช้ token: ถ้าใช้ `claude auth login` CLI จะบอกอีเมลของบัญชีที่ sign-in ไว้ให้โมเดลรู้ bot จึงอาจพูดอีเมลนั้นออกมา ถ้าใช้ token CLI จะรันด้วยไดเรกทอรี config ว่างของตัวเอง และอีเมลจะไม่ถูกส่งไป
+- มีบัญชีเดียวบนเซิร์ฟเวอร์ การ sign-in Claude เป็นของคนคนเดียว Alexandria จึงปฏิเสธ run ของ Claude Code เมื่อเซิร์ฟเวอร์มีมากกว่าหนึ่งบัญชี (ไม่นับคนที่แค่ส่งข้อความหา bot จากแอปแชท) หรือเรียกเก็บเงินค่าใช้โมเดล
 
 ```env
 PI_DEFAULT_PROVIDER=claude-code
@@ -94,19 +94,19 @@ PI_DEFAULT_CREDENTIALS=host
 PI_DEFAULT_MODEL=claude-sonnet-5
 ```
 
-ใช้ model id เต็มที่ CLI รับใน `claude --model` เพื่อให้ Rakazo รู้ขีดจำกัด context และ output ของโมเดล การใช้งานนับรวมในแผน Claude ของคุณและขีดจำกัดของแผน ซึ่งออกแบบมาสำหรับการใช้งานส่วนตัวทั่วไป Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ และเมื่อถึงขีดจำกัดของแผน run จะล้มเหลวด้วย error เรื่อง rate limit จนกว่าจะรีเซ็ต การใช้ Claude Code อยู่ภายใต้ข้อกำหนดของ Anthropic ดู [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
+ใช้ model id เต็มที่ CLI รับใน `claude --model` เพื่อให้ Alexandria รู้ขีดจำกัด context และ output ของโมเดล การใช้งานนับรวมในแผน Claude ของคุณและขีดจำกัดของแผน ซึ่งออกแบบมาสำหรับการใช้งานส่วนตัวทั่วไป Alexandria ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ และเมื่อถึงขีดจำกัดของแผน run จะล้มเหลวด้วย error เรื่อง rate limit จนกว่าจะรีเซ็ต การใช้ Claude Code อยู่ภายใต้ข้อกำหนดของ Anthropic ดู [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
 
-CLI รันในโฟลเดอร์ชั่วคราวส่วนตัวที่ว่างเปล่า พร้อมสภาพแวดล้อมที่อนุญาตเฉพาะบางค่า API key และ secret อื่นของเซิร์ฟเวอร์ รวมถึง `ANTHROPIC_API_KEY` จะไม่ถูกส่งให้ CLI จึงใช้การ sign-in ของตัวเองเสมอ `RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1` เพิ่มเฉพาะ `CLAUDE_CODE_OAUTH_TOKEN` ซึ่ง CLI อ่าน แต่ Rakazo ไม่อ่าน เฉพาะโมเดลของ deployment ที่รันบน Claude Code ได้ และไม่มีให้เลือกเป็นการเชื่อมต่อใน **ตั้งค่า (Settings) → Models**
+CLI รันในโฟลเดอร์ชั่วคราวส่วนตัวที่ว่างเปล่า พร้อมสภาพแวดล้อมที่อนุญาตเฉพาะบางค่า API key และ secret อื่นของเซิร์ฟเวอร์ รวมถึง `ANTHROPIC_API_KEY` จะไม่ถูกส่งให้ CLI จึงใช้การ sign-in ของตัวเองเสมอ `ALEXANDRIA_CLAUDE_CODE_SETUP_TOKEN=1` เพิ่มเฉพาะ `CLAUDE_CODE_OAUTH_TOKEN` ซึ่ง CLI อ่าน แต่ Alexandria ไม่อ่าน เฉพาะโมเดลของ deployment ที่รันบน Claude Code ได้ และไม่มีให้เลือกเป็นการเชื่อมต่อใน **ตั้งค่า (Settings) → Models**
 
 ## OpenCode CLI
 
-เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรัน bot ผ่าน OpenCode CLI ทางการได้ โมเดลและแผนที่ OpenCode มีให้เฉพาะในแอปของตัวเอง เช่นโมเดลฟรี จึงใช้กับ bot ของคุณได้ ในแต่ละ turn Rakazo จะเริ่ม `opencode acp` บนเซิร์ฟเวอร์และคุยกับมันผ่าน Agent Client Protocol แบบเดียวกับที่ editor ทำ OpenCode รัน turn ของ bot เอง ส่วน Rakazo ดูแลแชท memory และการอนุมัติ: OpenCode ได้ instruction ของ bot เป็น system prompt และได้เครื่องมือของ Rakazo ผ่านการเชื่อมต่อส่วนตัวบนเครื่องนี้ และทุกการเรียกเครื่องมือผ่านการอนุมัติของ Rakazo ตามปกติ เครื่องมือ plugin MCP server skill และไฟล์ instruction ของ OpenCode เองถูกปิดไว้ และ turn ที่ OpenCode พยายามใช้เครื่องมือของตัวเองจะถูกหยุด Rakazo ไม่อ่าน ไม่เก็บ และไม่ refresh การ sign-in OpenCode ของคุณ
+เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรัน bot ผ่าน OpenCode CLI ทางการได้ โมเดลและแผนที่ OpenCode มีให้เฉพาะในแอปของตัวเอง เช่นโมเดลฟรี จึงใช้กับ bot ของคุณได้ ในแต่ละ turn Alexandria จะเริ่ม `opencode acp` บนเซิร์ฟเวอร์และคุยกับมันผ่าน Agent Client Protocol แบบเดียวกับที่ editor ทำ OpenCode รัน turn ของ bot เอง ส่วน Alexandria ดูแลแชท memory และการอนุมัติ: OpenCode ได้ instruction ของ bot เป็น system prompt และได้เครื่องมือของ Alexandria ผ่านการเชื่อมต่อส่วนตัวบนเครื่องนี้ และทุกการเรียกเครื่องมือผ่านการอนุมัติของ Alexandria ตามปกติ เครื่องมือ plugin MCP server skill และไฟล์ instruction ของ OpenCode เองถูกปิดไว้ และ turn ที่ OpenCode พยายามใช้เครื่องมือของตัวเองจะถูกหยุด Alexandria ไม่อ่าน ไม่เก็บ และไม่ refresh การ sign-in OpenCode ของคุณ
 
 สิ่งที่ต้องมี:
 
 - API และ worker รันจาก source checkout บนคอมพิวเตอร์ของคุณเอง ในนามผู้ใช้ OS คนเดียวกับ CLI OpenCode เข้าถึงไฟล์และเครือข่ายของคอมพิวเตอร์นั้นได้ วิธีนี้จึงใช้ได้กับเครื่องของคุณเองเท่านั้น Docker image ทางการและเซิร์ฟเวอร์แบบ hosted ไม่มีมันรวมอยู่
 - OpenCode ใน `PATH` ของผู้ใช้นั้น โมเดลฟรีไม่ต้อง sign-in ส่วนแผนหรือ provider ให้ sign-in ครั้งหนึ่งใน terminal ในนามผู้ใช้นั้นด้วย `opencode auth login`
-- มีบัญชีเดียวบนเซิร์ฟเวอร์ การ sign-in และแผนของ CLI เป็นของคนคนเดียว และ CLI รันด้วยสิทธิ์เข้าถึงคอมพิวเตอร์ของคนนั้น Rakazo จึงปฏิเสธ run ของ OpenCode เมื่อเซิร์ฟเวอร์มีมากกว่าหนึ่งบัญชี (ไม่นับคนที่แค่ส่งข้อความหา bot จากแอปแชท) หรือเรียกเก็บเงินค่าใช้โมเดล
+- มีบัญชีเดียวบนเซิร์ฟเวอร์ การ sign-in และแผนของ CLI เป็นของคนคนเดียว และ CLI รันด้วยสิทธิ์เข้าถึงคอมพิวเตอร์ของคนนั้น Alexandria จึงปฏิเสธ run ของ OpenCode เมื่อเซิร์ฟเวอร์มีมากกว่าหนึ่งบัญชี (ไม่นับคนที่แค่ส่งข้อความหา bot จากแอปแชท) หรือเรียกเก็บเงินค่าใช้โมเดล
 
 เซิร์ฟเวอร์ **This computer** ของแอป desktop ยังไม่รองรับ: ไม่มีการตั้งค่าโมเดลของ deployment และหาคำสั่งเฉพาะในโฟลเดอร์มาตรฐานไม่กี่แห่ง ซึ่งไม่รวมที่ที่ตัวติดตั้งของ OpenCode วางไว้ ให้รันจาก source checkout แทน
 
@@ -116,13 +116,13 @@ PI_DEFAULT_CREDENTIALS=host
 PI_DEFAULT_MODEL=opencode/big-pickle
 ```
 
-ใช้ model id จาก `opencode models` แต่ละแชทต่อจาก session ของ OpenCode จาก turn ก่อนหน้า OpenCode จึงคง context และ prompt cache ไว้ หลังรีสตาร์ท turn ถัดไปจะเริ่ม session ใหม่พร้อมแชทล่าสุด bot บน OpenCode ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ ผ่านเครื่องมือและการอนุมัติเดียวกับ bot อื่น เมื่อโมเดลที่ OpenCode รันรับภาพได้ Rakazo ยึดรายการโมเดลของตัวเองเมื่อรู้จักโมเดลนั้น โมเดลที่รับเฉพาะข้อความจึงไม่ได้ทั้งสองอย่าง การใช้งานนับรวมในแผนหรือ provider ของ OpenCode ของคุณ และ Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้ OpenCode และโมเดลที่มันเข้าถึงอยู่ภายใต้ข้อกำหนดของแต่ละฝ่าย
+ใช้ model id จาก `opencode models` แต่ละแชทต่อจาก session ของ OpenCode จาก turn ก่อนหน้า OpenCode จึงคง context และ prompt cache ไว้ หลังรีสตาร์ท turn ถัดไปจะเริ่ม session ใหม่พร้อมแชทล่าสุด bot บน OpenCode ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ ผ่านเครื่องมือและการอนุมัติเดียวกับ bot อื่น เมื่อโมเดลที่ OpenCode รันรับภาพได้ Alexandria ยึดรายการโมเดลของตัวเองเมื่อรู้จักโมเดลนั้น โมเดลที่รับเฉพาะข้อความจึงไม่ได้ทั้งสองอย่าง การใช้งานนับรวมในแผนหรือ provider ของ OpenCode ของคุณ และ Alexandria ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้ OpenCode และโมเดลที่มันเข้าถึงอยู่ภายใต้ข้อกำหนดของแต่ละฝ่าย
 
 CLI รันในโฟลเดอร์ทำงานส่วนตัวพร้อมสภาพแวดล้อมที่อนุญาตเฉพาะบางค่า API key และ secret อื่นของเซิร์ฟเวอร์จะไม่ถูกส่งให้มัน เฉพาะโมเดลของ deployment ที่รันบน OpenCode ได้ และไม่มีให้เลือกเป็นการเชื่อมต่อใน **ตั้งค่า (Settings) → Models**
 
 ## Antigravity CLI
 
-เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรัน bot ผ่าน Antigravity CLI ทางการของ Google (`agy`) ได้ แผน Google ที่ครอบคลุม Antigravity จึงใช้กับ bot ของคุณได้ ในแต่ละ turn Rakazo จะเริ่ม `agy acp` บนเซิร์ฟเวอร์และคุยกับมันผ่าน Agent Client Protocol ตามที่อธิบายไว้สำหรับ [OpenCode](#opencode-cli): CLI รัน turn ของ bot ด้วยเครื่องมือและการอนุมัติของ Rakazo และ Rakazo ดูแลแชทและ memory ทุก session ปิดเครื่องมือในตัวทั้งหมดของ CLI และ turn ที่มันพยายามใช้เครื่องมือเหล่านั้นจะถูกหยุด CLI เพิ่ม instruction ของ bot เข้าไปใน system prompt ของตัวเองแทนที่จะแทนที่ Rakazo ไม่อ่านและไม่ refresh การ sign-in Google ของคุณ
+เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรัน bot ผ่าน Antigravity CLI ทางการของ Google (`agy`) ได้ แผน Google ที่ครอบคลุม Antigravity จึงใช้กับ bot ของคุณได้ ในแต่ละ turn Alexandria จะเริ่ม `agy acp` บนเซิร์ฟเวอร์และคุยกับมันผ่าน Agent Client Protocol ตามที่อธิบายไว้สำหรับ [OpenCode](#opencode-cli): CLI รัน turn ของ bot ด้วยเครื่องมือและการอนุมัติของ Alexandria และ Alexandria ดูแลแชทและ memory ทุก session ปิดเครื่องมือในตัวทั้งหมดของ CLI และ turn ที่มันพยายามใช้เครื่องมือเหล่านั้นจะถูกหยุด CLI เพิ่ม instruction ของ bot เข้าไปใน system prompt ของตัวเองแทนที่จะแทนที่ Alexandria ไม่อ่านและไม่ refresh การ sign-in Google ของคุณ
 
 สิ่งที่ต้องมี:
 
@@ -130,14 +130,14 @@ CLI รันในโฟลเดอร์ทำงานส่วนตัว�
 - `agy` รุ่นปัจจุบันใน `PATH` ของผู้ใช้นั้น โดย `agy acp --help` ต้องแสดง `--gemini-dir` และ `--process-per-session`
 - มีบัญชีเดียวบนเซิร์ฟเวอร์ เหมือนเส้นทาง CLI อื่น
 
-เข้าสู่ระบบด้วยผู้ใช้ที่รัน Rakazo ถ้าเคยเข้าสู่ระบบด้วยโปรไฟล์ Antigravity เริ่มต้นสำหรับ Rakazo ให้เข้าสู่ระบบด้วยโปรไฟล์ใหม่นี้หนึ่งครั้ง ถ้ามี `.rakazo-antigravity` อยู่แล้ว ให้ตรวจสอบก่อนเข้าสู่ระบบว่าเป็นไดเรกทอรีส่วนตัวที่ผู้ใช้นี้เป็นเจ้าของ ใช้สิทธิ์ `700` บน macOS และ Linux หากเป็น symlink ให้เปลี่ยนเป็นไดเรกทอรี บน macOS หรือ Linux ให้รัน:
+เข้าสู่ระบบด้วยผู้ใช้ที่รัน Alexandria ถ้าเคยเข้าสู่ระบบด้วยโปรไฟล์ Antigravity เริ่มต้นสำหรับ Alexandria ให้เข้าสู่ระบบด้วยโปรไฟล์ใหม่นี้หนึ่งครั้ง ถ้ามี `.alexandria-antigravity` อยู่แล้ว ให้ตรวจสอบก่อนเข้าสู่ระบบว่าเป็นไดเรกทอรีส่วนตัวที่ผู้ใช้นี้เป็นเจ้าของ ใช้สิทธิ์ `700` บน macOS และ Linux หากเป็น symlink ให้เปลี่ยนเป็นไดเรกทอรี บน macOS หรือ Linux ให้รัน:
 
 ```sh
-mkdir -p -m 700 "$HOME/.rakazo-antigravity"
-agy acp --gemini-dir "$HOME/.rakazo-antigravity" --login
+mkdir -p -m 700 "$HOME/.alexandria-antigravity"
+agy acp --gemini-dir "$HOME/.alexandria-antigravity" --login
 ```
 
-บน Windows ให้รันคำสั่ง `agy` เดียวกันใน PowerShell Rakazo เริ่ม CLI ด้วยโปรไฟล์นี้ โดยให้ CLI จัดการการเข้าสู่ระบบ การตั้งค่า และเซสชันเอง โปรไฟล์นี้แยก hook, MCP server และ skill ของ Antigravity ที่คุณใช้ประจำออกจาก bot
+บน Windows ให้รันคำสั่ง `agy` เดียวกันใน PowerShell Alexandria เริ่ม CLI ด้วยโปรไฟล์นี้ โดยให้ CLI จัดการการเข้าสู่ระบบ การตั้งค่า และเซสชันเอง โปรไฟล์นี้แยก hook, MCP server และ skill ของ Antigravity ที่คุณใช้ประจำออกจาก bot
 
 ```env
 PI_DEFAULT_PROVIDER=antigravity-cli
@@ -145,35 +145,35 @@ PI_DEFAULT_CREDENTIALS=host
 PI_DEFAULT_MODEL=<a model the CLI offers>
 ```
 
-ถ้า model id ไม่ใช่โมเดลที่ CLI มีให้ error ของ run จะแสดงรายการที่มี bot บน Antigravity ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ เหมือนบน OpenCode การใช้งานนับรวมในแผน Google ของคุณ และ Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้งานของคุณอยู่ภายใต้ [ข้อกำหนดของ Antigravity จาก Google](https://antigravity.google/terms)
+ถ้า model id ไม่ใช่โมเดลที่ CLI มีให้ error ของ run จะแสดงรายการที่มี bot บน Antigravity ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ เหมือนบน OpenCode การใช้งานนับรวมในแผน Google ของคุณ และ Alexandria ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้งานของคุณอยู่ภายใต้ [ข้อกำหนดของ Antigravity จาก Google](https://antigravity.google/terms)
 
 ## Ollama Cloud
 
-ใน **ตั้งค่า (Settings) → Models** เลือก **Ollama Cloud** วาง API key จาก ollama.com แล้วเลือกโมเดลจากรายการที่โหลดมา วิธีนี้ใช้การเชื่อมต่อแบบ OpenAI-compatible โดยไม่ต้องตั้งค่าสภาพแวดล้อม และยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ถ้า `RAKAZO_MODEL_PROVIDER_ALLOWLIST` ไม่มี `ollama-cloud` preset นี้จะหายไป และเมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ข้อยกเว้นของ host ก็หายไปด้วย ดู[จำกัดผู้ให้บริการโมเดล](#จำกัดผู้ให้บริการโมเดล)
+ใน **ตั้งค่า (Settings) → Models** เลือก **Ollama Cloud** วาง API key จาก ollama.com แล้วเลือกโมเดลจากรายการที่โหลดมา วิธีนี้ใช้การเชื่อมต่อแบบ OpenAI-compatible โดยไม่ต้องตั้งค่าสภาพแวดล้อม และยังใช้ได้เมื่อ `ALEXANDRIA_OPENAI_COMPAT_ALLOW_PUBLIC=0` ถ้า `ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST` ไม่มี `ollama-cloud` preset นี้จะหายไป และเมื่อ `ALEXANDRIA_OPENAI_COMPAT_ALLOW_PUBLIC=0` ข้อยกเว้นของ host ก็หายไปด้วย ดู[จำกัดผู้ให้บริการโมเดล](#จำกัดผู้ให้บริการโมเดล)
 
 ## การเชื่อมต่อแบบ OpenAI-compatible
 
 ผู้ใช้แต่ละคนยังเชื่อม endpoint แบบ OpenAI-compatible ของตัวเองได้จาก **Connect a model** หรือ **ตั้งค่า (Settings) → Models** บนเว็บและมือถือ เลือก **OpenAI-compatible** ใส่ base URL ของ server (เช่น `http://127.0.0.1:8000/v1`) model id ที่ตรงทุกตัวอักษร และ API key ถ้ามี
 เพิ่ม request header ได้ใน **Advanced** ค่าจะถูกเก็บแบบเข้ารหัส และภายหลังจะแสดงเฉพาะชื่อ
-host สาธารณะและ hostname ทั่วไปต้องใช้ HTTPS เมื่อรับ API key หรือ header ที่กำหนดเอง และต้อง resolve เป็นที่อยู่สาธารณะเท่านั้น ตั้ง `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` บน API และ worker เพื่อบล็อก host เหล่านี้
+host สาธารณะและ hostname ทั่วไปต้องใช้ HTTPS เมื่อรับ API key หรือ header ที่กำหนดเอง และต้อง resolve เป็นที่อยู่สาธารณะเท่านั้น ตั้ง `ALEXANDRIA_OPENAI_COMPAT_ALLOW_PUBLIC=0` บน API และ worker เพื่อบล็อก host เหล่านี้
 IP ส่วนตัวแบบตัวเลข loopback ชื่อ mDNS `.local` และ `host.docker.internal` ไม่อยู่ในเงื่อนไขนี้ แต่จะถูกปฏิเสธ เว้นแต่ตั้ง `MCP_ALLOW_PRIVATE_ENDPOINT=true` บน API และ worker ซึ่งอนุญาตให้ทุกผู้ใช้ การตรวจนี้ทำตอนบันทึก ตอนค้นหาโมเดล และทุก run
 ในการติดตั้งด้วย Docker images และแอป desktop การเชื่อมต่อไปที่ `localhost` หรือ `127.0.0.1` จะไปถึงเครื่องที่รัน Docker (ผ่าน `host.docker.internal`) บน Linux server ของโมเดลต้อง listen บนที่อยู่ที่ Docker bridge เข้าถึงได้ ไม่ใช่แค่ `127.0.0.1`
-สำหรับ endpoint ที่ self-host และ hostname resolve เป็น IP ส่วนตัว ให้ตั้ง `RAKAZO_OPENAI_COMPAT_PRIVATE_HOSTS=models.example.test,other.example.test` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ แต่ละรายการคือ hostname ที่ตรงทุกตัวอักษร (ไม่สนตัวพิมพ์เล็กใหญ่ มีจุดท้ายได้) ไม่ใช่ URL, suffix หรือ wildcard ชื่อ mDNS `.local` ตามธรรมเนียมเป็นชื่อเครื่องใน LAN จึงไม่ต้องเพิ่มในรายการ mDNS resolve ในที่ที่ API และ worker รัน: ใช้ได้กับการติดตั้งแบบ native และเครื่องที่รองรับ mDNS แต่มักใช้ไม่ได้กับ DNS ของ bridge ในคอนเทนเนอร์ host เหล่านี้ไม่สนใจ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC` ทุกคำตอบของ DNS ต้องเป็นที่อยู่ส่วนตัว และปลายทาง metadata กับ link-local ยังถูกบล็อก กฎนี้ใช้กับการค้นหาโมเดลและคำขอถึงโมเดล
+สำหรับ endpoint ที่ self-host และ hostname resolve เป็น IP ส่วนตัว ให้ตั้ง `ALEXANDRIA_OPENAI_COMPAT_PRIVATE_HOSTS=models.example.test,other.example.test` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ แต่ละรายการคือ hostname ที่ตรงทุกตัวอักษร (ไม่สนตัวพิมพ์เล็กใหญ่ มีจุดท้ายได้) ไม่ใช่ URL, suffix หรือ wildcard ชื่อ mDNS `.local` ตามธรรมเนียมเป็นชื่อเครื่องใน LAN จึงไม่ต้องเพิ่มในรายการ mDNS resolve ในที่ที่ API และ worker รัน: ใช้ได้กับการติดตั้งแบบ native และเครื่องที่รองรับ mDNS แต่มักใช้ไม่ได้กับ DNS ของ bridge ในคอนเทนเนอร์ host เหล่านี้ไม่สนใจ `ALEXANDRIA_OPENAI_COMPAT_ALLOW_PUBLIC` ทุกคำตอบของ DNS ต้องเป็นที่อยู่ส่วนตัว และปลายทาง metadata กับ link-local ยังถูกบล็อก กฎนี้ใช้กับการค้นหาโมเดลและคำขอถึงโมเดล
 HTTPS ยังตรวจ certificate ของ hostname เหมือน endpoint ที่เป็น IP ส่วนตัว hostname ที่เชื่อถือยังอนุญาต HTTP พร้อม API key ได้ ใช้ HTTPS เว้นแต่เครือข่ายเชื่อถือได้ อนุญาตเฉพาะ host ที่คุณควบคุม endpoint ส่วนตัวต้องตั้ง `MCP_ALLOW_PRIVATE_ENDPOINT=true` สำหรับ deployment ไม่มีบัญชีใดในแอปข้ามนโยบายนี้ได้
-ถ้าโมเดลของ endpoint นั้นรับภาพได้ ให้เปิด **Supports images** ใน **Advanced** ตอนเชื่อมต่อ เพื่อให้ไฟล์แนบและเครื่องมือ computer ที่ใช้ภาพหน้าจอยังใช้ได้ การเชื่อมต่อที่มีอยู่แล้วปิดไว้เป็นค่าเริ่มต้น สำหรับ endpoint ที่จัดการจากส่วนกลาง ค่าสำรองระดับ deployment ยังคงเป็น `RAKAZO_OPENAI_COMPATIBLE_VISION_MODELS=gpt4o-vision,llava`
+ถ้าโมเดลของ endpoint นั้นรับภาพได้ ให้เปิด **Supports images** ใน **Advanced** ตอนเชื่อมต่อ เพื่อให้ไฟล์แนบและเครื่องมือ computer ที่ใช้ภาพหน้าจอยังใช้ได้ การเชื่อมต่อที่มีอยู่แล้วปิดไว้เป็นค่าเริ่มต้น สำหรับ endpoint ที่จัดการจากส่วนกลาง ค่าสำรองระดับ deployment ยังคงเป็น `ALEXANDRIA_OPENAI_COMPATIBLE_VISION_MODELS=gpt4o-vision,llava`
 
 ## จำกัดผู้ให้บริการโมเดล
 
-ตั้ง `RAKAZO_MODEL_PROVIDER_ALLOWLIST=provider1,provider2` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ เพื่อจำกัดผู้ให้บริการโมเดลที่ผู้ใช้เชื่อมได้ แต่ละรายการคือ provider id ใน model registry (เช่น `openrouter`, `anthropic` และ `openai-compatible` สำหรับ endpoint แบบ OpenAI-compatible) รายการนี้ใช้กับ model catalog: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ key ของผู้ให้บริการนั้นถูกปฏิเสธตอนบันทึกและตอน import เปลี่ยน bot ไปใช้ไม่ได้ และ run จะล้มเหลวพร้อม error ที่ชัดเจน รายการที่ไม่ตั้งหรือว่างหมายถึงทุกผู้ให้บริการ เหมือนไม่มีค่านี้ทุกประการ
+ตั้ง `ALEXANDRIA_MODEL_PROVIDER_ALLOWLIST=provider1,provider2` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ เพื่อจำกัดผู้ให้บริการโมเดลที่ผู้ใช้เชื่อมได้ แต่ละรายการคือ provider id ใน model registry (เช่น `openrouter`, `anthropic` และ `openai-compatible` สำหรับ endpoint แบบ OpenAI-compatible) รายการนี้ใช้กับ model catalog: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ key ของผู้ให้บริการนั้นถูกปฏิเสธตอนบันทึกและตอน import เปลี่ยน bot ไปใช้ไม่ได้ และ run จะล้มเหลวพร้อม error ที่ชัดเจน รายการที่ไม่ตั้งหรือว่างหมายถึงทุกผู้ให้บริการ เหมือนไม่มีค่านี้ทุกประการ
 
-preset แบบ OpenAI-compatible ที่เป็น hosted ได้แก่ Ollama Cloud (`ollama-cloud`), Concentrate AI (`concentrate`) และ DeepInfra (`deepinfra`) เลือกใน **ตั้งค่า (Settings) → Models** ใส่ API key แล้วเลือกโมเดล Rakazo โหลดรายการให้อัตโนมัติ HTTPS host ของ preset เหล่านี้ยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0`
+preset แบบ OpenAI-compatible ที่เป็น hosted ได้แก่ Ollama Cloud (`ollama-cloud`), Concentrate AI (`concentrate`) และ DeepInfra (`deepinfra`) เลือกใน **ตั้งค่า (Settings) → Models** ใส่ API key แล้วเลือกโมเดล Alexandria โหลดรายการให้อัตโนมัติ HTTPS host ของ preset เหล่านี้ยังใช้ได้เมื่อ `ALEXANDRIA_OPENAI_COMPAT_ALLOW_PUBLIC=0`
 ถ้าตั้ง allowlist ของผู้ให้บริการ ให้ใส่ `openai-compatible` และ id ของ preset ที่ต้องการเก็บไว้ preset ที่ไม่ได้ใส่ id จะถูกซ่อนและเสียข้อยกเว้นของ host
 
 ## Thinking
 
-สำหรับ server ที่รับ `reasoning_effort` มาตรฐาน ให้เปิด **Supports thinking** ใน **Advanced** ตอนเชื่อมต่อ ค่านี้บันทึกไว้กับการเชื่อมต่อ (ไม่ต้องใช้ env var หรือ restart) การเชื่อมต่อที่มีอยู่แล้วปิดไว้เป็นค่าเริ่มต้น โมเดลในเครื่องของ deployment เลือกใช้ผ่าน `RAKAZO_LOCAL_REASONING_MODELS` เชื่อมใหม่ผ่าน **ตั้งค่า (Settings) → Models** เฉพาะเมื่อต้องการย้ายไปเป็นการเชื่อมต่อส่วนตัว
+สำหรับ server ที่รับ `reasoning_effort` มาตรฐาน ให้เปิด **Supports thinking** ใน **Advanced** ตอนเชื่อมต่อ ค่านี้บันทึกไว้กับการเชื่อมต่อ (ไม่ต้องใช้ env var หรือ restart) การเชื่อมต่อที่มีอยู่แล้วปิดไว้เป็นค่าเริ่มต้น โมเดลในเครื่องของ deployment เลือกใช้ผ่าน `ALEXANDRIA_LOCAL_REASONING_MODELS` เชื่อมใหม่ผ่าน **ตั้งค่า (Settings) → Models** เฉพาะเมื่อต้องการย้ายไปเป็นการเชื่อมต่อส่วนตัว
 
-การเชื่อมต่อที่เปิดไว้ใช้ thinking ระดับ medium เป็นค่าเริ่มต้น เว็บและ desktop แสดง **Thinking** ในการตั้งค่าขั้นสูงของ bot ส่วนมือถือใช้นโยบายเดียวกันจาก backend Rakazo ส่ง `reasoning_effort` มาตรฐาน (`minimal`, `low`, `medium`, `high` หรือ `none` เมื่อปิด) server รับผิดชอบการแปลงเฉพาะโมเดลเอง ปิด **Supports thinking** ไว้ถ้า server ไม่รองรับ effort มาตรฐาน ขีดจำกัด token ที่มีอยู่ยังใช้อยู่ effort ไม่ใช่งบ reasoning token แยกต่างหาก
+การเชื่อมต่อที่เปิดไว้ใช้ thinking ระดับ medium เป็นค่าเริ่มต้น เว็บและ desktop แสดง **Thinking** ในการตั้งค่าขั้นสูงของ bot ส่วนมือถือใช้นโยบายเดียวกันจาก backend Alexandria ส่ง `reasoning_effort` มาตรฐาน (`minimal`, `low`, `medium`, `high` หรือ `none` เมื่อปิด) server รับผิดชอบการแปลงเฉพาะโมเดลเอง ปิด **Supports thinking** ไว้ถ้า server ไม่รองรับ effort มาตรฐาน ขีดจำกัด token ที่มีอยู่ยังใช้อยู่ effort ไม่ใช่งบ reasoning token แยกต่างหาก
 
 ## ความสามารถของ prompt cache
 

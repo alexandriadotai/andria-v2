@@ -1,0 +1,9 @@
+# Optional drop-in: /etc/systemd/system/alexandria-backup.service.d/alerts.conf
+[Unit]
+OnFailure=alexandria-backup-alert.service
+
+[Service]
+ExecStartPost=-/usr/local/sbin/alexandria-host-alert backup-failure ""
+ReadWritePaths=/var/lib/alexandria/alerts
+StateDirectory=alexandria/alerts
+StateDirectoryMode=0700

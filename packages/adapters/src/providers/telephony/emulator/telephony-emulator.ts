@@ -3,7 +3,7 @@ import type {
   PhoneStreamTarget,
   PlacePhoneCallRequest,
   TelephonyProvider,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   statusCallbackObservation,
   twilioMediaCodec,

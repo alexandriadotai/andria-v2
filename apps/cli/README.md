@@ -1,43 +1,45 @@
-# Rakazo CLI
+# Alexandria CLI
 
-Chat with your [Rakazo](https://rakazo.com) bots and delegate tasks from a terminal or script.
+Chat with your [Alexandria](https://github.com/anvil-studios-mvp/andria-v2) bots and delegate tasks from a terminal or script.
 
 ## Install
 
-Requires Node.js 24 or later.
+Use the [Alexandria source checkout](https://github.com/anvil-studios-mvp/andria-v2#local-development-source-checkout). From the repository root, build the CLI and install the local bundle.
 
 ```sh
-npm install --global @rakazo/cli
+pnpm install --frozen-lockfile
+pnpm --filter @alexandria/cli build
+npm install --global ./apps/cli/dist
 ```
 
-## Connect to Rakazo
+## Connect to Alexandria
 
-In Rakazo, open **Settings → API keys** and create a key. Run `rakazo login`
-and enter your Rakazo server URL and API key when prompted.
+In Alexandria, open **Settings → API keys** and create a key. Run `alexandria login`
+and enter your Alexandria server URL and API key when prompted.
 
 ```sh
-rakazo login
-rakazo bots
+alexandria login
+alexandria bots
 ```
 
 ## Chat and delegate tasks
 
-Use a bot's exact name or the ID shown by `rakazo bots`. The examples use a bot
+Use a bot's exact name or the ID shown by `alexandria bots`. The examples use a bot
 named `Research`.
 
 ```sh
-rakazo chat Research "Summarize this week's release notes"
-rakazo task create Research "Compare these three vendors and report back"
-rakazo task get TASK_ID
-rakazo task wait TASK_ID
-rakazo task send TASK_ID "Include pricing in the comparison"
+alexandria chat Research "Summarize this week's release notes"
+alexandria task create Research "Compare these three vendors and report back"
+alexandria task get TASK_ID
+alexandria task wait TASK_ID
+alexandria task send TASK_ID "Include pricing in the comparison"
 ```
 
-Replace `TASK_ID` with the ID printed by `rakazo task create`. Add `--wait` to
+Replace `TASK_ID` with the ID printed by `alexandria task create`. Add `--wait` to
 `task create` or `task send` to wait in the same command. Add `--json` to bot,
 chat, or task commands for machine-readable output. For scripts, set
-`RAKAZO_URL` and `RAKAZO_API_KEY` to override the saved login.
+`ALEXANDRIA_URL` and `ALEXANDRIA_API_KEY` to override the saved login.
 
-Run `rakazo --help` for command options. See the
-[Rakazo API documentation](https://github.com/elie222/rakazo/blob/main/docs/bot-api.md)
+Run `alexandria --help` for command options. See the
+[Alexandria API documentation](https://github.com/anvil-studios-mvp/andria-v2/blob/main/docs/bot-api.md)
 for more on authentication, tasks, and callbacks.

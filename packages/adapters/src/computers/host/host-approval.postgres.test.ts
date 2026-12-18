@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { bootstrapUserSpace, createDb, runAsSystem, runAsTenant } from "@rakazo/db";
+import { bootstrapUserSpace, createDb, runAsSystem, runAsTenant } from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import { userComputerGate } from "../../runs/tools/run-tools-user-computer.js";

@@ -256,7 +256,7 @@ vi.mock("react-native-enriched-markdown", async () => {
   return { EnrichedMarkdownText };
 });
 
-import { darkTokens, lightTokens, MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { darkTokens, lightTokens, MAX_FONT_SCALE } from "@alexandria/ui-tokens";
 import { themes } from "prism-react-renderer";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -976,7 +976,10 @@ describe("native website links", () => {
     const load = vi.fn(async () => ({ icon: ICON }));
     const view = await mount(withFavicons({ load, globe }, <ChatMarkdown>{"Links"}</ChatMarkdown>));
     const others = ["mailto:someone@example.com", "tel:+15555550100", "/docs", "page:page_1"];
-    await reportLinks([...others.map((url) => link(url, "label")), link("rakazo-mention:bot_1")]);
+    await reportLinks([
+      ...others.map((url) => link(url, "label")),
+      link("alexandria-mention:bot_1"),
+    ]);
     expect(nativeProps().linkPillContent).toEqual({});
     expect(load).not.toHaveBeenCalled();
     // Links that are not websites keep the plain link style.
@@ -999,26 +1002,26 @@ describe("native mention links", () => {
     alert.mockClear();
     linking.openURL.mockClear();
     const view = await mount(
-      <ChatMarkdown mentionLink={mentionLink}>{"[Ada](rakazo-mention:bot.1)"}</ChatMarkdown>,
+      <ChatMarkdown mentionLink={mentionLink}>{"[Ada](alexandria-mention:bot.1)"}</ChatMarkdown>,
     );
     await reportLinks([
-      link("rakazo-mention:bot.1", "Ada"),
-      link("rakazo-mention:gone", "Old bot"),
+      link("alexandria-mention:bot.1", "Ada"),
+      link("alexandria-mention:gone", "Old bot"),
     ]);
-    expect(variantFor("rakazo-mention:bot.1")).toEqual({
+    expect(variantFor("alexandria-mention:bot.1")).toEqual({
       color: lightTokens.destructive,
       underline: false,
     });
     // Only its own URL takes the bot's color: the pattern is exact, dots included.
-    expect(variantFor("rakazo-mention:botx1")?.color).toBe(darkTokens.foreground);
-    expect(variantFor("rakazo-mention:gone")).toEqual({
+    expect(variantFor("alexandria-mention:botx1")?.color).toBe(darkTokens.foreground);
+    expect(variantFor("alexandria-mention:gone")).toEqual({
       color: darkTokens.foreground,
       underline: false,
     });
 
-    await pressLink("rakazo-mention:bot.1");
+    await pressLink("alexandria-mention:bot.1");
     expect(open).toHaveBeenCalledTimes(1);
-    await pressLink("rakazo-mention:gone");
+    await pressLink("alexandria-mention:gone");
     expect(open).toHaveBeenCalledTimes(1);
     expect(alert).not.toHaveBeenCalled();
     expect(linking.openURL).not.toHaveBeenCalled();

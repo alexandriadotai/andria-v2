@@ -2,7 +2,7 @@ import type {
   McpOAuthDefaultClientSettings,
   McpOAuthDefaultClients,
   SecretCleanup,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import {
   cleanUpUnsavedSecret,
   finishSecretCleanup,
@@ -11,10 +11,14 @@ import {
   parseMcpOAuthDefaultClients,
   recordSecretCleanup,
   savedSecretIn,
-} from "@rakazo/adapters";
-import type { Actor, McpDefaultOAuthClientInput, McpDefaultOAuthClients } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { Prisma, recordSecurityEvent, withTransactionRetry } from "@rakazo/db";
+} from "@alexandria/adapters";
+import type {
+  Actor,
+  McpDefaultOAuthClientInput,
+  McpDefaultOAuthClients,
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
+import { Prisma, recordSecurityEvent, withTransactionRetry } from "@alexandria/db";
 import { requireAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 

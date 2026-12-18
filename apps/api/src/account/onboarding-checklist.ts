@@ -1,17 +1,17 @@
-import type { Actor, OnboardingChecklist, OnboardingChecklistStepId } from "@rakazo/contracts";
+import type { Actor, OnboardingChecklist, OnboardingChecklistStepId } from "@alexandria/contracts";
 import {
   ONBOARDING_CHECKLIST_REWARD_CENTS,
   ONBOARDING_CHECKLIST_STEP_IDS,
-} from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+} from "@alexandria/contracts";
+import type { PrismaClient } from "@alexandria/db";
 import {
   connectionIn,
   grantOnboardingReward,
   isOnboardingRewardBillingEligible,
   onboardingRewardSource,
   personalOrOrganizationItemIn,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort } from "@alexandria/logging";
 import type { RouterDeps } from "../router.js";
 
 const ONBOARDING_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;

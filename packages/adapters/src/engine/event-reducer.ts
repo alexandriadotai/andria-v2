@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort } from "@alexandria/logging";
 import { enqueueInboxItem } from "../inbox/space-inbox.js";
 import { resolveBrandWarehouseDir } from "../warehouse/brand-warehouse.js";
 

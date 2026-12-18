@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import type { BackgroundJob } from "@rakazo/adapter-kit";
-import { ONCE_ROUTINE_CRON } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { BackgroundJob } from "@alexandria/adapter-kit";
+import { ONCE_ROUTINE_CRON } from "@alexandria/core";
+import { deferred } from "@alexandria/core/test-async";
+import type { Prisma, PrismaClient } from "@alexandria/db";
 import {
   appendEvent,
   asSystem,
   createDb,
   provisionMessagingIdentity,
   runAsSystem,
-} from "@rakazo/db";
+} from "@alexandria/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createRunExecutor } from "../runs/executor/executor.js";
 import { findPendingRoutineTick, routineTimerNonce } from "./routine-coalescing.js";
@@ -20,7 +20,7 @@ describePostgres("routine timer coalescing (PostgreSQL)", () => {
   let db: ReturnType<typeof createDb>;
   let system: PrismaClient;
   let identity: { userId: string; spaceId: string; botId: string; threadId: string };
-  const address = `routine-${randomUUID()}@rakazo.test`;
+  const address = `routine-${randomUUID()}@alexandria.test`;
   beforeAll(async () => {
     db = createDb(url!);
     system = asSystem(db.prisma);

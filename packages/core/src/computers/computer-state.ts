@@ -1,4 +1,4 @@
-import type { ComputerState } from "@rakazo/contracts";
+import type { ComputerState } from "@alexandria/contracts";
 
 /** No one holds the computer: the holder, its lease and whoever held it are all cleared. */
 export const RELEASED_CONTROL = {

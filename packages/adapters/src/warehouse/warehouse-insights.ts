@@ -1,5 +1,9 @@
-import type { ConnectorMetricMapping, GovernedCacStatus, RawActionWithWindows } from "@rakazo/core";
-import { resolveGovernedActionValue, retry } from "@rakazo/core";
+import type {
+  ConnectorMetricMapping,
+  GovernedCacStatus,
+  RawActionWithWindows,
+} from "@alexandria/core";
+import { resolveGovernedActionValue, retry } from "@alexandria/core";
 import { asNumber, findRowsArray } from "./warehouse-connector.js";
 
 const KNOWN_ATTRIBUTION_WINDOWS = [

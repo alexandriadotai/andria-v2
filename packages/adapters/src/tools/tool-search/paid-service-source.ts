@@ -1,5 +1,5 @@
-import type { AdapterContext, PaidServiceProvider, ToolSearchHit } from "@rakazo/adapter-kit";
-import { bestEffort } from "@rakazo/logging";
+import type { AdapterContext, PaidServiceProvider, ToolSearchHit } from "@alexandria/adapter-kit";
+import { bestEffort } from "@alexandria/logging";
 import { describePaidService, findPaidServices } from "../../payments/paid-service-tools.js";
 import type { ToolSearchSource } from "./tool-search.js";
 

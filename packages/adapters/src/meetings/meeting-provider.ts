@@ -1,4 +1,4 @@
-import type { MeetingCalendarProvider, MeetingProvider } from "@rakazo/adapter-kit";
+import type { MeetingCalendarProvider, MeetingProvider } from "@alexandria/adapter-kit";
 
 /** Select transports here; meeting and calendar services receive only their interfaces. */
 export async function configuredMeetingProviders(source = process.env): Promise<{

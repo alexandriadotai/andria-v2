@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import type * as TimersPromises from "node:timers/promises";
-import type { FileUrlResponse, SandboxStateEnum } from "@boatdev/sdk";
-import { FetchError, ResponseError } from "@boatdev/sdk";
-import type { ComputerRef, PortableFile, StreamedPortableFile } from "@rakazo/adapter-kit";
+import type { ComputerRef, PortableFile, StreamedPortableFile } from "@alexandria/adapter-kit";
 import {
   SandboxDamagedError,
   SandboxDiskTooLargeError,
@@ -13,14 +11,16 @@ import {
   SandboxUnresponsiveError,
   WorkspaceSaveFailedError,
   WorkspaceTooLargeError,
-} from "@rakazo/adapter-kit";
+} from "@alexandria/adapter-kit";
 import {
   desktopWorkCommand,
   screenDisplayArgv,
   shellQuote,
-} from "@rakazo/core/node/desktop-runtime";
-import { deferred } from "@rakazo/core/test-async";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+} from "@alexandria/core/node/desktop-runtime";
+import { deferred } from "@alexandria/core/test-async";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
+import type { FileUrlResponse, SandboxStateEnum } from "@boatdev/sdk";
+import { FetchError, ResponseError } from "@boatdev/sdk";
 import { parse } from "shell-quote";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installPageBrowserCommand } from "../../../browser/page-browser-install.js";
@@ -174,7 +174,7 @@ describe("stopped workspace files", () => {
     expect(download).toHaveBeenCalledOnce();
   });
 
-  it("ignores earlier snapshots after a forced stop or a newer Rakazo checkpoint", async () => {
+  it("ignores earlier snapshots after a forced stop or a newer Alexandria checkpoint", async () => {
     const download = vi.spyOn(FakeBoatApi.prototype, "getSnapshotFileRaw");
     const { api, computer, provider } = await boat();
     const bytes = new TextEncoder().encode("last saved content");
@@ -353,7 +353,7 @@ function exportAll(provider: BoatSandboxProvider, computer: ComputerRef, signal?
 
 function archivesLeft(api: FakeBoatApi, computer: ComputerRef): string[] {
   return [...api.files(computer.id).keys()].filter((path) =>
-    path.startsWith("/tmp/rakazo-workspace-archive-"),
+    path.startsWith("/tmp/alexandria-workspace-archive-"),
   );
 }
 
@@ -656,7 +656,7 @@ describe("BoatSandboxProvider", () => {
         createSandboxRequest: {
           ttlSeconds: 7200,
           noEnv: true,
-          env: { RAKAZO_BOT_ID: "bot-a", RAKAZO_SANDBOX: "computer" },
+          env: { ALEXANDRIA_BOT_ID: "bot-a", ALEXANDRIA_SANDBOX: "computer" },
           from: BOAT_COMPUTER_SNAPSHOT,
         },
       },
@@ -724,7 +724,7 @@ describe("BoatSandboxProvider", () => {
     await readExport(provider.exportWorkspace(computer, context));
     const archive = command.mock.calls
       .map(([request]) => request.commandRequest)
-      .find((request) => request.command.includes("rakazo-workspace-archive-"));
+      .find((request) => request.command.includes("alexandria-workspace-archive-"));
     expect(archive).toMatchObject({ detached: true });
     expect(archive).not.toHaveProperty("timeoutSeconds");
   });
@@ -753,7 +753,7 @@ describe("BoatSandboxProvider", () => {
     expect(commands.some((text) => text.includes("mkdir -p -m 700"))).toBe(true);
     const [written] = writeFile.mock.calls.map(([request]) => request.fileWriteRequest);
     const envFile = written?.path ?? "";
-    expect(envFile).toMatch(/^\/home\/user\/\.rakazo-command-env\/[0-9a-f-]{36}$/);
+    expect(envFile).toMatch(/^\/home\/user\/\.alexandria-command-env\/[0-9a-f-]{36}$/);
     expect(Buffer.from(written?.content ?? "", "base64").toString("utf8")).toContain("fake-secret");
     // The same command opens, deletes, and loads the file before running argv.
     const run = parse(commands.find((text) => text.includes(envFile)) ?? "").at(-1);
@@ -899,10 +899,10 @@ describe("BoatSandboxProvider", () => {
     await expect(run()).rejects.toThrow("connection reset");
     const commands = command.mock.calls.map(([request]) => request.commandRequest.command);
     expect(commands.at(-1)).toMatch(
-      /^rm -f -- '\/home\/user\/\.rakazo-command-env\/[0-9a-f-]{36}'$/,
+      /^rm -f -- '\/home\/user\/\.alexandria-command-env\/[0-9a-f-]{36}'$/,
     );
     expect(
-      [...api.files(computer.id).keys()].some((file) => file.includes(".rakazo-command-env")),
+      [...api.files(computer.id).keys()].some((file) => file.includes(".alexandria-command-env")),
     ).toBe(false);
   });
 
@@ -2524,7 +2524,7 @@ describe("BoatSandboxProvider", () => {
     expect(artifactRaw).not.toHaveBeenCalled();
     expect(createDownloadUrl).toHaveBeenCalledOnce();
     expect(createDownloadUrl.mock.calls[0]?.[0].fileUrlRequest.path).toMatch(
-      /^\/tmp\/rakazo-workspace-archive-[0-9a-f-]+\.tar\.gz$/,
+      /^\/tmp\/alexandria-workspace-archive-[0-9a-f-]+\.tar\.gz$/,
     );
     expect(fetchMock).toHaveBeenCalledOnce();
     const [, init] = fetchMock.mock.calls[0]!;
@@ -2533,7 +2533,7 @@ describe("BoatSandboxProvider", () => {
     // Stopping the browsers, archiving, and removing the archive.
     expect(command).toHaveBeenCalledTimes(3);
     expect(command.mock.calls.at(-1)?.[0].commandRequest.command).toMatch(
-      /^rm -f -- '\/tmp\/rakazo-workspace-archive-/,
+      /^rm -f -- '\/tmp\/alexandria-workspace-archive-/,
     );
     expect(archivesLeft(api, computer)).toEqual([]);
   });
@@ -2808,7 +2808,7 @@ describe("BoatSandboxProvider", () => {
           type: "command.finished",
           success: false,
           stdout: "",
-          stderr: `mkdir: cannot create directory '/tmp/rakazo': ${failure}\n`,
+          stderr: `mkdir: cannot create directory '/tmp/alexandria': ${failure}\n`,
           exitCode: 1,
           timedOut: false,
         };
@@ -3238,7 +3238,7 @@ describe("BoatSandboxProvider", () => {
           "bot-a",
           undefined,
           0,
-          "DISPLAY=:20 RAKAZO_CDP_PORT=9241 HOME='/home/user/rakazo-home' RAKAZO_BROWSER_ARGS_STDIN=1 RAKAZO_BROWSER_VM_MEMORY=1 /usr/local/bin/rakazo-page-browser act",
+          "DISPLAY=:20 ALEXANDRIA_CDP_PORT=9241 HOME='/home/user/rakazo-home' ALEXANDRIA_BROWSER_ARGS_STDIN=1 ALEXANDRIA_BROWSER_VM_MEMORY=1 /usr/local/bin/alexandria-page-browser act",
         ),
         input: `${JSON.stringify({ command: "act", actions: [fill] })}\n`,
       },
@@ -3454,7 +3454,7 @@ describe("Boat computer snapshot", () => {
   }
 
   it("names the snapshot after the setup it captures", () => {
-    expect(BOAT_COMPUTER_SNAPSHOT).toMatch(/^rakazo-computer-[0-9a-f]{12}$/);
+    expect(BOAT_COMPUTER_SNAPSHOT).toMatch(/^alexandria-computer-[0-9a-f]{12}$/);
     expect(computerSnapshotName(["mkdir -p a", PREPARE_LINUX_DESKTOP])).not.toBe(
       computerSnapshotName(["mkdir -p b", PREPARE_LINUX_DESKTOP]),
     );
@@ -3468,7 +3468,7 @@ describe("Boat computer snapshot", () => {
     await new BoatSandboxProvider({ apiKey: "test-key" }, api).buildComputerSnapshot();
     const setup = scripts(command).join("\n");
     expect(setup).toContain("agent-browser-linux-");
-    expect(setup).not.toContain("rakazo-page-browser");
+    expect(setup).not.toContain("alexandria-page-browser");
   });
 
   it("starts new computers from the ready snapshot with only their own env", async () => {
@@ -3482,7 +3482,7 @@ describe("Boat computer snapshot", () => {
       {
         ttlSeconds: 7200,
         noEnv: true,
-        env: { RAKAZO_BOT_ID: "bot-a", RAKAZO_SANDBOX: "computer" },
+        env: { ALEXANDRIA_BOT_ID: "bot-a", ALEXANDRIA_SANDBOX: "computer" },
         from: BOAT_COMPUTER_SNAPSHOT,
       },
       expect.objectContaining({ from: BOAT_COMPUTER_SNAPSHOT }),
@@ -3506,13 +3506,13 @@ describe("Boat computer snapshot", () => {
       await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
       const third = await provision(provider);
 
-      const computers = api.creates.filter((request) => request.env?.RAKAZO_BOT_ID);
+      const computers = api.creates.filter((request) => request.env?.ALEXANDRIA_BOT_ID);
       expect(computers.map((request) => request.from)).toEqual([
         undefined,
         undefined,
         BOAT_COMPUTER_SNAPSHOT,
       ]);
-      const builds = api.creates.filter((request) => !request.env?.RAKAZO_BOT_ID);
+      const builds = api.creates.filter((request) => !request.env?.ALEXANDRIA_BOT_ID);
       expect(builds).toEqual([{ ttlSeconds: 1800, noEnv: true }]);
       const buildId = api.savedSnapshots.get(BOAT_COMPUTER_SNAPSHOT)?.sourceSandboxId;
       expect([first.id, second.id, third.id]).not.toContain(buildId);
@@ -3545,7 +3545,7 @@ describe("Boat computer snapshot", () => {
       {
         ttlSeconds: 7200,
         noEnv: true,
-        env: { RAKAZO_BOT_ID: "bot-a", RAKAZO_SANDBOX: "computer" },
+        env: { ALEXANDRIA_BOT_ID: "bot-a", ALEXANDRIA_SANDBOX: "computer" },
       },
     ]);
     expect(computer.id).toBe("bx_fake2");
@@ -3569,7 +3569,7 @@ describe("Boat computer snapshot", () => {
     const commands = command.mock.calls.map(([request]) => request.commandRequest.command);
     expect(commands.some((line) => /apt-get .*install/.test(line))).toBe(true);
     expect(commands.some((line) => line.includes("xdpyinfo -display :99"))).toBe(true);
-    expect(commands.join("\n")).not.toContain("RAKAZO_BOT_ID");
+    expect(commands.join("\n")).not.toContain("ALEXANDRIA_BOT_ID");
 
     await expect(provider.buildComputerSnapshot()).resolves.toEqual({
       name: BOAT_COMPUTER_SNAPSHOT,

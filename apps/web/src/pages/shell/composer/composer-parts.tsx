@@ -1,8 +1,8 @@
+import type { AgentSkillCatalogEntry } from "@alexandria/contracts";
+import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@alexandria/core";
+import { mentionChipKey, truncateSlashDescription } from "@alexandria/core";
+import { Button, Dialog, DialogContent, DialogTitle, DialogTrigger } from "@alexandria/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
-import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@rakazo/core";
-import { mentionChipKey, truncateSlashDescription } from "@rakazo/core";
-import { Button, Dialog, DialogContent, DialogTitle, DialogTrigger } from "@rakazo/ui-web";
 import { ArrowUp, Box, Paperclip, Settings, Square, X } from "lucide-react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { useState } from "react";

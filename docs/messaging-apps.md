@@ -22,7 +22,7 @@ set them up using the [messaging setup guide](./self-host-integrations.md#messag
 3. Send the code shown from that app within 10 minutes.
 
 From then on, messages you send there go to that bot's chat, and its replies come back to you there.
-The conversation is the same one you see in the Rakazo app.
+The conversation is the same one you see in the Alexandria app.
 
 In direct messages, a voice note the chat app delivers as an audio file (Telegram, for example)
 is transcribed when a voice provider that supports transcription is connected in **Voice**
@@ -36,16 +36,16 @@ account; its group chats keep working. A bot answers one chat app at a time. To 
 
 ## Microsoft Teams
 
-Install the custom Rakazo Teams app supplied by your server operator in the Microsoft tenant
+Install the custom Alexandria Teams app supplied by your server operator in the Microsoft tenant
 that owns the bot registration, then open its personal chat. Your Microsoft 365 administrator
 may need to upload and allow the app in that tenant's app catalog. A public Teams Store listing
 is not required for this installation. Cross-company distribution is not yet verified.
 
 In **Settings → Messaging**, choose **Connect** next to Microsoft Teams and pick your bot. Send
-the code to the Rakazo app in a Teams direct message within 10 minutes. Until you link it, an
+the code to the Alexandria app in a Teams direct message within 10 minutes. Until you link it, an
 unlinked personal chat does not answer ordinary messages by default.
 
-Each person links their own Rakazo account and bot. Installing the shared Teams app does not
+Each person links their own Alexandria account and bot. Installing the shared Teams app does not
 choose one bot for everyone. Teams channels and group chats are not supported.
 
 If installation says **Permissions needed**, ask your administrator to check that the app is
@@ -72,7 +72,7 @@ A [routine](./routines.md) can also start from a **Slack message**.
 
 Choose **Open Telegram** in **Settings → Messaging** to open the bot directly in one tap, or open
 the Telegram bot supplied by your server operator and send the link code.
-If your server offers several Telegram bots, each can link to a different Rakazo bot.
+If your server offers several Telegram bots, each can link to a different Alexandria bot.
 For groups, follow the privacy-mode instructions below.
 
 ## iMessage, RCS, SMS and WhatsApp

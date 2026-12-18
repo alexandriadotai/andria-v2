@@ -1,6 +1,6 @@
+import type { IntegrationCatalogResult, IntegrationCatalogSurface } from "@alexandria/contracts";
+import { Button, Input } from "@alexandria/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { IntegrationCatalogResult, IntegrationCatalogSurface } from "@rakazo/contracts";
-import { Button, Input } from "@rakazo/ui-web";
 import { useState } from "react";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";

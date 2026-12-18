@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { DirectoryAccountChange } from "@rakazo/auth";
-import { CLIENT_IP_HEADER, createDirectory } from "@rakazo/auth";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { DirectoryAccountChange } from "@alexandria/auth";
+import { CLIENT_IP_HEADER, createDirectory } from "@alexandria/auth";
+import type { PrismaClient } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import type { Hono } from "hono";
 import type { AccountStatusDeps } from "../account/account-status.js";
 import { settleDirectoryChange } from "../account/account-status.js";

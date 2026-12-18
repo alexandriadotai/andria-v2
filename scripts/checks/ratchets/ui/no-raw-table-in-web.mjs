@@ -1,5 +1,5 @@
 export const message =
-  "Do not use a raw <table> element in the web app. Use Table, TableHeader, TableBody, TableRow, TableHead, and TableCell from @rakazo/ui-web.";
+  "Do not use a raw <table> element in the web app. Use Table, TableHeader, TableBody, TableRow, TableHead, and TableCell from @alexandria/ui-web.";
 
 export const include = ["apps/web/src/**/*.{ts,tsx}"];
 

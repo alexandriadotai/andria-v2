@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { AdapterContext, AgentRunRequest, AgentUsage } from "@alexandria/adapter-kit";
+import { DEFAULT_CONTEXT_STRATEGY } from "@alexandria/adapter-kit";
+import { getLogger } from "@alexandria/logging";
 import type { Api, Context, Message, Model } from "@earendil-works/pi-ai";
-import type { AdapterContext, AgentRunRequest, AgentUsage } from "@rakazo/adapter-kit";
-import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
-import { getLogger } from "@rakazo/logging";
 import { isVerbatimMcpResult, toolCallIdentity } from "../../mcp/verbatim-mcp-result.js";
 import { promptCacheDeclaredOff } from "../pi/models/pi-local-provider-id.js";
 import {
@@ -107,7 +107,7 @@ const UNCACHED_REBUILD_MIN_SAVED_TOKENS = 3_000;
  * every request picks the same ones and the start moves only every few exchanges.
  */
 function historyAnchor(message: ContextMessage): boolean {
-  const id = (message as ContextMessage & OriginalMetadata).rakazoMessageId;
+  const id = (message as ContextMessage & OriginalMetadata).alexandriaMessageId;
   return (
     message.role === "user" &&
     typeof id === "string" &&
@@ -185,9 +185,9 @@ interface SentTranscript {
   appends: number;
 }
 interface OriginalMetadata {
-  rakazoHistory?: boolean;
-  rakazoMessageId?: string;
-  rakazoCreatedAt?: string;
+  alexandriaHistory?: boolean;
+  alexandriaMessageId?: string;
+  alexandriaCreatedAt?: string;
 }
 /**
  * Where the last `count` stored messages start. A reply replayed with its tool calls is several
@@ -195,7 +195,7 @@ interface OriginalMetadata {
  */
 function storedMessagesStart(messages: Message[], count: number): number {
   const id = (message: Message | undefined) =>
-    (message as (Message & OriginalMetadata) | undefined)?.rakazoMessageId;
+    (message as (Message & OriginalMetadata) | undefined)?.alexandriaMessageId;
   let seen = 0;
   for (let index = messages.length - 1; index >= 0; index--) {
     const current = id(messages[index]);
@@ -308,8 +308,8 @@ export function createRuntimeContextPolicy(
   );
   function original(message: Message) {
     const metadata = message as Message & OriginalMetadata;
-    if (metadata.rakazoMessageId) return historyById.get(metadata.rakazoMessageId);
-    if (metadataPresent && !metadata.rakazoHistory) return undefined;
+    if (metadata.alexandriaMessageId) return historyById.get(metadata.alexandriaMessageId);
+    if (metadataPresent && !metadata.alexandriaHistory) return undefined;
     const content = text(message);
     // Older persisted checkpoints replay own replies as user text "Assistant: ...".
     return request.history.find(
@@ -395,7 +395,7 @@ export function createRuntimeContextPolicy(
         ? "cache-aware"
         : DEFAULT_CONTEXT_STRATEGY);
     metadataPresent = ctx.messages.some((message) =>
-      Boolean((message as Message & OriginalMetadata).rakazoHistory),
+      Boolean((message as Message & OriginalMetadata).alexandriaHistory),
     );
     const fullPrefix = providerContextPrefix(ctx.systemPrompt ?? "", ctx.tools ?? [], ctx.messages);
     const cacheRequest: CacheRequest = cache.stamp({
@@ -419,7 +419,7 @@ export function createRuntimeContextPolicy(
             typeof message.content === "string" &&
             message.content !== request.prompt &&
             message.content.startsWith(HISTORY_NAVIGATION_LEAD) &&
-            !("rakazoHistory" in message),
+            !("alexandriaHistory" in message),
         )
       : undefined;
     let projected: ReturnType<typeof project>;
@@ -470,7 +470,7 @@ export function createRuntimeContextPolicy(
       (message) =>
         message.role === "user" &&
         message !== navigationMessage &&
-        !(message as Message & OriginalMetadata).rakazoHistory &&
+        !(message as Message & OriginalMetadata).alexandriaHistory &&
         !original(message),
     );
     if (currentIndex < 0)
@@ -579,9 +579,9 @@ export function createRuntimeContextPolicy(
     }
     const summaries = ctx.messages.filter(
       (message) =>
-        (message as Message & OriginalMetadata).rakazoHistory &&
-        !(message as Message & OriginalMetadata).rakazoMessageId &&
-        (text(message).startsWith("Rakazo-owned compacted context through message sequence ") ||
+        (message as Message & OriginalMetadata).alexandriaHistory &&
+        !(message as Message & OriginalMetadata).alexandriaMessageId &&
+        (text(message).startsWith("Alexandria-owned compacted context through message sequence ") ||
           text(message).startsWith(`${RECALLED_MEMORY_LEAD} `)),
     );
     for (const summary of summaries) {

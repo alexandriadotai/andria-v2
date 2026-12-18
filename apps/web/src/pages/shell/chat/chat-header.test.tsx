@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { BillingStatus, Bot } from "@rakazo/contracts";
-import { BOT_COLORS } from "@rakazo/contracts";
-import type * as UiWeb from "@rakazo/ui-web";
+import type { BillingStatus, Bot } from "@alexandria/contracts";
+import { BOT_COLORS } from "@alexandria/contracts";
+import type * as UiWeb from "@alexandria/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const billing = vi.hoisted(() => ({ status: null as Partial<BillingStatus> | null }));
 const writeText = vi.hoisted(() => vi.fn(async () => undefined));
 
-vi.mock("@rakazo/ui-web", async (importOriginal) => {
+vi.mock("@alexandria/ui-web", async (importOriginal) => {
   const { useCopyText } = await importOriginal<typeof UiWeb>();
   const Plain = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
@@ -57,7 +57,7 @@ afterEach(() => {
   container.remove();
   billing.status = null;
   writeText.mockClear();
-  delete window.rakazoDesktop;
+  delete window.alexandriaDesktop;
   vi.unstubAllGlobals();
 });
 
@@ -86,12 +86,12 @@ function renderHeader({ inGroup = false } = {}) {
 const gift = () => container.querySelector<HTMLButtonElement>('[aria-label="Invite a friend"]');
 
 it("clears the macOS traffic lights beside Open navigation on a narrow desktop window", () => {
-  window.rakazoDesktop = { platform: "darwin" } as never;
+  window.alexandriaDesktop = { platform: "darwin" } as never;
   renderHeader();
   const spacer = container.querySelector<HTMLElement>('[aria-hidden="true"].app-drag');
   expect(spacer?.style.width).toBe("72px");
 
-  delete window.rakazoDesktop;
+  delete window.alexandriaDesktop;
   renderHeader();
   expect(container.querySelector(".app-drag")).toBeNull();
 });

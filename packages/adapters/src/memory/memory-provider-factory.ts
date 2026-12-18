@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
-import type { DurableMemoryScope, SecretStore, SemanticMemoryProvider } from "@rakazo/adapter-kit";
-import type { MemoryProviderDescriptor } from "@rakazo/contracts";
-import { settingsFieldProblem, visibleSettingsFields } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { isOwnerRole, runAsSystem } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type {
+  DurableMemoryScope,
+  SecretStore,
+  SemanticMemoryProvider,
+} from "@alexandria/adapter-kit";
+import type { MemoryProviderDescriptor } from "@alexandria/contracts";
+import { settingsFieldProblem, visibleSettingsFields } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { isOwnerRole, runAsSystem } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import {
   isUnreadableAccountMemoryProvider,
   loadAccountMemoryProvider,

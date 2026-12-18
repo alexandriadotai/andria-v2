@@ -1,4 +1,4 @@
-import { CHAT_MOVED_ERROR_CODE } from "@rakazo/contracts";
+import { CHAT_MOVED_ERROR_CODE } from "@alexandria/contracts";
 
 /** The bot moved this person between its shared and private chats after the chat was read. */
 export function isChatMovedError(error: unknown): boolean {

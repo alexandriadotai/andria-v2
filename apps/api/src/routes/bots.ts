@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import {
   accountVaultSpaces,
   archiveBot,
@@ -26,7 +25,7 @@ import {
   VaultFullError,
   VaultItemRefusedError,
   VaultRetryError,
-} from "@rakazo/adapters";
+} from "@alexandria/adapters";
 import type {
   Actor,
   BotSecretMetadata,
@@ -35,7 +34,7 @@ import type {
   VaultImportReason,
   VaultImportResult,
   VaultPutInput,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   BotAvatarSetSchema,
   BotSecretAuth,
@@ -47,9 +46,9 @@ import {
   VaultPolicy,
   vaultImportLogin,
   vaultImportOrigin,
-} from "@rakazo/contracts";
-import { ClientError, displayName } from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@alexandria/contracts";
+import { ClientError, displayName } from "@alexandria/core";
+import type { Prisma } from "@alexandria/db";
 import {
   assertCanChangeBot,
   botProfileLabelsChanged,
@@ -61,8 +60,9 @@ import {
   recordSecurityEvent,
   runAsSystem,
   settingsTarget,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
+import { ORPCError } from "@orpc/server";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { AgentImportServices } from "../bots/agent-import.js";
 import {

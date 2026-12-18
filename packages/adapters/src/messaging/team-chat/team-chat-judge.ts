@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunModel, AgentRuntime, SecretStore } from "@rakazo/adapter-kit";
-import { redactSecrets, savedThinkingLevel } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { findModelCredential, findModelCredentialById, recordUsage } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunModel, AgentRuntime, SecretStore } from "@alexandria/adapter-kit";
+import { redactSecrets, savedThinkingLevel } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { findModelCredential, findModelCredentialById, recordUsage } from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,

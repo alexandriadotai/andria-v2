@@ -1,5 +1,5 @@
-import type { BackgroundJobPayloads } from "@rakazo/adapter-kit";
-import { connectionCleanupJob } from "@rakazo/adapter-kit";
+import type { BackgroundJobPayloads } from "@alexandria/adapter-kit";
+import { connectionCleanupJob } from "@alexandria/adapter-kit";
 import {
   connectionCleanupRetryAt,
   connectionOwnerWhere,
@@ -11,18 +11,18 @@ import {
   providerScopeKey,
   readHostedSignIn,
   tryLockProviderConnectionScope,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { spaceToolKey } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+} from "@alexandria/adapters";
+import type { Actor } from "@alexandria/contracts";
+import { spaceToolKey } from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
 import {
   allowConnectedTool,
   IsolationError,
   ProviderTransactionBusyError,
   recordSecurityEvent,
   ToolNotAllowedError,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@alexandria/db";
+import { getLogger } from "@alexandria/logging";
 import { connectionCreatedEvent } from "../auth/security-audit.js";
 import type { RouterDeps } from "../router.js";
 import {

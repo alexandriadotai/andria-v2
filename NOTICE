@@ -1,4 +1,7 @@
-Rakazo includes third-party code under the notices below.
+Alexandria is a modified fork of Rakazo.
+Original work copyright 2026 Rakazo contributors.
+
+Alexandria includes third-party code under the notices below.
 
 Importing a Grok Bot (packages/core/src/agent-import/grok-bot.ts) adapts the
 export prompt, reply repairs and export reading of

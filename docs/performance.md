@@ -1,6 +1,6 @@
 # Desktop performance benchmarks
 
-Rakazo measures the production Vite renderer inside a packaged Electron directory build against a
+Alexandria measures the production Vite renderer inside a packaged Electron directory build against a
 disposable Postgres database, the scripted agent runtime, and the fake sandbox. No provider account
 or production data is used.
 
@@ -96,7 +96,7 @@ uses the next port).
 Build a Release simulator app pointed at the printed URL, then sign in with **Password**:
 
 ```sh
-EXPO_PUBLIC_API_URL=<printed URL> pnpm --filter @rakazo/mobile exec expo run:ios --configuration Release
+EXPO_PUBLIC_API_URL=<printed URL> pnpm --filter @alexandria/mobile exec expo run:ios --configuration Release
 ```
 
 Simulators run on a remote Mac. The API listens on loopback only, so run the stack on that Mac, or

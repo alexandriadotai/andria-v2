@@ -1,4 +1,4 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
+import type { AdapterContext } from "@alexandria/adapter-kit";
 import {
   computerControlExpireJobKey,
   isSandboxProviderOutage,
@@ -6,19 +6,23 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@rakazo/adapter-kit";
-import type { ComputerUpdate } from "@rakazo/contracts";
-import { ComputerUpdateSchema } from "@rakazo/contracts";
+} from "@alexandria/adapter-kit";
+import type { ComputerUpdate } from "@alexandria/contracts";
+import { ComputerUpdateSchema } from "@alexandria/contracts";
 import {
   computerUsingRuns,
   PARKED_CONTROL,
   parkedControlWhere,
   QUEUE_HOLDING_RUN_STATUSES,
   RELEASED_CONTROL,
-} from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { draftRecordingsOfLeaseInTransaction, runsOnComputer, spaceTakesWork } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@alexandria/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@alexandria/db";
+import {
+  draftRecordingsOfLeaseInTransaction,
+  runsOnComputer,
+  spaceTakesWork,
+} from "@alexandria/db";
+import { bestEffort, getLogger } from "@alexandria/logging";
 import { announceUnsavedHome, scheduleComputerSleep } from "./computer-idle.js";
 import {
   ComputerBusyError,

@@ -1,14 +1,14 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import type { ScopedBatchAction } from "@rakazo/contracts";
-import { CATALOG_APPROVAL_TOOL } from "@rakazo/contracts";
-import type { ApprovalEffectStatus } from "@rakazo/core";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
+import type { ScopedBatchAction } from "@alexandria/contracts";
+import { CATALOG_APPROVAL_TOOL } from "@alexandria/contracts";
+import type { ApprovalEffectStatus } from "@alexandria/core";
 import {
   isToolEffectIdempotencyKey,
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
-} from "@rakazo/core/node/approval-effect-key";
-import type { Prisma } from "@rakazo/db";
-import { assertRunCanWriteHistory, RUN_TURN_CHECKPOINT_KIND } from "@rakazo/db";
+} from "@alexandria/core/node/approval-effect-key";
+import type { Prisma } from "@alexandria/db";
+import { assertRunCanWriteHistory, RUN_TURN_CHECKPOINT_KIND } from "@alexandria/db";
 import type { BoundApprovalRoute } from "../../approvals/approval-effect.js";
 import {
   approvalRoutesMatch,
@@ -40,7 +40,7 @@ export const PASSED_EFFECT_STATUSES: ApprovalEffectStatus[] = [
 
 export const APPROVED_EFFECT_REPLAY_ORDER = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
-export { CATALOG_APPROVAL_TOOL } from "@rakazo/contracts";
+export { CATALOG_APPROVAL_TOOL } from "@alexandria/contracts";
 
 export function approvalReplayEffectToolName(
   liveName: string,

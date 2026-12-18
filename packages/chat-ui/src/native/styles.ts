@@ -1,5 +1,5 @@
-import type { ColorTokens } from "@rakazo/ui-tokens";
-import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import type { ColorTokens } from "@alexandria/ui-tokens";
+import { fontWeight, typeScale } from "@alexandria/ui-tokens";
 import { Platform, StyleSheet } from "react-native";
 
 const BLOCK_GAP = 8;

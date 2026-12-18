@@ -1,4 +1,4 @@
-import { ResponseTooLargeError, sliceWellFormed } from "@rakazo/core";
+import { ResponseTooLargeError, sliceWellFormed } from "@alexandria/core";
 import type { MemoryHttpResult } from "../../../memory/memory-http.js";
 import { memoryHttpRequest } from "../../../memory/memory-http.js";
 import type { LocalServiceConnection } from "../../../network/local-service-endpoint.js";

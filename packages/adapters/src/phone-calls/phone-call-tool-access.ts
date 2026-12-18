@@ -1,6 +1,6 @@
-import { isBackgroundRunTrigger } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { findDefaultVoiceCredential } from "@rakazo/db";
+import { isBackgroundRunTrigger } from "@alexandria/core";
+import type { PrismaClient } from "@alexandria/db";
+import { findDefaultVoiceCredential } from "@alexandria/db";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { createVoiceProvider, isVoiceProviderId } from "../voice/voice-factory.js";
 

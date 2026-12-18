@@ -13,7 +13,7 @@ const { preview, accept, selectSpace } = vi.hoisted(() => ({
   selectSpace: vi.fn(() => true),
 }));
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@alexandria/ui-web", () => ({
   Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (
     <button {...props} />
   ),
@@ -121,7 +121,7 @@ it("says why the server refuses a link that still exists", async () => {
   preview.mockRejectedValue(new ORPCError("FORBIDDEN", { message }));
   await render();
   expect(host.querySelector("h1")?.textContent).toBe(message);
-  expect(host.querySelector("button")?.textContent).toBe("Open Rakazo");
+  expect(host.querySelector("button")?.textContent).toBe("Open Alexandria");
 });
 
 it("offers a retry when the server cannot be reached", async () => {

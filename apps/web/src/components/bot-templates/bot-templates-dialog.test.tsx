@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { Bot, BotTemplateListing } from "@rakazo/contracts";
-import { BOT_TEMPLATE_CHANGED } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { Bot, BotTemplateListing } from "@alexandria/contracts";
+import { BOT_TEMPLATE_CHANGED } from "@alexandria/contracts";
+import { deferred } from "@alexandria/core/test-async";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -19,7 +19,7 @@ vi.mock("../../lib/query/rpc", () => {
   const rpc = { bots, connections: { catalog: vi.fn(async () => []) } };
   return { rpc, rpcForSpace: () => rpc, createSpaceRpc: () => rpc, selectedSpaceId: () => null };
 });
-vi.mock("@rakazo/chat-ui/web", async () => {
+vi.mock("@alexandria/chat-ui/web", async () => {
   const { createContext } = await import("react");
   return {
     LinkFaviconsContext: createContext<unknown>(null),
@@ -27,7 +27,7 @@ vi.mock("@rakazo/chat-ui/web", async () => {
     ChatMarkdown: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   };
 });
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@alexandria/ui-web", () => {
   const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Button: ({

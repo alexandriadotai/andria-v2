@@ -1,10 +1,10 @@
-import type { RealtimeFanout } from "@rakazo/adapter-kit";
+import type { RealtimeFanout } from "@alexandria/adapter-kit";
 import type {
   BotSecretDestination,
   LoginFieldInput,
   MessageBlock,
   OneTimeCodeTarget,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   ALLOW_ANY_SITE_ANSWER,
   BOT_INSTRUCTIONS_MAX_LENGTH,
@@ -14,7 +14,7 @@ import {
   loginAnswerValue,
   MessageBlock as MessageBlockSchema,
   normalizeOneTimeCode,
-} from "@rakazo/contracts";
+} from "@alexandria/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   approvalEffectStatusSources,
@@ -29,8 +29,8 @@ import {
   resolveAskChoice,
   standingApprovalSite,
   toolAllowsStandingApproval,
-} from "@rakazo/core";
-import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
+} from "@alexandria/core";
+import { approvalEffectKey } from "@alexandria/core/node/approval-effect-key";
 import { recordSecurityEvent } from "../account/security-events.js";
 import {
   currentBatchStandingApproval,

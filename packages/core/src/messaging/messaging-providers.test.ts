@@ -146,8 +146,8 @@ describe("botChatApps", () => {
 
 describe("messagingLinkUrl", () => {
   it("builds one-tap link URLs for Telegram, WhatsApp, and iMessage/SMS lines", () => {
-    expect(messagingLinkUrl("telegram", "@RakazoAppBot", "Z9KF-CVBD")).toBe(
-      "https://t.me/RakazoAppBot?start=Z9KFCVBD",
+    expect(messagingLinkUrl("telegram", "@AlexandriaAppBot", "Z9KF-CVBD")).toBe(
+      "https://t.me/AlexandriaAppBot?start=Z9KFCVBD",
     );
     expect(messagingLinkUrl("telegram-work", "@work_bot", "ABCD-2345")).toBe(
       "https://t.me/work_bot?start=ABCD2345",
@@ -167,7 +167,7 @@ describe("messagingLinkUrl", () => {
     expect(messagingLinkUrl("photon-pm", "+15550001111", "ABCD-2345")).toBe(
       "sms:+15550001111?&body=ABCD-2345",
     );
-    expect(messagingLinkUrl("telegram", "RakazoAppBot", "ABCD-2345")).toBeNull();
+    expect(messagingLinkUrl("telegram", "AlexandriaAppBot", "ABCD-2345")).toBeNull();
     expect(messagingLinkUrl("whatsapp", "not-a-phone", "ABCD-2345")).toBeNull();
     expect(messagingLinkUrl("linq", "not-a-phone", "ABCD-2345")).toBeNull();
     expect(messagingLinkUrl("slack", "#general", "ABCD-2345")).toBeNull();

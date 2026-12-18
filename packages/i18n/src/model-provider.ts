@@ -1,7 +1,7 @@
+import type { ModelCatalogEntry } from "@alexandria/contracts";
+import { organizationModelProviders, providerDisplayName } from "@alexandria/contracts";
+import { popularModelProvidersFirst } from "@alexandria/core";
 import { i18n } from "@lingui/core";
-import type { ModelCatalogEntry } from "@rakazo/contracts";
-import { organizationModelProviders, providerDisplayName } from "@rakazo/contracts";
-import { popularModelProvidersFirst } from "@rakazo/core";
 
 export function localizeModelEntry<
   T extends Pick<ModelCatalogEntry, "provider" | "subscriptionName" | "subscriptionNameId">,

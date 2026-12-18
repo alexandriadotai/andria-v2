@@ -1,7 +1,7 @@
 import { getEventListeners } from "node:events";
-import { IDLE_TIMEOUT_MS } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+import { IDLE_TIMEOUT_MS } from "@alexandria/core";
+import type { Deferred } from "@alexandria/core/test-async";
+import { deferred } from "@alexandria/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEARTBEAT, HEARTBEAT_MS, withHeartbeats } from "./shared.js";
 

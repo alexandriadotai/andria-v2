@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { SpacePolicy } from "@rakazo/contracts";
+import type { SpacePolicy } from "@alexandria/contracts";
 import {
   allowedSpaceToolIds,
   canonicalSpaceToolKey,
@@ -7,8 +7,8 @@ import {
   SPACE_ALLOWED_TOOLS_MAX,
   spaceToolAllowed,
   spaceToolKey,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+} from "@alexandria/contracts";
+import { ClientError } from "@alexandria/core";
 import type { AuditEventTx } from "../account/audit-events.js";
 import { recordAuditEventInTransaction } from "../account/audit-events.js";
 import { isOwnerRole } from "../billing/billing.js";

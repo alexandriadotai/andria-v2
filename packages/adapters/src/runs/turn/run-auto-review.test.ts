@@ -1,5 +1,5 @@
-import type { AgentRunRequest, AutoReviewRequest } from "@rakazo/adapter-kit";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import type { AgentRunRequest, AutoReviewRequest } from "@alexandria/adapter-kit";
+import { createLogger, createTestSink, installLogger } from "@alexandria/logging";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AutoReviewCandidate } from "../../approvals/auto-review-backups.js";
 import { reviewWithBackups } from "../../approvals/auto-review-backups.js";
@@ -85,8 +85,8 @@ it.each([false, true])(
   "keeps an included decision checker operator-funded with a personal connection (pinned=%s)",
   async (pinned) => {
     vi.stubEnv("OPENROUTER_API_KEY", "fake-operator-key");
-    vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", pinned ? "openrouter" : "");
-    vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", pinned ? "typesafe/jev-1.14" : "");
+    vi.stubEnv("ALEXANDRIA_AUTO_REVIEW_PROVIDER", pinned ? "openrouter" : "");
+    vi.stubEnv("ALEXANDRIA_AUTO_REVIEW_MODEL", pinned ? "typesafe/jev-1.14" : "");
     vi.mocked(findConnectedModelCredential).mockClear();
     vi.mocked(resolveModelKey).mockClear();
     const deps = {
@@ -213,7 +213,7 @@ it("keeps an explicitly credit-funded checker separate from the included checker
 });
 
 it("retains direct self-hosted checker usage in the customer usage view", async () => {
-  vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "jev");
+  vi.stubEnv("ALEXANDRIA_AUTO_REVIEW_PROVIDER", "jev");
   vi.stubEnv("TYPESAFE_API_KEY", "fake-direct-checker-key");
   vi.stubGlobal(
     "fetch",
@@ -428,8 +428,8 @@ function reviewEachCandidate(deps: ExecutorDeps) {
 it("gives a member with no connection and no credits a decision from the included reviewer", async () => {
   vi.stubEnv("OPENROUTER_API_KEY", "fake-operator-key");
   vi.stubEnv("TYPESAFE_API_KEY", "");
-  vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "");
-  vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", "");
+  vi.stubEnv("ALEXANDRIA_AUTO_REVIEW_PROVIDER", "");
+  vi.stubEnv("ALEXANDRIA_AUTO_REVIEW_MODEL", "");
   vi.mocked(findConnectedModelCredential).mockResolvedValueOnce(null);
   const fetchMock = vi.fn(async () =>
     Response.json({

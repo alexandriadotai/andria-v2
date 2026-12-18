@@ -1,9 +1,9 @@
-import { expectLinearTime } from "@rakazo/contracts/test-timing";
+import { expectLinearTime } from "@alexandria/contracts/test-timing";
 import {
   MODEL_CONTEXT_TOO_SMALL_ERROR,
   MODEL_REQUIRED_CONTEXT_ERROR,
   VERBATIM_TOOL_RESULT_TOO_LARGE_ERROR,
-} from "@rakazo/core";
+} from "@alexandria/core";
 import { describe, expect, it } from "vitest";
 import {
   ContextBudgetError,

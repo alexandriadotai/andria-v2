@@ -51,11 +51,11 @@ describe.skipIf(!databaseAvailable)("team learning eval in a private chat", () =
       const judge = vi.fn(async () => ({ pass: true, reason: "Offline fixture verdict" }));
       const scenario = TEAM_LEARNING_EVAL_CASES.find((c) => c.id === id)!;
       const model = await startModelEmulator({ apiKey: fixtureKey, steps });
-      const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-team-learning-eval-"));
+      const dataDir = await mkdtemp(path.join(tmpdir(), "alexandria-team-learning-eval-"));
       let evidence: Evidence | undefined;
       try {
-        const { createApp } = await import("@rakazo/api/app");
-        const { PiAgentRuntime } = await import("@rakazo/adapters");
+        const { createApp } = await import("@alexandria/api/app");
+        const { PiAgentRuntime } = await import("@alexandria/adapters");
         const result = await runTrial(
           {
             ...scenario,

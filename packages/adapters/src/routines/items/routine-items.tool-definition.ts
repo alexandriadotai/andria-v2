@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { CIPHERTEXT_PREFIX, ROUTINE_ITEM_BATCH_SIZE, ROUTINE_ITEM_KEY_BYTES } from "@rakazo/db";
+import type { ConnectorTool } from "@alexandria/adapter-kit";
+import { CIPHERTEXT_PREFIX, ROUTINE_ITEM_BATCH_SIZE, ROUTINE_ITEM_KEY_BYTES } from "@alexandria/db";
 import { z } from "zod";
 import { isExactNoResponse, isPlaceholderText } from "../../runs/assembly/silent-reply.js";
 

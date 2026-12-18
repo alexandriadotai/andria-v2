@@ -13,8 +13,8 @@ const manifest = {
   repository,
   engines,
   publishConfig,
-  bin: { rakazo: bin.rakazo.replace("./dist/", "./") },
-  files: ["rakazo.js"],
+  bin: { alexandria: bin.alexandria.replace("./dist/", "./") },
+  files: ["alexandria.js"],
 };
 writeFileSync(
   new URL("../dist/package.json", import.meta.url),

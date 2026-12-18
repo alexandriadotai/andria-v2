@@ -1,4 +1,4 @@
-import { DEFAULT_COMPUTER_SCREEN } from "@rakazo/core";
+import { DEFAULT_COMPUTER_SCREEN } from "@alexandria/core";
 import type { ComputerProviderDefinition } from "../../../computers/computer-provider-descriptor.js";
 import { optional } from "../../../computers/computer-provider-descriptor.js";
 

@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@alexandria/contracts";
 
 export const emailDraftAsk: MessageBlock = {
   kind: "ask",

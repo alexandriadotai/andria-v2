@@ -1,9 +1,8 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { PageReview, PageSectionAnchor } from "@rakazo/contracts";
-import { pageReviewPath } from "@rakazo/contracts";
-import type { PageReviewSections } from "@rakazo/core";
-import { followStream, pageReviewContent } from "@rakazo/core";
-import { unavailablePageReviewText } from "@rakazo/i18n/page-review";
+import type { PageReview, PageSectionAnchor } from "@alexandria/contracts";
+import { pageReviewPath } from "@alexandria/contracts";
+import type { PageReviewSections } from "@alexandria/core";
+import { followStream, pageReviewContent } from "@alexandria/core";
+import { unavailablePageReviewText } from "@alexandria/i18n/page-review";
 import {
   Button,
   Dialog,
@@ -14,7 +13,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@alexandria/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
