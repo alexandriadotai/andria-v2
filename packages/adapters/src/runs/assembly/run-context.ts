@@ -228,6 +228,8 @@ export interface RunState {
   toolCallStreak: LoopGuardStreak;
   /** Set before the attempt enters a tool, including calls not yet streamed to the chat. */
   toolStarted?: true;
+  /** Set once `define_question` records a valid interpretation in this attempt. */
+  questionDefined?: true;
   /** Result fingerprints of finished calls, read when the next call is tracked. */
   toolResults: Map<string, string>;
   /** Calls refused before their tool ran, by execution id, for the log of a loop one causes. */

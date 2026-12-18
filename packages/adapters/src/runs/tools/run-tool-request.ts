@@ -33,6 +33,8 @@ import {
   phoneAppUsageArgs,
 } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
+import { isAnalyticsDataQueryTool } from "../../messaging/define-question.js";
+import { DEFINE_QUESTION_TOOL } from "../../messaging/define-question.tool-definition.js";
 import { paidRequestEffect, restorePaidRequest } from "../../payments/paid-request.js";
 import type { PurchaseApproval, UncheckedPress } from "../../payments/purchase-gate.js";
 import {
@@ -466,6 +468,16 @@ export async function prepareToolRequest(
       request.heldForApproval = true;
       request.ignoresAllowRules = true;
     }
+  }
+  if (
+    isAnalyticsDataQueryTool(name) &&
+    !ctx.state.questionDefined &&
+    ctx.tools?.offered?.some((tool) => tool.name === DEFINE_QUESTION_TOOL)
+  ) {
+    return refusal(
+      "define_question_required",
+      "Call define_question first to record metric, ontology definition, business_line, grain, window, source, and assumptions before querying ad or analytics data.",
+    );
   }
   if (
     (SCHEDULE_TOOL_NAMES.has(name) ||

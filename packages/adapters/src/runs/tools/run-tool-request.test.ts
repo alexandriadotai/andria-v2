@@ -207,6 +207,39 @@ describe("private task tools after shared-channel messages", () => {
     expect(prepared).toBeUndefined();
   });
 
+  it("requires define_question before connected ad/analytics MCP queries when offered", async () => {
+    const ctx = {
+      deps: { prisma: { steeringMessage: { findFirst: async () => null } } },
+      run: { trigger: "messaging" },
+      bot: {},
+      thread: { id: "thread-1", groupId: null },
+      state: {} as { questionDefined?: true },
+      tools: { offered: [{ name: "define_question" }] },
+      runId: "run-1",
+      source: { messagingChannelRun: true },
+    };
+    const refused = await prepareToolRequest(
+      ctx as never,
+      {
+        name: "mcp__posthog__posthog_query_daily_report",
+        args: {},
+        executionId: "call-1",
+      } as unknown as ToolRequest,
+    );
+    expect(refused).toMatchObject({ error: expect.stringContaining("define_question") });
+
+    ctx.state.questionDefined = true;
+    const allowed = await prepareToolRequest(
+      ctx as never,
+      {
+        name: "mcp__posthog__posthog_query_daily_report",
+        args: {},
+        executionId: "call-2",
+      } as unknown as ToolRequest,
+    );
+    expect(allowed).toBeUndefined();
+  });
+
   it.each(["user", "bot_message", "webhook"])(
     "keeps %s task tools available without a channel message",
     async (trigger) => {

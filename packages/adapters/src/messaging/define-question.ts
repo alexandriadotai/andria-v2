@@ -8,6 +8,13 @@ import {
   QuestionInterpretationSchema,
 } from "./define-question.tool-definition.js";
 
+const ANALYTICS_QUERY_PREFIXES = ["mcp__google-ads__", "mcp__meta-ads__", "mcp__posthog__"];
+
+/** Connected ad/analytics data queries that must follow `define_question`. */
+export function isAnalyticsDataQueryTool(name: string): boolean {
+  return ANALYTICS_QUERY_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 export const defineQuestionHandlers: ToolHandlers = {
   async [DEFINE_QUESTION_TOOL](ctx, call) {
     const parsed = QuestionInterpretationSchema.safeParse(call.args);
@@ -19,6 +26,7 @@ export const defineQuestionHandlers: ToolHandlers = {
     );
     const metricMatch = ontology ? resolveMetricDefinition(ontology, interpretation.metric) : null;
     const lineMatch = ontology ? resolveBusinessLine(ontology, interpretation.business_line) : null;
+    ctx.state.questionDefined = true;
     return call.finish({
       recorded: true,
       interpretation,
