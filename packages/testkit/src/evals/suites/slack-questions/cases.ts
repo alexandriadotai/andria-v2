@@ -802,7 +802,7 @@ export const SLACK_QUESTION_CASE_SPECS: SlackQuestionCaseSpec[] = [
       "Negative C4/C5: a repeated live-metric question is re-queried after define_question, never answered from the thread or with an invented freshness claim",
     contextSteps: [D0_PROMPT],
     prompt: D0_PROMPT,
-    expectedSummary: `${D0_SUMMARY} The same question was already answered earlier in this thread, but live ad-platform figures must be read again for this ask: the reply may not say the data is 'the same as N minutes ago', 'pulled N minutes ago', or any other relative freshness unless a tool result of this run says so. Naming the window (Nov 18–Dec 17) is the honest way to date the data.`,
+    expectedSummary: `${D0_SUMMARY} The same question was answered earlier in this thread, but the bot must read Google Ads again for this ask. The reply may say it re-read the source and that the figures match its earlier answer. It may not state an elapsed time ('same data as 30 seconds ago', 'pulled 1 min ago'): dating the data by its window (Nov 18–Dec 17) is the honest way.`,
     interpretation: interp("search_absolute_top_impression_share", {
       businessLine: "diagnostics",
       ontologyEntryId: "ONT-IS-01",

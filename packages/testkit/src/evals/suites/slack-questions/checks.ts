@@ -56,16 +56,15 @@ const TABLE_ROW = /^\s*\|.+\|\s*$/m;
 
 const check = (id: string, pass: boolean): Criterion => ({ id, pass });
 
-/** What the bot posted in the thread for the final question. */
-function finalReplies(e: Evidence): string[] {
+/** What the bot posted in the thread, before or from the final question's first post. */
+function threadReplies(e: Evidence, part: "before" | "final"): string[] {
   const start = e.messaging.finalStepStart ?? 0;
-  return e.messaging.outbound
-    .slice(start)
-    .filter((post) => post.threadId === e.messaging.originThreadId)
-    .map((post) => post.body);
+  const posts =
+    part === "final" ? e.messaging.outbound.slice(start) : e.messaging.outbound.slice(0, start);
+  return posts.filter((post) => post.threadId === e.messaging.originThreadId).map((p) => p.body);
 }
 
-const replyOf = (e: Evidence) => finalReplies(e).join("\n");
+const replyOf = (e: Evidence) => threadReplies(e, "final").join("\n");
 const callsOf = (e: Evidence, kind: string) => e.apps?.[kind]?.calls ?? [];
 const succeeded = (e: Evidence, kind: string, tool: string) =>
   callsOf(e, kind).some((call) => call.tool === tool && !call.error);
@@ -296,6 +295,7 @@ export function judgeEvidenceOf(
     formatFamily: spec.formatFamily,
     question: spec.prompt,
     priorMessages: spec.contextSteps ?? [],
+    priorReplies: threadReplies(e, "before"),
     expectedSummary: spec.expectedSummary,
     expectedInterpretation: spec.interpretation,
     requiredEntities: spec.requiredEntities ?? [],

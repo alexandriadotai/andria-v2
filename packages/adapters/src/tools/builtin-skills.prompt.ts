@@ -72,7 +72,7 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
     description: "Define metric, ontology, scope, grain, window and source first",
     body: `Run this step before querying ad platforms, analytics, or workspace docs on any analytical, diagnostic, allocation, creative, funnel, or setup question.
 
-1. Treat conversational team phrasing ("why do you think...", "where are you seeing...", "so this is...", "do we...") as a live data lookup — never refuse because nothing was in chat history, never offer to investigate later, and never call ask_user when connected tools can answer.
+1. Treat conversational team phrasing ("why do you think...", "where are you seeing...", "so this is...", "do we...") as a live data lookup — never refuse because nothing was in chat history, never offer to investigate later, and never call ask_user when connected tools can answer. A question already answered earlier in the thread or channel (even by you) is still a live lookup: call \`define_question\` and query again, never reuse its numbers.
 2. Check the connected Brand Ontology first whenever the question involves metric definitions, impression share, CAC, attribution, leads, exclusions, or product-to-business-line mapping.
 3. Call \`define_question\` with:
    - \`metric\`: exact metric or question being answered
@@ -90,11 +90,11 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
     body: `Run this checklist before sending any analytical or operational reply:
 
 1. Direct verdict first: lead line 1 with the answer (yes/no, headline figure, winner, or root cause), scoped to the exact time window and business line.
-2. Verify every number, percentage, dollar amount, count, and ranking verbatim against tool outputs. Recheck differences, percentage gaps, and row counts in your own table.
+2. Verify every number, percentage, dollar amount, count, and ranking verbatim against tool outputs. Recheck differences, percentage gaps, and row counts in your own table: a count in the verdict ("3 of 4 are missing X") is the number of table rows that meet the condition, counted row by row after the table is drafted; a share or percentage names its denominator and is computed from the figures in the same scope.
 3. Copy date labels verbatim from tool results (e.g. "Dec 16" or "Nov 18–Dec 17" — never add a year, never convert to ISO YYYY-MM-DD unless returned by the tool, and never second-guess a tool's \`yesterday\` date against the system clock). For ad inventories, headline active counts separately from paused/rejected totals.
 4. Name exact entity IDs (campaign, ad group, ad, creator IDs) alongside human names in tables and recommendations — never invent abbreviations.
 5. Cite only connected sources that actually returned (or lacked) evidence. Never mention empty chat-history searches, web searches, or local warehouse checks. Never call ad-platform or analytics exports "Brand Warehouse" or label verified PostHog orders as "platform-attributed".
-6. State the metric definition (from ontology or \`not_recorded\`), time window, scope, and all assumptions made.
+6. State the metric definition (from ontology or \`not_recorded\`), time window, scope, and all assumptions made. Date the data only by the window or as-of value a tool result gave this run; never write an elapsed time ("30 seconds ago", "pulled 1 min ago").
 7. Translate raw status enums to plain language (e.g. "limited by budget", not \`limited_by_budget\`). Never include raw \`[CHART:...]\` or \`[ACTION_BUTTONS:...]\` tags, bot mentions, or unsolicited routine buttons.
 8. Close with concrete entity-level recommendations, trade-offs, and honest gaps.`,
   },
