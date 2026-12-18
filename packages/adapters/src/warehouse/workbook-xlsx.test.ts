@@ -47,3 +47,22 @@ it("rejects object cells and partial totals", async () => {
     ).rejects.toThrow();
   }
 });
+
+it("labels column A as Total and aligns SUM formulas under each totalled column", async () => {
+  const bytes = await buildXlsxWorkbook("demo", [
+    {
+      name: "Angles",
+      rows: [
+        { Angle: "A", Month: "April", Spend: 100, Signups: 2 },
+        { Angle: "B", Month: "April", Spend: 210, Signups: 3 },
+      ],
+      sum_columns: ["Spend", "Signups"],
+    },
+  ]);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Uint8Array.from(bytes).buffer);
+  const sheet = book.worksheets[0]!;
+  expect(sheet.getCell("A4").value).toBe("Total");
+  expect(sheet.getCell("C4").value).toEqual({ formula: "SUM(C2:C3)", result: 310 });
+  expect(sheet.getCell("D4").value).toEqual({ formula: "SUM(D2:D3)", result: 5 });
+});
