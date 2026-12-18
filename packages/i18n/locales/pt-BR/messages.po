@@ -6,7 +6,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
 "Language: pt-BR\n"
-"Project-Id-Version: rakazo-web\n"
+"Project-Id-Version: alexandria-web\n"
 "Report-Msgid-Bugs-To: \n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
@@ -1182,8 +1182,8 @@ msgid "A shared task list and kanban board your bots can work on"
 msgstr "Uma lista de tarefas compartilhada e um quadro kanban em que seus bots podem trabalhar"
 
 #: apps/mobile/app/paywall.tsx
-msgid "A subscription is required to use Rakazo."
-msgstr "É necessária uma assinatura para usar o Rakazo."
+msgid "A subscription is required to use Alexandria."
+msgstr "É necessária uma assinatura para usar o Alexandria."
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -1699,8 +1699,8 @@ msgid "AI included"
 msgstr "IA incluída"
 
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "AI included with Rakazo"
-msgstr "IA incluída com o Rakazo"
+msgid "AI included with Alexandria"
+msgstr "IA incluída com o Alexandria"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 msgid "AI models"
@@ -1841,8 +1841,8 @@ msgid "Allow phones to connect"
 msgstr "Permitir que telefones se conectem"
 
 #: apps/web/src/lib/calls/dictation.ts
-msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
-msgstr "Permita que o Rakazo use o Reconhecimento de Fala e o microfone nos Ajustes do Sistema."
+msgid "Allow Alexandria to use Speech Recognition and the microphone in System Settings."
+msgstr "Permita que o Alexandria use o Reconhecimento de Fala e o microfone nos Ajustes do Sistema."
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -3436,12 +3436,12 @@ msgstr "Escolher pasta"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 #: apps/web/src/components/billing/SubscriptionGate.tsx
-msgid "Choose how to use Rakazo"
-msgstr "Escolha como usar o Rakazo"
+msgid "Choose how to use Alexandria"
+msgstr "Escolha como usar o Alexandria"
 
 #: apps/mobile/lib/api/client-update.ts
-msgid "Choose where you installed Rakazo."
-msgstr "Escolha onde você instalou o Rakazo."
+msgid "Choose where you installed Alexandria."
+msgstr "Escolha onde você instalou o Alexandria."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -4017,8 +4017,8 @@ msgstr "Conecte sua IA"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
-msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "Conecte sua própria chave de API em Modelos ou escolha créditos Rakazo em Faturamento."
+msgid "Connect your own API key in Models or choose Alexandria credits in Billing."
+msgstr "Conecte sua própria chave de API em Modelos ou escolha créditos Alexandria em Faturamento."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -7221,8 +7221,8 @@ msgid "Ends in {reset}"
 msgstr "Termina em {reset}"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
-msgid "Enjoying Rakazo?"
-msgstr "Está gostando do Rakazo?"
+msgid "Enjoying Alexandria?"
+msgstr "Está gostando do Alexandria?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Enter a password"
@@ -8198,8 +8198,8 @@ msgstr "Como atualizar"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
-msgid "How will you use Rakazo?"
-msgstr "Como você vai usar o Rakazo?"
+msgid "How will you use Alexandria?"
+msgstr "Como você vai usar o Alexandria?"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "http://127.0.0.1:8000/v1"
@@ -8355,8 +8355,8 @@ msgid "In the meeting"
 msgstr "Na reunião"
 
 #: apps/mobile/app/pair.tsx
-msgid "In the Rakazo desktop app, open Settings → Computers → Phone access to scan the QR code or paste a pairing link below."
-msgstr "No app para desktop do Rakazo, abra Configurações → Computadores → Acesso dos telefones para escanear o código QR ou cole um link de vinculação abaixo."
+msgid "In the Alexandria desktop app, open Settings → Computers → Phone access to scan the QR code or paste a pairing link below."
+msgstr "No app para desktop do Alexandria, abra Configurações → Computadores → Acesso dos telefones para escanear o código QR ou cole um link de vinculação abaixo."
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
@@ -8372,8 +8372,8 @@ msgid "In use"
 msgstr "Em uso"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "No navegador, entre e cole este código quando solicitado. Depois, volte ao Rakazo."
+msgid "In your browser, sign in and paste this code when asked. Then return to Alexandria."
+msgstr "No navegador, entre e cole este código quando solicitado. Depois, volte ao Alexandria."
 
 #: apps/web/src/pages/settings/BillingSettingsPanel.tsx
 msgid "Inactive"
@@ -10593,8 +10593,8 @@ msgid "Not in {organizationName}. They'll only see this Space."
 msgstr "Não está em {organizationName}. Verá apenas este Espaço."
 
 #: apps/web/src/pages/shell/bots/import-status.ts
-msgid "Not in Rakazo's catalog"
-msgstr "Fora do catálogo do Rakazo"
+msgid "Not in Alexandria's catalog"
+msgstr "Fora do catálogo do Alexandria"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
@@ -10622,13 +10622,13 @@ msgid "Not on an HTTPS site"
 msgstr "Não está em um site HTTPS"
 
 #: apps/web/src/pages/plugins/source-form.tsx
-msgid "Not reviewed by Rakazo. Only add it if you trust this address."
-msgstr "Não revisado pelo Rakazo. Adicione apenas se você confiar neste endereço."
+msgid "Not reviewed by Alexandria. Only add it if you trust this address."
+msgstr "Não revisado pelo Alexandria. Adicione apenas se você confiar neste endereço."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
-msgid "Not reviewed by Rakazo. Review the source before adding."
-msgstr "Não revisado pelo Rakazo. Revise o código-fonte antes de adicionar."
+msgid "Not reviewed by Alexandria. Review the source before adding."
+msgstr "Não revisado pelo Alexandria. Revise o código-fonte antes de adicionar."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -10654,12 +10654,12 @@ msgstr "Não enviada. Toque para tentar de novo"
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
-msgid "Not supported in Rakazo"
-msgstr "Não compatível com o Rakazo"
+msgid "Not supported in Alexandria"
+msgstr "Não compatível com o Alexandria"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
-msgid "Not used by Rakazo"
-msgstr "Não usado pelo Rakazo"
+msgid "Not used by Alexandria"
+msgstr "Não usado pelo Alexandria"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -10855,8 +10855,8 @@ msgid "Only enter a code {host} sent you."
 msgstr "Só digite um código que {host} enviou para você."
 
 #: apps/mobile/app/pair.tsx
-msgid "Only for Rakazo running locally on your computer. If you use a server, enter its address on the previous screen instead."
-msgstr "Somente para o Rakazo executado localmente no seu computador. Se você usa um servidor, informe o endereço dele na tela anterior."
+msgid "Only for Alexandria running locally on your computer. If you use a server, enter its address on the previous screen instead."
+msgstr "Somente para o Alexandria executado localmente no seu computador. Se você usa um servidor, informe o endereço dele na tela anterior."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -11016,8 +11016,8 @@ msgstr "Abrir foto {0} de {1}"
 #: apps/web/src/pages/auth/JoinOrganization.tsx
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
-msgid "Open Rakazo"
-msgstr "Abrir o Rakazo"
+msgid "Open Alexandria"
+msgstr "Abrir o Alexandria"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
@@ -11964,24 +11964,20 @@ msgstr "Citações"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
-msgid "Rakazo"
-msgstr "Rakazo"
+msgid "Alexandria"
+msgstr "Alexandria"
 
 #: apps/mobile/app/(settings)/billing.tsx
-msgid "Rakazo credits"
-msgstr "Créditos do Rakazo"
-
-#: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
-msgstr "Auto-hospedar o Rakazo é gratuito. Se quiser apoiá-lo, os assinantes podem enviar um e-mail para support@rakazo.com para obter ajuda."
+msgid "Alexandria credits"
+msgstr "Créditos do Alexandria"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
-msgstr "rakazo-shared e IDs que começam com bot- são reservados para o Rakazo."
+msgid "alexandria-shared and IDs starting with bot- are reserved for Alexandria."
+msgstr "alexandria-shared e IDs que começam com bot- são reservados para o Alexandria."
 
 #: apps/mobile/app/(settings)/account.tsx
-msgid "Rate Rakazo"
-msgstr "Avaliar o Rakazo"
+msgid "Rate Alexandria"
+msgstr "Avaliar o Alexandria"
 
 #. placeholder {0}: number.format(rating)
 #: apps/mobile/components/thread/products-block.tsx
@@ -12060,8 +12056,8 @@ msgid "Recall from banks"
 msgstr "Recuperar dos bancos"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-msgid "Recall from this peer; save to Rakazo’s own peers."
-msgstr "Consultar este peer; salvar nos próprios peers do Rakazo."
+msgid "Recall from this peer; save to Alexandria’s own peers."
+msgstr "Consultar este peer; salvar nos próprios peers do Alexandria."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -12886,8 +12882,8 @@ msgstr "Voltar à caixa de entrada"
 
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
-msgid "Return to Rakazo"
-msgstr "Retorno a Rakazo"
+msgid "Return to Alexandria"
+msgstr "Retorno an Alexandria"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: row.name
@@ -13733,8 +13729,8 @@ msgid "Set routines, stay in flow"
 msgstr "Defina rotinas e mantenha o ritmo"
 
 #: apps/web/src/pages/auth/Auth.tsx
-msgid "Set up Rakazo"
-msgstr "Configurar o Rakazo"
+msgid "Set up Alexandria"
+msgstr "Configurar o Alexandria"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx
@@ -14090,8 +14086,8 @@ msgstr "Entrar no {0} novamente"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
-msgid "Sign in to Rakazo"
-msgstr "Entrar no Rakazo"
+msgid "Sign in to Alexandria"
+msgstr "Entrar no Alexandria"
 
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Sign in to the desktop app on a computer to let your bots use it."
@@ -14130,8 +14126,8 @@ msgid "Sign up"
 msgstr "Cadastre-se"
 
 #: apps/mobile/app/sign-in.tsx
-msgid "Sign up for Rakazo"
-msgstr "Cadastre-se no Rakazo"
+msgid "Sign up for Alexandria"
+msgstr "Cadastre-se no Alexandria"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -14537,8 +14533,8 @@ msgid "Start the connection from your MCP client."
 msgstr "Inicie a conexão pelo seu cliente MCP."
 
 #: apps/mobile/app/paywall.tsx
-msgid "Start using Rakazo"
-msgstr "Comece a usar o Rakazo"
+msgid "Start using Alexandria"
+msgstr "Comece a usar o Alexandria"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -14742,8 +14738,8 @@ msgstr "Suporte por $25 / mês"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Support Rakazo"
-msgstr "Apoiar o Rakazo"
+msgid "Support Alexandria"
+msgstr "Apoiar o Alexandria"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
@@ -14912,12 +14908,12 @@ msgid "Test connection"
 msgstr "Testar conexão"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
-msgstr "Obrigado por ser um dos primeiros usuários. Rodar o Rakazo na nuvem tem custos reais, então agora ele é pago. Continua grátis se você <0>hospedar por conta própria</0>."
+msgid "Thanks for being an early user. Running Alexandria in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
+msgstr "Obrigado por ser um dos primeiros usuários. Rodar o Alexandria na nuvem tem custos reais, então agora ele é pago. Continua grátis se você <0>hospedar por conta própria</0>."
 
 #: apps/mobile/app/paywall.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
-msgstr "Obrigado por ser um dos primeiros usuários. Rodar o Rakazo na nuvem tem custos reais, então agora ele é pago. Continua grátis se você hospedar por conta própria."
+msgid "Thanks for being an early user. Running Alexandria in the cloud has real costs, so it's now paid. It's still free if you self-host."
+msgstr "Obrigado por ser um dos primeiros usuários. Rodar o Alexandria na nuvem tem custos reais, então agora ele é pago. Continua grátis se você hospedar por conta própria."
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
@@ -14925,16 +14921,16 @@ msgid "That address isn't available"
 msgstr "Esse endereço não está disponível"
 
 #: apps/mobile/app/pair.tsx
-msgid "That doesn’t look like a Rakazo pairing link."
-msgstr "Este não parece ser um link de vinculação do Rakazo."
+msgid "That doesn’t look like an Alexandria pairing link."
+msgstr "Este não parece ser um link de vinculação do Alexandria."
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That doesn’t look like a URL"
 msgstr "Isso não parece uma URL"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "That isn't a bot export from Rakazo."
-msgstr "Isso não é uma exportação de bot do Rakazo."
+msgid "That isn't a bot export from Alexandria."
+msgstr "Isso não é uma exportação de bot do Alexandria."
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 msgid "That isn't a Grok Bot export. Choose the .zip or paste the Bot's whole reply."
@@ -14945,8 +14941,8 @@ msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
 msgstr "Isso não é uma exportação do Grok Bot. Cole a resposta completa do Bot."
 
 #: apps/mobile/lib/api/endpoint.ts
-msgid "That URL did not look like a Rakazo server"
-msgstr "Essa URL não parece ser de um servidor Rakazo"
+msgid "That URL did not look like an Alexandria server"
+msgstr "Essa URL não parece ser de um servidor Alexandria"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -15126,8 +15122,8 @@ msgstr "O token de login expirou ou foi revogado. Conecte esse provedor de model
 
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
-msgid "The transcript will be removed from Rakazo."
-msgstr "A transcrição será removida do Rakazo."
+msgid "The transcript will be removed from Alexandria."
+msgstr "A transcrição será removida do Alexandria."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -15320,8 +15316,8 @@ msgstr "Este e-mail já tem uma conta. Entre como você fez antes e depois vincu
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "Esta exportação é mais recente do que o Rakazo consegue ler. Atualize o Rakazo e tente novamente."
+msgid "This export is newer than Alexandria can read. Update Alexandria and try again."
+msgstr "Esta exportação é mais recente do que o Alexandria consegue ler. Atualize o Alexandria e tente novamente."
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -15530,8 +15526,8 @@ msgid "This server did not request browser authorization."
 msgstr "Este servidor não solicitou autorização do navegador."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
-msgid "This server has no events Rakazo can watch"
-msgstr "Este servidor não tem eventos que o Rakazo possa monitorar"
+msgid "This server has no events Alexandria can watch"
+msgstr "Este servidor não tem eventos que o Alexandria possa monitorar"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -15562,8 +15558,8 @@ msgstr "Este Espaço tem o próprio cofre. Os bots dele salvam e usam itens lá,
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "Este login de assinatura ainda não está disponível no Rakazo. Use uma credencial de implantação ou escolha outro provedor."
+msgid "This subscription sign-in is not available in Alexandria yet. Use a deployment credential or choose another provider."
+msgstr "Este login de assinatura ainda não está disponível no Alexandria. Use uma credencial de implantação ou escolha outro provedor."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -16119,8 +16115,8 @@ msgid "Update progress"
 msgstr "Progresso da atualização"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
-msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "Atualize o Rakazo para conectar sua agenda pelo app para desktop."
+msgid "Update Alexandria to connect your calendar from the desktop app."
+msgstr "Atualize o Alexandria para conectar sua agenda pelo app para desktop."
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts
@@ -16317,8 +16313,8 @@ msgstr "Use a Entrada protegida para senhas."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Use Rakazo credits"
-msgstr "Usar créditos do Rakazo"
+msgid "Use Alexandria credits"
+msgstr "Usar créditos do Alexandria"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
@@ -16657,8 +16653,8 @@ msgstr "Que bom ter você de volta"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
-msgid "Welcome to Rakazo"
-msgstr "Boas-vindas ao Rakazo"
+msgid "Welcome to Alexandria"
+msgstr "Boas-vindas ao Alexandria"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
@@ -16670,8 +16666,8 @@ msgstr "O que este espaço pode usar?"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
-msgid "What do you most want Rakazo to help with?"
-msgstr "Com o que você mais quer que o Rakazo ajude?"
+msgid "What do you most want Alexandria to help with?"
+msgstr "Com o que você mais quer que o Alexandria ajude?"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "What do you want me on first?"
@@ -17176,3 +17172,196 @@ msgstr "Retenção zero de dados"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "CEP ou código postal"
+
+#: apps/mobile/app/paywall.tsx
+msgid "A subscription is required to use Rakazo."
+msgstr "É necessária uma assinatura para usar o Rakazo."
+
+#: apps/web/src/pages/onboarding/use-onboarding-model.ts
+msgid "AI included with Rakazo"
+msgstr "IA incluída com o Rakazo"
+
+#: apps/web/src/lib/calls/dictation.ts
+msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
+msgstr "Permita que o Rakazo use o Reconhecimento de Fala e o microfone nos Ajustes do Sistema."
+
+#: apps/web/src/components/billing/CreditChoice.tsx
+#: apps/web/src/components/billing/SubscriptionGate.tsx
+msgid "Choose how to use Rakazo"
+msgstr "Escolha como usar o Rakazo"
+
+#: apps/mobile/lib/api/client-update.ts
+msgid "Choose where you installed Rakazo."
+msgstr "Escolha onde você instalou o Rakazo."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
+msgstr "Conecte sua própria chave de API em Modelos ou escolha créditos Rakazo em Faturamento."
+
+#: apps/web/src/pages/shell/composer/github-star-prompt.tsx
+msgid "Enjoying Rakazo?"
+msgstr "Está gostando do Rakazo?"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "How will you use Rakazo?"
+msgstr "Como você vai usar o Rakazo?"
+
+#: apps/mobile/app/pair.tsx
+msgid "In the Rakazo desktop app, open Settings → Computers → Phone access to scan the QR code or paste a pairing link below."
+msgstr "No app para desktop do Rakazo, abra Configurações → Computadores → Acesso dos telefones para escanear o código QR ou cole um link de vinculação abaixo."
+
+#: apps/mobile/app/(settings)/model-connection.tsx
+msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
+msgstr "No navegador, entre e cole este código quando solicitado. Depois, volte ao Rakazo."
+
+#: apps/web/src/pages/shell/bots/import-status.ts
+msgid "Not in Rakazo's catalog"
+msgstr "Fora do catálogo do Rakazo"
+
+#: apps/web/src/pages/plugins/source-form.tsx
+msgid "Not reviewed by Rakazo. Only add it if you trust this address."
+msgstr "Não revisado pelo Rakazo. Adicione apenas se você confiar neste endereço."
+
+#: apps/mobile/app/(settings)/skills.tsx
+#: apps/web/src/components/integrations/skills-dialog.tsx
+msgid "Not reviewed by Rakazo. Review the source before adding."
+msgstr "Não revisado pelo Rakazo. Revise o código-fonte antes de adicionar."
+
+#: apps/mobile/app/(settings)/agent-import.tsx
+#: apps/web/src/pages/shell/bots/agent-import-plan.tsx
+#: apps/web/src/pages/shell/bots/import-status.ts
+msgid "Not supported in Rakazo"
+msgstr "Não compatível com o Rakazo"
+
+#: apps/web/src/pages/shell/bots/agent-import-plan.tsx
+msgid "Not used by Rakazo"
+msgstr "Não usado pelo Rakazo"
+
+#: apps/mobile/app/pair.tsx
+msgid "Only for Rakazo running locally on your computer. If you use a server, enter its address on the previous screen instead."
+msgstr "Somente para o Rakazo executado localmente no seu computador. Se você usa um servidor, informe o endereço dele na tela anterior."
+
+#: apps/web/src/components/pages/PublicPageShell.tsx
+#: apps/web/src/pages/auth/Invite.tsx
+#: apps/web/src/pages/auth/JoinOrganization.tsx
+#: apps/web/src/pages/auth/Redeem.tsx
+#: apps/web/src/pages/SharedPage.tsx
+msgid "Open Rakazo"
+msgstr "Abrir o Rakazo"
+
+#: apps/mobile/app/(settings)/ai-data-sharing.tsx
+#: apps/mobile/app/(settings)/general.tsx
+#: apps/mobile/app/bot-settings.tsx
+#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/shell/bots/agent-import.tsx
+#: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
+msgid "Rakazo"
+msgstr "Rakazo"
+
+#: apps/mobile/app/(settings)/billing.tsx
+msgid "Rakazo credits"
+msgstr "Créditos do Rakazo"
+
+#: apps/mobile/lib/billing/self-hosted-support.ts
+msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
+msgstr "Auto-hospedar o Rakazo é gratuito. Se quiser apoiá-lo, os assinantes podem enviar um e-mail para support@rakazo.com para obter ajuda."
+
+#: apps/web/src/components/models/ProviderSettingsForm.tsx
+msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
+msgstr "rakazo-shared e IDs que começam com bot- são reservados para o Rakazo."
+
+#: apps/mobile/app/(settings)/account.tsx
+msgid "Rate Rakazo"
+msgstr "Avaliar o Rakazo"
+
+#: apps/web/src/components/models/ProviderSettingsForm.tsx
+msgid "Recall from this peer; save to Rakazo’s own peers."
+msgstr "Consultar este peer; salvar nos próprios peers do Rakazo."
+
+#: apps/web/src/pages/integrations/ConnectionCallback.tsx
+#: apps/web/src/pages/integrations/McpOAuthCallback.tsx
+msgid "Return to Rakazo"
+msgstr "Retorno a Rakazo"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Set up Rakazo"
+msgstr "Configurar o Rakazo"
+
+#: apps/mobile/app/sign-in.tsx
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Sign in to Rakazo"
+msgstr "Entrar no Rakazo"
+
+#: apps/mobile/app/sign-in.tsx
+msgid "Sign up for Rakazo"
+msgstr "Cadastre-se no Rakazo"
+
+#: apps/mobile/app/paywall.tsx
+msgid "Start using Rakazo"
+msgstr "Comece a usar o Rakazo"
+
+#: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/lib/billing/self-hosted-support.ts
+msgid "Support Rakazo"
+msgstr "Apoiar o Rakazo"
+
+#: apps/web/src/components/billing/CreditChoice.tsx
+msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
+msgstr "Obrigado por ser um dos primeiros usuários. Rodar o Rakazo na nuvem tem custos reais, então agora ele é pago. Continua grátis se você <0>hospedar por conta própria</0>."
+
+#: apps/mobile/app/paywall.tsx
+msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
+msgstr "Obrigado por ser um dos primeiros usuários. Rodar o Rakazo na nuvem tem custos reais, então agora ele é pago. Continua grátis se você hospedar por conta própria."
+
+#: apps/mobile/app/pair.tsx
+msgid "That doesn’t look like a Rakazo pairing link."
+msgstr "Este não parece ser um link de vinculação do Rakazo."
+
+#: apps/web/src/lib/bots/agent-import-errors.ts
+msgid "That isn't a bot export from Rakazo."
+msgstr "Isso não é uma exportação de bot do Rakazo."
+
+#: apps/mobile/lib/api/endpoint.ts
+msgid "That URL did not look like a Rakazo server"
+msgstr "Essa URL não parece ser de um servidor Rakazo"
+
+#: apps/mobile/app/meeting-transcript.tsx
+#: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
+msgid "The transcript will be removed from Rakazo."
+msgstr "A transcrição será removida do Rakazo."
+
+#: apps/mobile/lib/bots/grok-bot-import.ts
+#: apps/web/src/lib/bots/agent-import-errors.ts
+msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
+msgstr "Esta exportação é mais recente do que o Rakazo consegue ler. Atualize o Rakazo e tente novamente."
+
+#: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
+msgid "This server has no events Rakazo can watch"
+msgstr "Este servidor não tem eventos que o Rakazo possa monitorar"
+
+#: apps/mobile/app/(settings)/model-connection.tsx
+#: apps/web/src/pages/model-settings/connection-controls.tsx
+msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
+msgstr "Este login de assinatura ainda não está disponível no Rakazo. Use uma credencial de implantação ou escolha outro provedor."
+
+#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
+msgid "Update Rakazo to connect your calendar from the desktop app."
+msgstr "Atualize o Rakazo para conectar sua agenda pelo app para desktop."
+
+#: apps/mobile/app/(settings)/billing.tsx
+#: apps/web/src/components/billing/ModelCredits.tsx
+msgid "Use Rakazo credits"
+msgstr "Usar créditos do Rakazo"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/mobile/app/sign-in.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "Welcome to Rakazo"
+msgstr "Boas-vindas ao Rakazo"
+
+#: apps/mobile/app/(settings)/signup-survey.tsx
+#: apps/web/src/components/account/SignupSurvey.tsx
+msgid "What do you most want Rakazo to help with?"
+msgstr "Com o que você mais quer que o Rakazo ajude?"
