@@ -307,6 +307,18 @@ export const taskTools: ToolHandlers = {
   async skill_read(ctx, call) {
     const { deps, run } = ctx;
     const { args } = call;
+    const builtinOnly =
+      ctx.source.messagingChannelRun ||
+      Boolean(
+        await deps.prisma.steeringMessage?.findFirst({
+          where: {
+            runId: ctx.runId,
+            claimedAt: { not: null },
+            message: { blocks: { array_contains: [{ kind: "channel_message" }] } },
+          },
+          select: { id: true },
+        }),
+      );
     return skillReadFromTool(
       deps.prisma,
       {
@@ -317,6 +329,7 @@ export const taskTools: ToolHandlers = {
         name: args.name ? String(args.name) : undefined,
         skillId: args.skillId ? String(args.skillId) : undefined,
         file: args.file ? String(args.file) : undefined,
+        builtinOnly,
       },
     );
   },

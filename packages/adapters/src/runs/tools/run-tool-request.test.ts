@@ -161,7 +161,6 @@ describe("private task tools after shared-channel messages", () => {
     "schedule_list",
     "schedule_update",
     "schedule_cancel",
-    "skill_read",
     "skill_create",
     "skill_update",
     "skill_delete",
@@ -183,6 +182,29 @@ describe("private task tools after shared-channel messages", () => {
         error: "This tool is unavailable after a shared-channel message.",
       });
     }
+  });
+
+  it("allows skill_read in shared-channel runs so built-in skills remain readable", async () => {
+    const ctx = {
+      deps: {
+        prisma: { steeringMessage: { findFirst: vi.fn(async () => ({ id: "claimed" })) } },
+      },
+      run: { trigger: "messaging" },
+      bot: {},
+      thread: { id: "thread-1", groupId: null },
+      state: {},
+      runId: "run-1",
+      source: { messagingChannelRun: true },
+    };
+    const prepared = await prepareToolRequest(
+      ctx as never,
+      {
+        name: "skill_read",
+        args: { name: "define-the-question" },
+        executionId: "call-1",
+      } as unknown as ToolRequest,
+    );
+    expect(prepared).toBeUndefined();
   });
 
   it.each(["user", "bot_message", "webhook"])(

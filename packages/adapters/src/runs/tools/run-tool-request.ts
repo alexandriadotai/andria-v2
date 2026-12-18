@@ -58,7 +58,7 @@ import { attachFileWithScreenshot } from "../../tools/builtin-computer.tool-defi
 import { isFleetApprovalTool, prepareFleetRequest, resolveBot } from "../../tools/fleet-tools.js";
 import { assertConnectorToolArgs, CATALOG_EXECUTE } from "../../tools/lazy-tool-catalog.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
-import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
+import { SKILL_WRITE_TOOL_NAMES } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   isRunTainted,
@@ -468,7 +468,9 @@ export async function prepareToolRequest(
     }
   }
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) || SKILL_TOOL_NAMES.has(name) || name === "remove_mcp_server") &&
+    (SCHEDULE_TOOL_NAMES.has(name) ||
+      SKILL_WRITE_TOOL_NAMES.has(name) ||
+      name === "remove_mcp_server") &&
     (ctx.source.messagingChannelRun ||
       (await deps.prisma.steeringMessage.findFirst({
         where: {

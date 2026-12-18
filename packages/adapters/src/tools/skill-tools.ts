@@ -22,12 +22,7 @@ import {
 } from "@rakazo/db";
 import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.prompt.js";
 
-export const SKILL_TOOL_NAMES = new Set([
-  "skill_read",
-  "skill_create",
-  "skill_update",
-  "skill_delete",
-]);
+export const SKILL_WRITE_TOOL_NAMES = new Set(["skill_create", "skill_update", "skill_delete"]);
 
 /** Match CreateAgentSkillInput / UpdateAgentSkillInput / parseSkillMd bounds. */
 const MAX_SKILL_CONTENT_CHARS = 100_000;
@@ -292,8 +287,20 @@ export function skillFiles(value: unknown): Record<string, string> {
 export async function skillReadFromTool(
   prisma: PrismaClient,
   owner: SkillOwner,
-  input: { name?: string; skillId?: string; file?: string },
+  input: { name?: string; skillId?: string; file?: string; builtinOnly?: boolean },
 ): Promise<Record<string, unknown>> {
+  if (input.builtinOnly) {
+    const skill = matchSkill(builtinAgentSkillRecords(), input);
+    if (!skill) return { error: "Skill not found." };
+    if (input.file?.trim()) return { error: `No file "${input.file.trim()}" in this skill.` };
+    return {
+      name: skill.name,
+      description: skill.description,
+      source: skill.source,
+      readOnly: skill.readOnly,
+      content: skill.content,
+    };
+  }
   const [keys, hidden] = await Promise.all([
     prisma.agentSkill.findMany({
       ...(await visibleSkillListQuery(prisma, owner)),
