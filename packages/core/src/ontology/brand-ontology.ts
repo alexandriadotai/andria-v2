@@ -102,6 +102,33 @@ export interface CreativeGoldExample {
   expected: string;
 }
 
+interface MetricDefinitionEntry {
+  id: string;
+  topic: string;
+  canonicalName: string;
+  aliases: string[];
+  source: string;
+  formula: string;
+  distinctFrom?: string[];
+  notes?: string;
+}
+
+interface CacDefinitionConfig {
+  mediaOnlyFormula: string;
+  fullyLoadedFormula: string;
+  fixedOverheadAllocation?: string;
+  attributionBasis?: string;
+  cuts?: string[];
+}
+
+interface BusinessLineMapping {
+  businessLine: string;
+  products: string[];
+  aliases?: string[];
+  keepSeparateFrom?: string[];
+  notes?: string;
+}
+
 export interface MultiConnectorBrandOntology {
   creativeGold?: CreativeGoldExample[];
   version: 1;
@@ -116,8 +143,141 @@ export interface MultiConnectorBrandOntology {
   brandHandles?: string[];
   /** Brand-wide closed delivery identity taxonomy (Brand Handle vs Partnership / Creator). */
   canonicalDeliveryIdentities?: readonly ("Brand Handle" | "Partnership / Creator")[];
+  /** Governed metric definitions (e.g. Google Ads impression share, attribution, lead stages). */
+  metricDefinitions?: Record<string, MetricDefinitionEntry>;
+  /** Governed CAC definitions (media-only vs fully loaded, overhead allocation, attribution basis). */
+  cacDefinitions?: CacDefinitionConfig;
+  /** Governed product-to-business-line mapping and separation rules. */
+  businessLineMappings?: Record<string, BusinessLineMapping>;
   /** Latest discovery proposal received from each connected System of Record (discovery metadata only). */
   proposals: Record<string, OntologyProposal>;
+}
+
+/**
+ * Standard Google Ads API Search impression share metric definitions.
+ * Kept distinct so eligible-auction share is never confused with received-impression position share.
+ */
+export function createDefaultGoogleAdsImpressionShareDefinitions(): Record<
+  string,
+  MetricDefinitionEntry
+> {
+  return {
+    search_impression_share: {
+      id: "ONT-GADS-IS-01",
+      topic: "impression_share",
+      canonicalName: "search_impression_share",
+      aliases: ["search IS", "impression share", "overall impression share"],
+      source: "google_ads",
+      formula: "received Search impressions / estimated eligible Search impressions (any position)",
+      distinctFrom: ["search_absolute_top_impression_share", "absolute_top_impression_percentage"],
+    },
+    search_absolute_top_impression_share: {
+      id: "ONT-GADS-IS-02",
+      topic: "impression_share",
+      canonicalName: "search_absolute_top_impression_share",
+      aliases: [
+        "abs impr share",
+        "abs top IS",
+        "absolute top impression share",
+        "search abs top IS",
+      ],
+      source: "google_ads",
+      formula:
+        "received Search impressions in the very first position above organic results / estimated eligible Search top impressions",
+      distinctFrom: ["search_impression_share", "absolute_top_impression_percentage"],
+      notes: "Measures eligible auctions won in position #1, not share of received impressions.",
+    },
+    absolute_top_impression_percentage: {
+      id: "ONT-GADS-IS-03",
+      topic: "impression_share",
+      canonicalName: "absolute_top_impression_percentage",
+      aliases: ["impr. (abs. top) %", "abs top %", "absolute top impression percentage"],
+      source: "google_ads",
+      formula: "impressions in the very first position / total received impressions",
+      distinctFrom: ["search_absolute_top_impression_share"],
+      notes: "Denominator is received impressions, not eligible auctions.",
+    },
+    search_budget_lost_impression_share: {
+      id: "ONT-GADS-IS-04",
+      topic: "impression_share",
+      canonicalName: "search_budget_lost_impression_share",
+      aliases: ["lost IS (budget)", "budget lost impression share", "search lost IS budget"],
+      source: "google_ads",
+      formula:
+        "eligible Search auctions lost due to insufficient daily budget / eligible Search impressions",
+      distinctFrom: ["search_rank_lost_impression_share"],
+    },
+    search_rank_lost_impression_share: {
+      id: "ONT-GADS-IS-05",
+      topic: "impression_share",
+      canonicalName: "search_rank_lost_impression_share",
+      aliases: ["lost IS (rank)", "rank lost impression share", "search lost IS rank"],
+      source: "google_ads",
+      formula:
+        "eligible Search auctions lost due to low Ad Rank (bid and Quality Score) / eligible Search impressions",
+      distinctFrom: ["search_budget_lost_impression_share"],
+    },
+    search_budget_lost_absolute_top_impression_share: {
+      id: "ONT-GADS-IS-06",
+      topic: "impression_share",
+      canonicalName: "search_budget_lost_absolute_top_impression_share",
+      aliases: ["lost abs top IS (budget)", "budget lost abs top impression share"],
+      source: "google_ads",
+      formula:
+        "eligible Search absolute top auctions lost due to insufficient daily budget / eligible Search top impressions",
+      distinctFrom: ["search_rank_lost_absolute_top_impression_share"],
+    },
+    search_rank_lost_absolute_top_impression_share: {
+      id: "ONT-GADS-IS-07",
+      topic: "impression_share",
+      canonicalName: "search_rank_lost_absolute_top_impression_share",
+      aliases: ["lost abs top IS (rank)", "rank lost abs top impression share"],
+      source: "google_ads",
+      formula:
+        "eligible Search absolute top auctions lost due to low Ad Rank / eligible Search top impressions",
+      distinctFrom: ["search_budget_lost_absolute_top_impression_share"],
+    },
+  };
+}
+
+export function resolveMetricDefinition(
+  ontology: MultiConnectorBrandOntology,
+  term: string,
+): MetricDefinitionEntry | null {
+  const norm = term.trim().toLowerCase();
+  if (!norm) return null;
+  const defs = {
+    ...createDefaultGoogleAdsImpressionShareDefinitions(),
+    ...(ontology.metricDefinitions ?? {}),
+  };
+  for (const entry of Object.values(defs)) {
+    if (
+      entry.canonicalName.toLowerCase() === norm ||
+      entry.id.toLowerCase() === norm ||
+      entry.aliases.some((alias) => alias.toLowerCase() === norm)
+    ) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+export function resolveBusinessLine(
+  ontology: MultiConnectorBrandOntology,
+  term: string,
+): BusinessLineMapping | null {
+  const norm = term.trim().toLowerCase();
+  if (!norm || !ontology.businessLineMappings) return null;
+  for (const mapping of Object.values(ontology.businessLineMappings)) {
+    if (
+      mapping.businessLine.toLowerCase() === norm ||
+      mapping.products.some((p) => p.toLowerCase() === norm) ||
+      (mapping.aliases ?? []).some((a) => a.toLowerCase() === norm)
+    ) {
+      return mapping;
+    }
+  }
+  return null;
 }
 
 const CATCH_ALL_ACTIONS = new Set([

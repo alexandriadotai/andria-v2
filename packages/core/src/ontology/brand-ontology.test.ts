@@ -3,10 +3,13 @@ import { enrichCreativeAsset } from "../enrichment/creative-enrichment.js";
 import type { MultiConnectorBrandOntology } from "./brand-ontology.js";
 import {
   computeOntologyMetricSignature,
+  createDefaultGoogleAdsImpressionShareDefinitions,
   createEmptyBrandOntology,
   evaluateBrandOntology,
   reconcileBrandOntology,
+  resolveBusinessLine,
   resolveGovernedActionValue,
+  resolveMetricDefinition,
   setGovernedMetricDefinition,
 } from "./brand-ontology.js";
 
@@ -319,5 +322,66 @@ describe("Multi-connector BrandOntology, strict attribution, & Eval-O", () => {
     );
     expect(llmPartnership.deliveryIdentity).toBe("Partnership / Creator");
     expect(llmPartnership.deliveryIdentityProvenance).toBe("multimodal_llm");
+  });
+
+  it("defines Google Ads impression share fields distinctly and resolves CAC and business-line mappings", () => {
+    const defaults = createDefaultGoogleAdsImpressionShareDefinitions();
+    expect(Object.keys(defaults)).toEqual([
+      "search_impression_share",
+      "search_absolute_top_impression_share",
+      "absolute_top_impression_percentage",
+      "search_budget_lost_impression_share",
+      "search_rank_lost_impression_share",
+      "search_budget_lost_absolute_top_impression_share",
+      "search_rank_lost_absolute_top_impression_share",
+    ]);
+
+    const ontology: MultiConnectorBrandOntology = {
+      ...createEmptyBrandOntology("space-brand-2", "2026-12-18T00:00:00.000Z"),
+      cacDefinitions: {
+        mediaOnlyFormula: "paid media spend / verified new-customer orders",
+        fullyLoadedFormula:
+          "(paid media spend + creator fees + allocated marketing overhead) / verified new-customer orders",
+        attributionBasis: "verified checkout purchases (separate from platform-attributed counts)",
+      },
+      businessLineMappings: {
+        core: {
+          businessLine: "Core",
+          products: ["Starter Kit", "Annual Membership"],
+          aliases: ["flagship"],
+          keepSeparateFrom: ["Labs"],
+        },
+        labs: {
+          businessLine: "Labs",
+          products: ["Blood Panel"],
+          keepSeparateFrom: ["Core"],
+        },
+      },
+    };
+
+    const absTopIs = resolveMetricDefinition(ontology, "abs impr share");
+    expect(absTopIs?.canonicalName).toBe("search_absolute_top_impression_share");
+    expect(absTopIs?.distinctFrom).toContain("search_impression_share");
+    expect(absTopIs?.distinctFrom).toContain("absolute_top_impression_percentage");
+
+    const absTopPct = resolveMetricDefinition(ontology, "impr. (abs. top) %");
+    expect(absTopPct?.canonicalName).toBe("absolute_top_impression_percentage");
+
+    expect(resolveMetricDefinition(ontology, "lost IS (budget)")?.canonicalName).toBe(
+      "search_budget_lost_impression_share",
+    );
+    expect(resolveMetricDefinition(ontology, "lost IS (rank)")?.canonicalName).toBe(
+      "search_rank_lost_impression_share",
+    );
+    expect(resolveMetricDefinition(ontology, "lost abs top IS (budget)")?.canonicalName).toBe(
+      "search_budget_lost_absolute_top_impression_share",
+    );
+    expect(resolveMetricDefinition(ontology, "lost abs top IS (rank)")?.canonicalName).toBe(
+      "search_rank_lost_absolute_top_impression_share",
+    );
+
+    expect(resolveBusinessLine(ontology, "Annual Membership")?.businessLine).toBe("Core");
+    expect(resolveBusinessLine(ontology, "flagship")?.keepSeparateFrom).toEqual(["Labs"]);
+    expect(resolveBusinessLine(ontology, "unknown")).toBeNull();
   });
 });
