@@ -61,8 +61,11 @@ export function extractActionButtonsSpec(text: string): SlackActionButtonsSpec |
   return null;
 }
 
+const ROUTINE_REQUEST_RE =
+  /\b(routine|recurring|every (?:day|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning)|schedule|weekly|daily|monthly|remind)\b/i;
+
 function defaultRoutinePromptFromQuestion(question?: string): string | null {
-  if (!question) return null;
+  if (!question || !ROUTINE_REQUEST_RE.test(question)) return null;
   const cleaned = question
     .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/g, " ")
     .replace(/^\s*[-:–—]\s*/, "")

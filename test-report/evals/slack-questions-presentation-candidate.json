@@ -1,0 +1,123 @@
+[
+  {
+    "caseId": "SQ-D0",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into the abs impr share for diagnostics and where are we potentially losing share in google atm, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-D0:mention",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into the abs impr share for diagnostics and where are we potentially losing share in google atm, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-A2",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into How is CAC calculated — fully loaded and not fully loaded, blended and by channel, and by product (diagnostics, GLP-1, peptides) by channel, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-B4",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into based on our account and looking at ones like Function Health, Rythm, Neko & others — what are the biggest opportunity personas we have to tap into, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-D1",
+    "checkId": "D-ACK",
+    "pass": true,
+    "actual": "Looking into Why sense why you think diagnostics just totally stalled, using the default window. This usually takes 15–30 seconds.",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N4",
+    "checkId": "D-FOOT",
+    "pass": true,
+    "actual": "Source: Google Ads · last 30 days",
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N6",
+    "checkId": "D-BTN",
+    "pass": true,
+    "actual": [],
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N6:control",
+    "checkId": "D-BTN",
+    "pass": true,
+    "actual": [
+      "Make this a routine"
+    ],
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N7:repeat",
+    "checkId": "D-CHART",
+    "pass": true,
+    "actual": null,
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N7:rounding",
+    "checkId": "D-CHART",
+    "pass": true,
+    "actual": null,
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-N7:highlight",
+    "checkId": "D-CHART",
+    "pass": true,
+    "actual": null,
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-D0",
+    "checkId": "D-STATUS",
+    "pass": true,
+    "actual": {
+      "status": "is thinking...",
+      "loadingMessages": [
+        "Reviewing your question...",
+        "Checking connected sources...",
+        "Drafting response..."
+      ]
+    },
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-A6",
+    "checkId": "D-STATUS",
+    "pass": true,
+    "actual": {
+      "status": "is analyzing ad performance...",
+      "loadingMessages": [
+        "Pulling ad performance data...",
+        "Comparing spend and efficiency...",
+        "Synthesizing recommendations..."
+      ]
+    },
+    "reasons": []
+  },
+  {
+    "caseId": "SQ-D5",
+    "checkId": "D-STATUS",
+    "pass": true,
+    "actual": {
+      "status": "is analyzing ad performance...",
+      "loadingMessages": [
+        "Pulling ad performance data...",
+        "Comparing spend and efficiency...",
+        "Synthesizing recommendations..."
+      ]
+    },
+    "reasons": []
+  }
+]

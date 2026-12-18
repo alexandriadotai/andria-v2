@@ -63,6 +63,12 @@ export async function buildVerifiedXlsxWorkbook(
       from: { row: 1, column: 1 },
       to: { row: rows.length + 1, column: keys.length },
     };
+    const hasTotals = spec.sum_columns.length > 0;
+    if (hasTotals && keys[0] && !spec.sum_columns.includes(keys[0])) {
+      const labelCell = sheet.getCell(rows.length + 2, 1);
+      labelCell.value = "Total";
+      labelCell.font = { bold: true };
+    }
     keys.forEach((key, i) => {
       const allBlank =
         rows.length > 0 &&

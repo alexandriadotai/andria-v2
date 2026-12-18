@@ -39,6 +39,7 @@ describe("built-in tool bridge", () => {
       "ask_user",
       "attach_file",
       "connect_app",
+      "define_question",
       "export_workbook",
       "find_tool",
       "list_files",
@@ -84,7 +85,8 @@ describe("built-in tool bridge", () => {
     // create_child_routine offered, schedule_create says a job in a teammate's area goes on that
     // teammate; find_tool's name index lists show_products; a watch can wait for a product page's
     // restock. Excel export accepts rows and query sheets directly on the first turn.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_300);
+    // define_question records metric, ontology rule, scope, grain, window and source before reads.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_600);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "render_plot",

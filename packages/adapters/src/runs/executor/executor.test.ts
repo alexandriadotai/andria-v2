@@ -2359,7 +2359,8 @@ describe("createRunExecutor", () => {
     expect(tools).not.toContain("board_tickets");
     expect(tools.some((tool) => tool.startsWith("ticket_"))).toBe(false);
     expect(tools.some((tool) => tool.startsWith("schedule_"))).toBe(false);
-    expect(tools.some((tool) => tool.startsWith("skill_"))).toBe(false);
+    expect(tools).toContain("skill_read");
+    expect(tools.filter((tool) => tool.startsWith("skill_") && tool !== "skill_read")).toEqual([]);
     expect(tools).toContain("web_fetch");
   });
 
