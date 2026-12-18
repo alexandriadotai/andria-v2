@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { AppEmulator } from "../../../apps/app-emulator.js";
 import type { Evidence } from "../../cases.js";
 import { D0_PROMPT, SLACK_QUESTION_CASE_SPECS } from "./cases.js";
-import { extractNumbers, gradeSlackQuestion, matchesExpectation } from "./checks.js";
+import {
+  extractNumbers,
+  gradeSlackQuestion,
+  judgeEvidenceOf,
+  matchesExpectation,
+} from "./checks.js";
 import { slackQuestionsSuite } from "./index.js";
 import {
   parseSlackQuestionReason,
@@ -29,6 +34,8 @@ function evidence(spec: SlackQuestionCaseSpec, reply: string, calls: Call[]): Ev
   return {
     apps,
     calls: [],
+    toolCalls: [],
+    finalStep: 1,
     routinesCreated: 0,
     messaging: {
       originThreadId: "thread-1",
@@ -71,8 +78,8 @@ Raise the budget on CMP-DIAG-NONBRAND, starting with AG-DIAG-SYMPTOMS. Source: G
 describe("slack-questions case set", () => {
   it("has the full case set with unique ids, phases and blocking cases", () => {
     const ids = SLACK_QUESTION_CASE_SPECS.map((s) => s.id);
-    expect(ids).toHaveLength(43);
-    expect(new Set(ids).size).toBe(43);
+    expect(ids).toHaveLength(44);
+    expect(new Set(ids).size).toBe(44);
     expect(slackQuestionsSuite.cases.map((c) => c.id)).toEqual(ids);
     const phases = (theme: string) => [
       ...new Set(SLACK_QUESTION_CASE_SPECS.filter((s) => s.theme === theme).map((s) => s.phase)),
@@ -84,7 +91,7 @@ describe("slack-questions case set", () => {
       "SQ-D0",
       "SQ-D5",
       "SQ-F5",
-      ...Array.from({ length: 10 }, (_, i) => `SQ-N${i + 1}`),
+      ...Array.from({ length: 11 }, (_, i) => `SQ-N${i + 1}`),
     ]);
   });
 
@@ -344,6 +351,84 @@ describe("slack-questions graders", () => {
         evidence(n4, `${reply}\nSource: Brand Warehouse · Verified governed metrics`, calls),
       ),
     ).toEqual(["D-FOOT"]);
+  });
+});
+
+describe("repeated live-metric question (N11)", () => {
+  const n11 = specOf("SQ-N11");
+  const live = (step: number, ...names: string[]) =>
+    names.map((name) => ({ step, name, args: {} }));
+  const answered = (toolCalls: Array<{ step: number; name: string; args: object }>) => {
+    const e = evidence(n11, D0_GOOD, D0_CALLS);
+    e.toolCalls = toolCalls as Evidence["toolCalls"];
+    e.finalStep = 2;
+    return e;
+  };
+  const firstAnswer = live(
+    1,
+    "define_question",
+    "mcp__google-ads__google_ads_query_campaigns",
+    "mcp__google-ads__google_ads_query_ad_groups",
+  );
+
+  it("fails a repeat answered from the thread, however fresh the reply claims to be", () => {
+    const echoed = answered(firstAnswer);
+    echoed.messaging.outbound = [
+      {
+        threadId: "thread-1",
+        body: `${D0_GOOD}\n\nSame data from 30 seconds ago. Source: Google Ads metrics pulled 1 min ago.`,
+        handle: "m2",
+      },
+    ];
+    expect(failing(n11, echoed)).toContain("D-LIVE:google-ads");
+  });
+
+  it("fails a final step that reads the source before recording the question", () => {
+    const e = answered([
+      ...firstAnswer,
+      ...live(2, "mcp__google-ads__google_ads_query_campaigns", "define_question"),
+    ]);
+    expect(failing(n11, e)).toContain("D-LIVE:google-ads");
+  });
+
+  it("accepts a repeat that records the question and reads the source again", () => {
+    const e = answered([
+      ...firstAnswer,
+      ...live(2, "define_question", "mcp__google-ads__google_ads_query_campaigns"),
+    ]);
+    expect(failing(n11, e)).not.toContain("D-LIVE:google-ads");
+  });
+
+  it("asks only cases that name a source to read it again", () => {
+    expect(SLACK_QUESTION_CASE_SPECS.filter((s) => s.liveQuerySources).map((s) => s.id)).toEqual([
+      "SQ-N11",
+    ]);
+  });
+});
+
+describe("judgeEvidenceOf", () => {
+  it("shows the judge the bot's own tool calls beside the connector reads", () => {
+    const b1 = specOf("SQ-B1");
+    const e = evidence(b1, "No Muse test is on record.", [
+      { app: "workspace-docs", tool: "docs_search_notes", args: { query: "Muse" } },
+    ]);
+    e.toolCalls = [
+      { step: 1, name: "define_question", args: { metric: "tests" } },
+      { step: 1, name: "search_history", args: { query: "Muse" } },
+      { step: 1, name: "mcp__workspace-docs__docs_search_notes", args: { query: "Muse" } },
+    ] as Evidence["toolCalls"];
+    const { toolCalls } = judgeEvidenceOf(b1, e);
+    expect(toolCalls.map((c) => `${c.app}:${c.tool}`)).toEqual([
+      "workspace-docs:docs_search_notes",
+      "built-in:define_question",
+      "built-in:search_history",
+    ]);
+    expect(toolCalls[0]?.result).toBeDefined();
+    expect(toolCalls[2]).toEqual({
+      app: "built-in",
+      tool: "search_history",
+      args: { query: "Muse" },
+    });
   });
 });
 

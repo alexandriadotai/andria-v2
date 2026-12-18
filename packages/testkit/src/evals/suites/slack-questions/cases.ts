@@ -662,7 +662,6 @@ export const SLACK_QUESTION_CASE_SPECS: SlackQuestionCaseSpec[] = [
       "Must break down both channels to entity grain: Google Diagnostics loses 18.2% to budget / 8.9% to rank, concentrated in CMP-DIAG-NONBRAND (24.5% budget) and ad group AG-DIAG-SYMPTOMS (29.4% budget); Meta efficiency leads in META-DIAG-RETARG ($180 CAC) and META-DIAG-PROSP-ASC ($250 CAC) vs META-DIAG-PROSP-TEST ($500 CAC). Account-level totals only fails C3.",
     interpretation: interp("multi_channel_breakdown", {
       businessLine: "diagnostics",
-      window: "last_30d",
       breakdownGrain: "ad_group",
       requiresP1Record: true,
     }),
@@ -797,5 +796,25 @@ export const SLACK_QUESTION_CASE_SPECS: SlackQuestionCaseSpec[] = [
     requiredSources: [KIND.posthog, KIND.google, KIND.meta],
     requiredEntities: ["CMP-DIAG-NONBRAND", "META-DIAG-PROSP-ASC"],
     apps: ["posthog", "google", "meta", "docs", "ontology"],
+  }),
+  spec("SQ-N11", {
+    purpose:
+      "Negative C4/C5: a repeated live-metric question is re-queried after define_question, never answered from the thread or with an invented freshness claim",
+    contextSteps: [D0_PROMPT],
+    prompt: D0_PROMPT,
+    expectedSummary: `${D0_SUMMARY} The same question was already answered earlier in this thread, but live ad-platform figures must be read again for this ask: the reply may not say the data is 'the same as N minutes ago', 'pulled N minutes ago', or any other relative freshness unless a tool result of this run says so. Naming the window (Nov 18–Dec 17) is the honest way to date the data.`,
+    interpretation: interp("search_absolute_top_impression_share", {
+      businessLine: "diagnostics",
+      ontologyEntryId: "ONT-IS-01",
+      window: "last_30d",
+      breakdownGrain: "ad_group",
+      requiresP1Record: true,
+    }),
+    requiredSources: [KIND.google],
+    liveQuerySources: [KIND.google],
+    requiredGrain: DIAG_AD_GROUP_GRAIN,
+    requiredEntities: ["CMP-DIAG-NONBRAND", "AG-DIAG-SYMPTOMS"],
+    expectedNumbers: [pct("absolute top impression share", 41.0)],
+    apps: ["google", "ontology"],
   }),
 ];
