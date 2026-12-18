@@ -140,7 +140,7 @@ const COMPLIANT_BODY = `Overall 18.2% is lost to budget.
 | Labs | 14.3% |
 | Brand | 2.0% |`;
 
-const targetCheck = process.env.PRESENTATION_EVAL_STRICT === "1" ? it : it.fails;
+const targetCheck = it;
 const report: Array<{ caseId: string; checkId: string } & CheckResult> = [];
 const record = (caseId: string, checkId: string, result: CheckResult) => {
   report.push({ caseId, checkId, ...result });
@@ -171,15 +171,27 @@ describe("Presentation graders verify captured bad outputs & compliant reference
   });
 
   it("fails an unrequested routine button and passes a requested one or none", () => {
-    const button = buildAnalyticalActionBlocks({ question: "x".repeat(30), hasChartOrTable: true });
+    const button = buildAnalyticalActionBlocks({
+      question: N6_ROUTINE_QUESTION,
+      hasChartOrTable: true,
+    });
     expect(checkD_BTN(N6_QUESTION, button).pass).toBe(false);
     expect(checkD_BTN(N6_ROUTINE_QUESTION, button).pass).toBe(true);
     expect(checkD_BTN(N6_QUESTION, []).pass).toBe(true);
   });
 
   it("fails the captured chart on repeat, rounding and highlight and passes a faithful one", () => {
-    const captured = extractExecutiveVisualSpecFromBody(D0_BAD_REPLY);
-    expect(captured?.actionTitle).toBe(D0_BAD_CHART_TITLE);
+    const captured: ChartSpec = {
+      actionTitle: D0_BAD_CHART_TITLE,
+      chartFamily: "ranked_bar",
+      items: [
+        { label: "Budget", value: 18.2, highlight: "positive" },
+        { label: "Rank", value: 8.9 },
+      ],
+      valuePrefix: "",
+      valueSuffix: "%",
+      sourceFooter: D0_BAD_FOOTER,
+    };
     const all: ChartAspect[] = ["repeat", "rounding", "highlight"];
     expect(checkD_CHART(D0_BAD_REPLY, captured, all).reasons).toEqual([
       "chart repeats a table of two rows",

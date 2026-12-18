@@ -159,16 +159,13 @@ export const slackMessaging = defineMessagingPlatform({
           const thinking = buildSlackThinkingStatus(question);
           const messageTs = status && SLACK_MESSAGE_TS_RE.test(status) ? status : threadTs;
           const isFirstAck = markAcked(`${channelId}:${messageTs}`);
-          let reaction: Promise<void> | undefined;
-          const ops: Promise<unknown>[] = [
-            setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages),
-          ];
           if (isFirstAck) {
-            reaction = slack.addReaction(threadId, messageTs, "eyes");
             const ackText = buildSlackQuestionAck(question);
-            if (ackText) {
-              ops.push(
-                bestEffort(
+            const reaction = slack.addReaction(threadId, messageTs, "eyes");
+            // Post the acknowledgement before setting assistant status because Slack clears
+            // thread status whenever the app posts a message into the same thread.
+            const ackPost = ackText
+              ? bestEffort(
                   "Slack delivery",
                   fetch("https://slack.com/api/chat.postMessage", {
                     method: "POST",
@@ -183,11 +180,19 @@ export const slackMessaging = defineMessagingPlatform({
                     }),
                     signal: AbortSignal.timeout(MESSAGING_SEND_TIMEOUT_MS),
                   }),
-                ),
-              );
-            }
+                )
+              : Promise.resolve();
+            const [reactionResult] = await Promise.allSettled([reaction, ackPost]);
+            await setAssistantStatus(
+              channelId,
+              threadTs,
+              thinking.status,
+              thinking.loadingMessages,
+            );
+            if (reactionResult.status === "rejected") throw reactionResult.reason;
+            return;
           }
-          await Promise.all([Promise.allSettled(ops), reaction]);
+          await setAssistantStatus(channelId, threadTs, thinking.status, thinking.loadingMessages);
         },
         postMessage: async (threadId: string, message: Parameters<Adapter["postMessage"]>[1]) => {
           try {

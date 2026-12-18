@@ -2,7 +2,9 @@ import type { ReplyPresentation } from "@rakazo/contracts";
 import type { ExecutiveChartDatum, ExecutiveVisualSpec } from "@rakazo/core";
 import { compileExecutiveChartSvg } from "@rakazo/core";
 
-function parseNumericCell(raw: string): { value: number; prefix: string; suffix: string } | null {
+function parseNumericCell(
+  raw: string,
+): { value: number; prefix: string; suffix: string; display: string } | null {
   const cleaned = raw.replace(/\*\*/g, "").trim();
   const m = cleaned.match(/^(\$?)([-+]?\d[\d,]*(?:\.\d+)?)([KMB%]?)$/i);
   if (!m) return null;
@@ -16,7 +18,40 @@ function parseNumericCell(raw: string): { value: number; prefix: string; suffix:
     value: num,
     prefix: m[1] === "$" ? "$" : "",
     suffix: mult === "%" ? "%" : "",
+    display: cleaned,
   };
+}
+
+const LOSS_OR_COST_METRIC_RE =
+  /\b(lost|loss|cac|cpa|cpc|cpm|cost|churn|drop(?:-?off)?|bounce|refund|waste|error|fail|gap|burn)\b/i;
+
+function isNegativeMetric(text: string): boolean {
+  return LOSS_OR_COST_METRIC_RE.test(text);
+}
+
+function deriveSourceFooterFromBody(body: string): string | undefined {
+  const explicit = body.match(/^\s*\*?\*?Source:?\*?\*?\s*(.+)$/im)?.[1]?.trim();
+  if (explicit) return `Source: ${explicit.replace(/\*+/g, "").slice(0, 120)}`;
+
+  const platforms: string[] = [];
+  for (const [label, pattern] of [
+    ["Google Ads", /\bgoogle\s+ads\b/i],
+    ["Meta Ads", /\bmeta\s+ads\b/i],
+    ["PostHog", /\bposthog\b/i],
+    ["Trybe", /\btrybe\b/i],
+    ["Brand Ontology", /\bbrand\s+ontology\b/i],
+    ["Performance Tracker", /\bperformance\s+tracker\b/i],
+  ] as const) {
+    if (pattern.test(body)) platforms.push(label);
+  }
+  if (platforms.length === 0) return undefined;
+
+  const dateRange = body.match(
+    /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\s*[–—-]\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+)?\d{1,2}|last\s+\d+\s+days|yesterday|MTD)\b/i,
+  )?.[0];
+  return dateRange
+    ? `Source: ${platforms.join(", ")} · ${dateRange}`
+    : `Source: ${platforms.join(", ")}`;
 }
 
 /**
@@ -70,10 +105,12 @@ export function extractExecutiveVisualSpecFromBody(
         const family = spec.type === "line" ? "line" : "ranked_bar";
         // The fixed-size executive SVG crops longer series. Keep the inline chart instead.
         if (chart && labels.length > (family === "line" ? 30 : 7)) return null;
+        const negative = isNegativeMetric(`${spec.title ?? ""} ${spec.subtitle ?? ""}`);
         const items: ExecutiveChartDatum[] = labels.map((label, idx) => ({
           label,
           value: values[idx]!,
-          highlight: idx === 0 && family === "ranked_bar" ? "positive" : undefined,
+          highlight:
+            idx === 0 && family === "ranked_bar" ? (negative ? "negative" : "positive") : undefined,
         }));
         const prefix = spec.unit === "$" ? "$" : "";
         const suffix = spec.unit === "%" ? "%" : "";
@@ -87,7 +124,7 @@ export function extractExecutiveVisualSpecFromBody(
           targetValue:
             spec.targetValue ?? (typeof spec.target === "number" ? spec.target : undefined),
           targetLabel: spec.targetLabel,
-          sourceFooter: "Source: Brand Warehouse · Verified metrics",
+          sourceFooter: deriveSourceFooterFromBody(body),
         };
       }
       return null;
@@ -120,7 +157,8 @@ export function extractExecutiveVisualSpecFromBody(
     const filtered = dataRows.filter(
       (r) => !/^(total|grand total|blended|all)$/i.test(r[0]!.replace(/\(.+\)/g, "").trim()),
     );
-    if (filtered.length < 2) continue;
+    // Two-row tables are clearer as text; avoid repeating them as a redundant bar chart.
+    if (filtered.length < 3) continue;
 
     let metricCol = -1;
     for (const pat of [/spend/i, /revenue/i, /conv/i, /cac/i, /roas/i]) {
@@ -153,36 +191,37 @@ export function extractExecutiveVisualSpecFromBody(
           value: parsed.value,
           prefix: parsed.prefix,
           suffix: parsed.suffix,
+          display: parsed.display,
           annotation: secondary,
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => b.value - a.value);
 
-    if (parsedItems.length < 2) continue;
+    if (parsedItems.length < 3) continue;
     const top = parsedItems[0]!;
     const metricName = headers[metricCol]!;
+    const negative = isNegativeMetric(`${metricName} ${headers[0] ?? ""}`);
+    const formattedTop =
+      top.display ||
+      top.prefix +
+        (Number.isInteger(top.value)
+          ? top.value.toLocaleString("en-US")
+          : top.value.toLocaleString("en-US", { maximumFractionDigits: 2 })) +
+        top.suffix;
     return {
-      actionTitle:
-        top.label +
-        " leads " +
-        metricName +
-        " (" +
-        top.prefix +
-        Math.round(top.value).toLocaleString("en-US") +
-        top.suffix +
-        ")",
+      actionTitle: `${top.label} leads ${metricName} (${formattedTop})`,
       subtitle: headers[0] + " ranked by " + metricName,
       chartFamily: "ranked_bar",
       items: parsedItems.slice(0, 7).map((item, idx) => ({
         label: item.label,
         value: item.value,
         annotation: item.annotation,
-        highlight: idx === 0 ? "positive" : undefined,
+        highlight: idx === 0 ? (negative ? "negative" : "positive") : undefined,
       })),
       valuePrefix: top.prefix,
       valueSuffix: top.suffix,
-      sourceFooter: "Source: Brand Warehouse · Verified governed metrics",
+      sourceFooter: deriveSourceFooterFromBody(body),
     };
   }
   return null;

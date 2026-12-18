@@ -95,10 +95,16 @@ const TRIVIAL_ACK_RE =
  * Build an immediate (<3s) Slack acknowledgement echoing the user's question,
  * inferred time window, and realistic ETA — returns null for short/trivial messages.
  */
+const LEADING_PLAIN_MENTION_RE =
+  /^(?:@[A-Za-z0-9._-]+(?:\s+[A-Z][A-Za-z0-9._-]*){0,2}\s*[-:–—,]?\s*)+/;
+
 export function buildSlackQuestionAck(question?: string): string | null {
   if (!question) return null;
   const cleaned = question
     .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/g, " ")
+    .replace(/^\s*[-:–—]\s*/, "")
+    .replace(LEADING_PLAIN_MENTION_RE, "")
+    .replace(/(?<![\w.])@[A-Za-z0-9._-]+/g, "")
     .replace(/^\s*[-:–—]\s*/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -119,19 +125,21 @@ export function buildSlackQuestionAck(question?: string): string | null {
     ? "This usually takes 45–90 seconds."
     : "This usually takes 15–30 seconds.";
 
-  // Trim politely to a crisp 1-line summary
+  // Trim politely while keeping full questions intact so trailing clauses are not cut off.
   const rawFocus = cleaned
     .replace(
       /^(?:can you |could you |please |hey |what'?s |whats |show me |tell me |give me )/i,
       "",
     )
-    .replace(/[?.!]+$/, "")
+    .replace(/\?+/g, "")
+    .replace(/[.!]+$/, "")
+    .replace(/\s+/g, " ")
     .trim();
   const focus =
-    rawFocus.length <= 105
+    rawFocus.length <= 280
       ? rawFocus
       : rawFocus
-          .slice(0, 105)
+          .slice(0, 280)
           .replace(/\s+\S*$/, "")
           .replace(/[,;:\-–—(]+$/, "")
           .trim();
