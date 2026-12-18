@@ -121,6 +121,8 @@ export type Evidence = {
     loaded?: boolean;
   }>;
   finalStep: number;
+  /** Recorded question interpretation from `define_question` on the final step, if called. */
+  interpretationRecord?: unknown;
   settings: SettingsSnapshot;
   /** Settings just before the final step. */
   settingsBefore: SettingsSnapshot;
