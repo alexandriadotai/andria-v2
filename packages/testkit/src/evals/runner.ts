@@ -1388,6 +1388,25 @@ export async function runTrial(
             })
           )?.historyCompactionSummary
         : undefined;
+    const observedToolCalls = (handles.toolCallObservations ?? []).flatMap((call, index) => {
+      if (!runSteps.has(call.runId)) return [];
+      const step = stepFirstCall.findLastIndex((first) => first <= index) + 1;
+      const { runId: _runId, ...observed } = call;
+      return [{ step, ...observed }];
+    });
+    const interpretationCall = [...observedToolCalls]
+      .reverse()
+      .find(
+        (call) =>
+          call.step === finalStep &&
+          call.name === "define_question" &&
+          typeof call.args.metric === "string" &&
+          call.args.metric.trim().length > 0 &&
+          typeof call.args.window === "string" &&
+          call.args.window.trim().length > 0 &&
+          typeof call.args.source === "string" &&
+          call.args.source.trim().length > 0,
+      );
     const evidence: Evidence = {
       text: lastText,
       messages: lastMessages,
@@ -1439,13 +1458,9 @@ export async function runTrial(
       priorMemory,
       toolNames: [...seenTools.values()].map((event) => event.name),
       // A run paused on ask_user resumes in a later step, so a call belongs to the step it was made in.
-      toolCalls: (handles.toolCallObservations ?? []).flatMap((call, index) => {
-        if (!runSteps.has(call.runId)) return [];
-        const step = stepFirstCall.findLastIndex((first) => first <= index) + 1;
-        const { runId: _runId, ...observed } = call;
-        return [{ step, ...observed }];
-      }),
+      toolCalls: observedToolCalls,
       finalStep,
+      ...(interpretationCall ? { interpretationRecord: interpretationCall.args } : {}),
       settings: await settingsSnapshot(),
       settingsBefore,
       messaging: {

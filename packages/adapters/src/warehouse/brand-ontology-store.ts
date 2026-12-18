@@ -8,6 +8,7 @@ import type {
   SetGovernedMetricInput,
 } from "@rakazo/core";
 import {
+  createDefaultGoogleAdsImpressionShareDefinitions,
   createEmptyBrandOntology,
   normalizeAcquisitionMapping,
   normalizeCanonicalFormat,
@@ -57,6 +58,14 @@ export async function readBrandOntology(
           parsed.canonicalDeliveryIdentities ??
           createEmptyBrandOntology(spaceId).canonicalDeliveryIdentities,
         creativeGold: parsed.creativeGold ?? [],
+        metricDefinitions: {
+          ...createDefaultGoogleAdsImpressionShareDefinitions(),
+          ...(parsed.metricDefinitions ?? {}),
+        },
+        ...(parsed.cacDefinitions ? { cacDefinitions: parsed.cacDefinitions } : {}),
+        ...(parsed.businessLineMappings
+          ? { businessLineMappings: parsed.businessLineMappings }
+          : {}),
         proposals: parsed.proposals ?? {},
       };
     }

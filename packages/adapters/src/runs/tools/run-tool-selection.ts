@@ -20,6 +20,7 @@ import {
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
+import { DEFINE_QUESTION_TOOL } from "../../messaging/define-question.tool-definition.js";
 import {
   BROADCAST_TEAM_CHAT_REPLY,
   DELETE_TEAM_CHAT_MESSAGE,
@@ -41,7 +42,7 @@ import {
   ROUTINE_RUN_HIDDEN_TOOLS,
   SCHEDULE_TOOL_NAMES,
 } from "../../tools/schedule-tools.js";
-import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
+import { SKILL_WRITE_TOOL_NAMES } from "../../tools/skill-tools.js";
 import {
   backgroundRunToolUnavailableReason,
   computerUnavailableToolReason,
@@ -80,6 +81,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "ticket_get",
   "collections",
   "skill_read",
+  DEFINE_QUESTION_TOOL,
   "web_search",
   "web_fetch",
   "browser_snapshot",
@@ -403,7 +405,7 @@ export function selectBuiltinToolsForRun(options: {
           !tool.name.startsWith("scratchpad_") &&
           (Boolean(options.spaceScopedToolsAllowed) ||
             (!SCHEDULE_TOOL_NAMES.has(tool.name) &&
-              !SKILL_TOOL_NAMES.has(tool.name) &&
+              !SKILL_WRITE_TOOL_NAMES.has(tool.name) &&
               !COLLECTION_TOOL_NAMES.has(tool.name) &&
               tool.name !== "suggest_team_learning" &&
               tool.name !== "board_tickets" &&

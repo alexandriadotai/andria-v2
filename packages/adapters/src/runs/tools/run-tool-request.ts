@@ -33,6 +33,8 @@ import {
   phoneAppUsageArgs,
 } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
+import { isAnalyticsDataQueryTool } from "../../messaging/define-question.js";
+import { DEFINE_QUESTION_TOOL } from "../../messaging/define-question.tool-definition.js";
 import { paidRequestEffect, restorePaidRequest } from "../../payments/paid-request.js";
 import type { PurchaseApproval, UncheckedPress } from "../../payments/purchase-gate.js";
 import {
@@ -58,7 +60,7 @@ import { attachFileWithScreenshot } from "../../tools/builtin-computer.tool-defi
 import { isFleetApprovalTool, prepareFleetRequest, resolveBot } from "../../tools/fleet-tools.js";
 import { assertConnectorToolArgs, CATALOG_EXECUTE } from "../../tools/lazy-tool-catalog.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
-import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
+import { SKILL_WRITE_TOOL_NAMES } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   isRunTainted,
@@ -468,7 +470,19 @@ export async function prepareToolRequest(
     }
   }
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) || SKILL_TOOL_NAMES.has(name) || name === "remove_mcp_server") &&
+    isAnalyticsDataQueryTool(name) &&
+    !ctx.state.questionDefined &&
+    ctx.tools?.offered?.some((tool) => tool.name === DEFINE_QUESTION_TOOL)
+  ) {
+    return refusal(
+      "define_question_required",
+      "Call define_question first to record metric, ontology definition, business_line, grain, window, source, and assumptions before querying ad or analytics data.",
+    );
+  }
+  if (
+    (SCHEDULE_TOOL_NAMES.has(name) ||
+      SKILL_WRITE_TOOL_NAMES.has(name) ||
+      name === "remove_mcp_server") &&
     (ctx.source.messagingChannelRun ||
       (await deps.prisma.steeringMessage.findFirst({
         where: {

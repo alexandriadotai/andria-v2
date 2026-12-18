@@ -639,6 +639,28 @@ describe("skill tools", () => {
     expect(read).toMatchObject({ name: "Grill Me", source: "builtin", readOnly: true });
     expect(String(read.content)).toContain("Ask one question at a time");
 
+    const builtinOnlyRead = await skillReadFromTool(prisma as never, owner, {
+      name: "define-the-question",
+      builtinOnly: true,
+    });
+    expect(builtinOnlyRead).toMatchObject({
+      name: "define-the-question",
+      source: "builtin",
+      readOnly: true,
+    });
+
+    await skillCreateFromTool(prisma as never, owner, {
+      name: "Owner Private Runbook",
+      description: "private owner skill",
+      body: "secret steps",
+    });
+    expect(
+      await skillReadFromTool(prisma as never, owner, {
+        name: "Owner Private Runbook",
+        builtinOnly: true,
+      }),
+    ).toEqual({ error: "Skill not found." });
+
     expect(
       await skillCreateFromTool(prisma as never, owner, {
         name: "grill me",

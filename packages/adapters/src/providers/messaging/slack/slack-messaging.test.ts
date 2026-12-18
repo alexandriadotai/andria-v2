@@ -546,6 +546,50 @@ describe("Slack thread broadcasts, links and deletes", () => {
     }));
 });
 
+it("posts the question acknowledgement before setting assistant thread status so Slack keeps the shimmer", async () => {
+  slack.requests.length = 0;
+  slack.reactionResult = { ok: true };
+  slack.results = {};
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let ackFinished = false;
+  let statusSawAckFinished = false;
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    const body =
+      typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    calls.push({ url, body });
+    if (url.endsWith("/chat.postMessage")) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      ackFinished = true;
+    }
+    if (url.endsWith("/assistant.threads.setStatus") && body.status !== "") {
+      statusSawAckFinished = ackFinished;
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  });
+  const surface = createSlackSurface();
+  const events: MessagingInboundMessage[] = [];
+  surface.onInbound(async (event) => {
+    if (event.type === "message") events.push(event);
+  });
+  try {
+    const question =
+      "@Andria Pilot - whats the abs impr share for diagnostics and where are we potentially losing share in google atm";
+    await surface.handleWebhook("slack", mentionWebhook(undefined, question));
+    const event = events[0]!;
+    await surface.acknowledge(event.threadId, event.handle, context);
+    const methods = calls.map((c) => c.url.replace("https://slack.com/api/", ""));
+    expect(methods).toEqual(["chat.postMessage", "assistant.threads.setStatus"]);
+    expect(statusSawAckFinished).toBe(true);
+    expect(String(calls[0]?.body.text ?? "")).not.toContain("@Andria");
+    expect(String(calls[0]?.body.text ?? "")).toContain("google atm");
+    expect(String(calls[1]?.body.status ?? "")).toMatch(/^is .+\.\.\.$/);
+  } finally {
+    fetchSpy.mockRestore();
+    await surface.shutdown();
+  }
+});
+
 it("replays an offline warehouse turn through a signed mention and Slack transport", async () => {
   const { replayWarehouseTurn } = await import("./slack-turn.test-support.js");
   const surface = createSlackSurface();

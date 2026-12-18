@@ -23,6 +23,7 @@ import {
   meetingTranscriptArgs,
   READ_MEETING_TRANSCRIPT,
 } from "../../meetings/meeting-chat.tool-definition.js";
+import { defineQuestionHandlers } from "../../messaging/define-question.js";
 import { presentationHandlers } from "../../messaging/reply-presentation.js";
 import { teamChatTools } from "../../messaging/team-chat/team-chat-tools.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
@@ -115,6 +116,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(credentialProxyTools),
   ...Object.entries(brandWarehouseToolHandlers),
   ...Object.entries(spaceEngineToolHandlers),
+  ...Object.entries(defineQuestionHandlers),
   ...Object.entries(presentationHandlers),
   ...Object.entries(fleetTools),
   ["user_computer_list", userComputerList],
