@@ -25,7 +25,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: EXPORT_WORKBOOK,
     description:
-      "Create/attach Excel. Check sources via find_tool first; no AOV/CAC LTV proxies or unverified currency—leave gaps blank. sum_columns appends the totals row, so never add your own. Each requested metric is its own column, named as asked, on that table's sheet; use another sheet only when asked. Never invent records: a count with no records is one numeric cell, not placeholder rows.",
+      "Create/attach Excel. Check sources via find_tool first; no AOV/CAC LTV proxies or unverified currency—leave gaps blank. sum_columns appends the totals row, so never add your own. Each requested metric is its own column, named as asked, on that table's sheet; use another sheet only when asked.",
     inputSchema: {
       type: "object",
       required: ["filename", "sheets"],
