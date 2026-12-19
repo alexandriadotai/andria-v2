@@ -385,6 +385,7 @@ export async function syncZernioMetaToWarehouse(
       ad_url: metaAdManagerUrl(accountId, asset.adId),
       asset_key: assetKey,
       landing_page: landingPageKey(asset.linkUrl),
+      link_url: asset.linkUrl ?? "",
       campaign_id: String(r.campaign_id ?? r.campaignId ?? ""),
       adset_id: String(r.adset_id ?? r.adsetId ?? ""),
       ad_name: asset.adName,

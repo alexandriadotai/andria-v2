@@ -19,7 +19,7 @@ describe("routineGroupThreadId", () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it("accepts only the bot's own thread or a live group the bot belongs to, in the routine's Space", async () => {
+  it("accepts the bot's own thread, a live group, or a connected team-chat conversation in the routine's Space", async () => {
     const { findFirst, prisma } = prismaFinding({ id: "group-thread" });
     await expect(
       routineGroupThreadId(prisma, { threadId: "group-thread", spaceId: "space-1" }, "bot-1"),
@@ -31,7 +31,28 @@ describe("routineGroupThreadId", () => {
         OR: [
           { botId: "bot-1" },
           { group: { archivedAt: null, members: { some: { botId: "bot-1" } } } },
+          { externalConversation: { botId: "bot-1" } },
         ],
+      },
+      select: { id: true },
+    });
+  });
+
+  it("excludes shared team-chat threads when the bot is private", async () => {
+    const { findFirst, prisma } = prismaFinding(null);
+    await expect(
+      routineGroupThreadId(
+        prisma,
+        { threadId: "slack-channel-thread", spaceId: "space-1" },
+        "bot-1",
+        true,
+      ),
+    ).resolves.toBeNull();
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "slack-channel-thread",
+        spaceId: "space-1",
+        OR: [{ group: { archivedAt: null, members: { some: { botId: "bot-1" } } } }],
       },
       select: { id: true },
     });

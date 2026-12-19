@@ -12,6 +12,138 @@ import {
   paginateZernioInsights,
   resolveRequestedAttributionWindows,
 } from "./warehouse-insights.js";
+
+function asObject(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function firstNonEmptyString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return undefined;
+}
+
+function firstArrayField(arr: unknown, field?: string): string | undefined {
+  if (!Array.isArray(arr)) return undefined;
+  for (const entry of arr) {
+    if (typeof entry === "string" && entry.trim()) return entry.trim();
+    const obj = asObject(entry);
+    if (obj && field) {
+      const value = firstNonEmptyString(obj[field]);
+      if (value) return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Extract destination URL, copy, CTA, and delivery identity across flat Zernio/Meta fields,
+ * nested `object_story_spec` (`link_data`, `video_data`, `template_data`), and `asset_feed_spec`.
+ */
+export function extractMetaCreativeSnapshot(item: Record<string, unknown>): CreativeDetailSnapshot {
+  const creative = asObject(item.creative) ?? item;
+  const storySpec = asObject(creative.object_story_spec);
+  const linkData = asObject(storySpec?.link_data);
+  const videoData = asObject(storySpec?.video_data);
+  const templateData = asObject(storySpec?.template_data);
+  const linkCta = asObject(linkData?.call_to_action);
+  const linkCtaValue = asObject(linkCta?.value);
+  const videoCta = asObject(videoData?.call_to_action);
+  const videoCtaValue = asObject(videoCta?.value);
+  const templateCta = asObject(templateData?.call_to_action);
+  const templateCtaValue = asObject(templateCta?.value);
+  const assetFeed = asObject(creative.asset_feed_spec);
+  const childAttachments = Array.isArray(linkData?.child_attachments)
+    ? asObject(linkData.child_attachments[0])
+    : undefined;
+
+  return {
+    creativeId: firstNonEmptyString(creative.creative_id, creative.id, item.creative_id),
+    creativeTitle: firstNonEmptyString(
+      creative.title,
+      creative.headline,
+      item.title,
+      linkData?.name,
+      videoData?.title,
+      templateData?.name,
+      firstArrayField(assetFeed?.titles, "text"),
+      childAttachments?.name,
+    ),
+    creativeBody: firstNonEmptyString(
+      creative.body,
+      creative.primary_text,
+      item.body,
+      linkData?.message,
+      videoData?.message,
+      templateData?.message,
+      firstArrayField(assetFeed?.bodies, "text"),
+      linkData?.description,
+    ),
+    creativeCta: firstNonEmptyString(
+      creative.call_to_action_type,
+      creative.cta,
+      linkCta?.type,
+      videoCta?.type,
+      templateCta?.type,
+      firstArrayField(assetFeed?.call_to_action_types),
+    ),
+    linkUrl: firstNonEmptyString(
+      creative.link_url,
+      creative.url,
+      creative.destination_url,
+      creative.website_url,
+      item.link_url,
+      item.destination_url,
+      item.website_url,
+      linkData?.link,
+      linkCtaValue?.link,
+      videoCtaValue?.link,
+      templateData?.link,
+      templateCtaValue?.link,
+      firstArrayField(assetFeed?.link_urls, "website_url"),
+      childAttachments?.link,
+    ),
+    mediaUrl: firstNonEmptyString(
+      creative.thumbnail_url,
+      creative.image_url,
+      creative.video_id,
+      videoData?.image_url,
+      linkData?.picture,
+    ),
+    objectType: firstNonEmptyString(creative.object_type, item.object_type),
+    mediaWidth: asNumber(creative.width ?? item.width) || undefined,
+    mediaHeight: asNumber(creative.height ?? item.height) || undefined,
+    publisherId: firstNonEmptyString(
+      creative.instagram_actor_id,
+      creative.actor_id,
+      storySpec?.instagram_actor_id,
+      storySpec?.page_id,
+      item.instagram_actor_id,
+      item.actor_id,
+    ),
+    sponsorId: firstNonEmptyString(
+      creative.branded_content_sponsor_page_id,
+      creative.branded_content_sponsor_id,
+      creative.partnership_code,
+      item.branded_content_sponsor_page_id,
+      item.partnership_code,
+    ),
+    identityType: firstNonEmptyString(
+      creative.identity_type,
+      item.identity_type,
+      creative.branded_content_sponsor_page_id || item.branded_content_sponsor_page_id
+        ? "branded_content"
+        : undefined,
+    ),
+  };
+}
+
 export async function fetchMetaReport(
   helper: DiscoveredConnectorHelper,
   spaceId: string,
@@ -519,60 +651,7 @@ export async function fetchMetaReport(
         for (const item of items) {
           const aid = String(item.ad_id ?? item.id ?? "").trim();
           if (!aid) continue;
-          const creative =
-            item.creative && typeof item.creative === "object"
-              ? (item.creative as Record<string, unknown>)
-              : item;
-          const storySpec =
-            creative.object_story_spec && typeof creative.object_story_spec === "object"
-              ? (creative.object_story_spec as Record<string, unknown>)
-              : undefined;
-          creativeByAdId.set(aid, {
-            creativeId:
-              String(creative.creative_id ?? creative.id ?? item.creative_id ?? "").trim() ||
-              undefined,
-            creativeTitle:
-              String(creative.title ?? creative.headline ?? item.title ?? "").trim() || undefined,
-            creativeBody:
-              String(creative.body ?? creative.primary_text ?? item.body ?? "").trim() || undefined,
-            creativeCta:
-              String(creative.call_to_action_type ?? creative.cta ?? "").trim() || undefined,
-            linkUrl: String(creative.link_url ?? creative.url ?? "").trim() || undefined,
-            mediaUrl:
-              String(
-                creative.thumbnail_url ?? creative.image_url ?? creative.video_id ?? "",
-              ).trim() || undefined,
-            objectType: String(creative.object_type ?? item.object_type ?? "").trim() || undefined,
-            mediaWidth: asNumber(creative.width ?? item.width) || undefined,
-            mediaHeight: asNumber(creative.height ?? item.height) || undefined,
-            publisherId:
-              String(
-                creative.instagram_actor_id ??
-                  creative.actor_id ??
-                  storySpec?.instagram_actor_id ??
-                  storySpec?.page_id ??
-                  item.instagram_actor_id ??
-                  item.actor_id ??
-                  "",
-              ).trim() || undefined,
-            sponsorId:
-              String(
-                creative.branded_content_sponsor_page_id ??
-                  creative.branded_content_sponsor_id ??
-                  creative.partnership_code ??
-                  item.branded_content_sponsor_page_id ??
-                  item.partnership_code ??
-                  "",
-              ).trim() || undefined,
-            identityType:
-              String(
-                creative.identity_type ??
-                  item.identity_type ??
-                  (creative.branded_content_sponsor_page_id || item.branded_content_sponsor_page_id
-                    ? "branded_content"
-                    : ""),
-              ).trim() || undefined,
-          });
+          creativeByAdId.set(aid, extractMetaCreativeSnapshot(item));
         }
         cursor = extractNextCursor(adsListRaw);
         if (cursor && seen.has(cursor)) break;

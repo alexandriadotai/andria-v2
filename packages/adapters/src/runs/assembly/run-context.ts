@@ -323,6 +323,7 @@ export interface RunSource {
   ownerStartedRun: boolean;
   meetingChat: boolean;
   messagingChannelRun: boolean;
+  spaceScopedToolsAllowed?: boolean;
   channelId: string | undefined;
   historySearchBeforeSeq: number;
   /** See historyMyChatsAllowed; claimed outside steering still revokes it per call. */

@@ -120,6 +120,10 @@ export async function selectRunTools(
     select: { id: true },
     take: 1,
   });
+  const spaceScopedToolsAllowed =
+    typeof deps.prisma.spacePolicy?.findUnique === "function"
+      ? spaceScopedToolsEnabled(await readSpacePolicy(deps.prisma, run.spaceId))
+      : false;
   const builtins = [
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
@@ -156,10 +160,7 @@ export async function selectRunTools(
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,
       messagingChannelRun: nonOwnerChatRun,
-      spaceScopedToolsAllowed:
-        typeof deps.prisma.spacePolicy?.findUnique === "function"
-          ? spaceScopedToolsEnabled(await readSpacePolicy(deps.prisma, run.spaceId))
-          : false,
+      spaceScopedToolsAllowed,
       voiceCall,
       // Every member already got a message that names nobody, so a handoff only repeats it.
       disabledBuiltinTools: groupReplyOptional
@@ -275,6 +276,7 @@ export async function selectRunTools(
   return {
     teammates,
     myChatsAllowed,
+    spaceScopedToolsAllowed,
     strategicBuiltins,
     connectorTools,
     trustLoaders,

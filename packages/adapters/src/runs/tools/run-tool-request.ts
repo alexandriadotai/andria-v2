@@ -480,7 +480,7 @@ export async function prepareToolRequest(
     );
   }
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) ||
+    ((SCHEDULE_TOOL_NAMES.has(name) && !ctx.source.spaceScopedToolsAllowed) ||
       SKILL_WRITE_TOOL_NAMES.has(name) ||
       name === "remove_mcp_server") &&
     (ctx.source.messagingChannelRun ||

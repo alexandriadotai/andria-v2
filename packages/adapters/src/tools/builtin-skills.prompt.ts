@@ -100,8 +100,9 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
   },
   {
     name: "metric-definitions",
-    description: "Look up governed CAC, impression share, attribution & line rules",
-    body: `Use this when a question asks how a metric is defined, calculated, attributed, or mapped to business lines.
+    description: "Metric formulas, CAC rules, attribution, MER, payback & reconciliation",
+    body: `Owns: governed metric formulas, CAC & payback math, Google Search impression share distinctions, and attribution/source reconciliation.
+Not here -> root-cause drops (\`performance-diagnosis\`), budget shifts (\`budget-allocation\`), funnel themes/drop-offs (\`funnel-analysis\`).
 
 1. Read the connected Brand Ontology BEFORE querying ad or analytics tools, and cite the recorded definition ID and exact formula/rule.
 2. Keep Google Ads Search impression share metrics strictly distinct:
@@ -109,62 +110,111 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
    - \`search_absolute_top_impression_share\` ("abs impr share" / "abs top IS"): eligible Search auctions won in position #1 above organic.
    - \`absolute_top_impression_percentage\` ("Impr. (Abs. Top) %"): share of *received* impressions in position #1 (different denominator).
    - Separate lost share by cause: \`search_budget_lost_*\` (daily budget cap) vs \`search_rank_lost_*\` (Ad Rank = bid × Quality Score).
-3. For CAC, distinguish media-only vs fully loaded, blended vs by channel vs by business line, and check how fixed/creator/overhead costs are allocated. Always verify actual figures against the connected analytics CAC table (e.g. PostHog CAC matrix) too, even on follow-ups to pasted numbers. Never roll separate business lines together.
-4. If the ontology returns \`not_recorded\`, state plainly that no definition is recorded, cite any related recorded definition separately without conflating them, and disclose any working assumption.`,
+3. For CAC and unit economics, distinguish media-only vs fully loaded, blended vs by channel vs by business line, and check how fixed/creator/overhead costs are allocated. Prefer gross-margin payback period and blended MER alongside channel CAC over naive LTV:CAC. Always verify actual figures against the connected analytics CAC table (e.g. PostHog CAC matrix) too, even on follow-ups to pasted numbers. Never roll separate business lines together.
+4. When platforms disagree (e.g. Meta vs Google vs PostHog/CRM), reconcile them instead of picking one blindly: separate platform-attributed conversions (click/view windows, cross-channel overlap, demand-capture bias on Search/Retargeting) from first-party PostHog/backend orders, and state when an incrementality test (geo holdout/pause test) or MMM is needed to prove causal lift.
+5. If the ontology returns \`not_recorded\`, state plainly that no definition is recorded, cite any related recorded definition separately without conflating them, and disclose any working assumption.`,
   },
   {
     name: "performance-diagnosis",
-    description: "Diagnose stalls, share loss and efficiency shifts down to entity grain",
-    body: `Use this for "why", "where", stall, drop, share-loss, or efficiency questions.
+    description: "Root-cause drops, stalls, spikes & share loss via 6-step entity drill",
+    body: `Owns: "why did X move?", "where are we losing share?", stalls, CPA spikes, CVR/traffic drops, and single-day anomalies.
+Not here -> budget splits/pacing (\`budget-allocation\`), funnel-theme capital share (\`funnel-analysis\`), ad inventory counts (\`creative-inventory\`), policy/exclusion audits (\`account-setup-health\`).
 
 1. Check Brand Ontology first if metric or business-line rules apply, then call \`define_question\`.
-2. Drill down to entity grain — account totals never answer "where" or "why":
-   - Google Ads: query BOTH campaign rollups AND ad groups (and keywords when available). Lead with business-line headline totals, then separate budget-limited loss (\`search_budget_lost_*\`, budget cap status) from rank-limited loss (\`search_rank_lost_*\`, bid/Quality Score/CPC).
-   - Meta Ads: query BOTH campaigns AND individual ads (read the full spooled ad list via \`read_tool_result\` before ranking). When compared alongside Google Ads in the same question, match \`last_30d\` on Meta.
-   - Single-day anomalies (\`yesterday\`): also pull the 30-day baseline (\`last_30d\`) to distinguish small-sample noise from a real shift.
-   - Stalls/drops: query PostHog funnel for BOTH the target business line AND \`all\` (\`last_7d\` vs \`prior_30d\`), ALWAYS check connected workspace docs / launch calendar, and synthesize ALL contributing causes (never dismiss a budget-capped acquisition campaign that compounds a funnel drop, and never cite all-account spend as single-line evidence).
-3. Quantify exact deltas, verify every superlative/comparison against the table, distinguish observed correlation from proven cause, and close with concrete entity-named actions.`,
+2. Diagnose top-to-bottom in a strict 6-step MECE cascade — isolate the earliest broken node instead of chasing downstream symptoms:
+   (1) **Delivery & Caps**: spend pacing, daily budget limits, \`search_budget_lost_*\`, disapprovals.
+   (2) **Auction & Traffic**: CPM, CPC, CTR, \`search_rank_lost_*\` (bid × Quality Score), search-term/match-type drift.
+   (3) **Creative & Relevance**: hook/hold/outbound CTR, frequency fatigue, spend concentration on aging ads.
+   (4) **Landing Page & Funnel**: click-to-session drop, LP CVR, mobile vs desktop gap, ad-to-page message match.
+   (5) **Checkout & Downstream**: step drop-off, lead quality, refund/fulfillment friction.
+   (6) **Measurement & Tracking**: platform vs PostHog/CRM divergence, tag/CAPI/import breaks.
+3. Drill down to entity grain — account totals never answer "where" or "why":
+   - Google Ads: query BOTH campaign rollups AND ad groups (and keywords/search terms when available). Lead with business-line headline totals, then separate budget-limited loss from rank-limited loss.
+   - Meta Ads: query BOTH campaigns AND individual ads (read full spooled ad output via \`read_tool_result\` before ranking). When paired with Google Ads in the same question, match \`last_30d\` on Meta.
+   - Baseline & lag discipline: one period vs one period is not a trend; pull \`last_30d\` (or trailing baseline) alongside \`yesterday\` / \`last_7d\`, account for conversion lag on recent days, and check workspace docs / launch calendar for overlapping changes.
+   - Stalls/drops: query PostHog funnel for BOTH the target business line AND \`all\` (\`last_7d\` vs \`prior_30d\`), and synthesize ALL contributing causes together.
+4. Close with a single explicit operating call — **INVESTIGATE** (if tracking/data is in doubt; beats everything), **FIX** (named broken node + fix), **TEST** (hypothesis + metric + stopping rule), or **HOLD** (normal variance / learning / lag + what would change the call) — separating **Facts**, **Hypotheses**, and **Missing data**, with exact entity IDs.`,
   },
   {
     name: "budget-allocation",
-    description: "Evaluate spend mix, pacing, CAC efficiency and scale/cut trade-offs",
-    body: `Use this for scale/cut, budget shift, spend-share, or daily pacing questions.
+    description: "Channel mix, pacing, marginal CPA, scale/cut gates & pool ceilings",
+    body: `Owns: cross-channel/campaign spend mix, pacing (yesterday/MTD/EOM), scale/cut/reallocate decisions, marginal CPA/ROAS, and payback guardrails.
+Not here -> funnel/landing-page theme capital breakdown (\`funnel-analysis\`), root-cause drop diagnosis (\`performance-diagnosis\`), creative mix (\`creative-inventory\`).
 
 1. Check Brand Ontology for CAC rules, business-line separation, and active holds/targets; call \`define_question\`.
 2. Pull BOTH the cross-channel CAC matrix (when comparing channels) AND full campaign-level spend, conversions, CAC/CPA, and budget-limit status using native windows (Meta \`last_7d\`, Google \`last_30d\`, PostHog CAC \`last_30d\`, pacing \`yesterday\` + \`mtd\` + \`eom_pacing\`; match \`last_30d\` when comparing Google + Meta directly).
-3. Compute CAC gaps explicitly before characterizing which business line has the widest or narrowest gap. Verify spend shares against the true denominator and flag active spend on held products or misgrouped campaigns.
-4. Recommend concrete scale, cut, or reallocate actions naming exact source and destination campaign IDs (protect high-intent brand campaigns; exclude high-CAC test campaigns), dollar impact, and trade-offs. Keep live writes behind approval.`,
+3. Allocate on **marginal CPA/ROAS**, never naive average CPA:
+   - Strictly separate **Demand Generation** (Meta broad/Advantage+ prospecting) from **Demand Capture** (Google Brand Search, Meta Retargeting). NEVER recommend shifting cold prospecting budget into Retargeting or Brand Search just because their average CPA looks 2–3× cheaper — warm pools have strict volume ceilings and over-funding them spikes frequency and cannibalizes organic/direct buyers.
+   - On Google Search, follow the intent ladder: Brand (capped, separate budget) -> High-intent Non-Brand (profit center) -> Competitor -> Problem-aware -> Demand Gen/PMax. Flag campaigns below ~15–30 conversions/month as under-fed for smart bidding.
+   - On Meta, anchor kill/scale gates to target CPA: pause ads spending >= 2–3× target CPA with zero conversions; respect the ad-count ceiling \`(daily_budget × 14) / (2 × target_CPA)\` so tests don't starve; keep ~80% scaling vs ~20% protected testing; scale winning budgets gradually (~15–20% steps).
+4. Compute CAC gaps explicitly before characterizing widest/narrowest gaps, verify spend shares against the true denominator, flag active spend on held products or misgrouped campaigns, and recommend concrete source -> destination campaign IDs with dollar impact and trade-offs. Keep live writes behind approval.`,
   },
   {
     name: "creative-inventory",
-    description: "Audit active ads, formats, angles, creator output and velocity targets",
-    body: `Use this for questions on active ad counts, video vs static mix, winning angles/creatives, fatigue, or creator output vs targets.
+    description: "Active ads, formats, Andromeda concepts, hooks, fatigue & creators",
+    body: `Owns: active ad counts, video vs static mix, winning angles/hooks/concepts, Andromeda concept diversity, creative fatigue, Partnership vs Brand Handle split, and creator velocity vs targets.
+Not here -> landing-page/funnel theme capital share (\`funnel-analysis\`), campaign budget reallocation (\`budget-allocation\`), audience/exclusion audits (\`account-setup-health\`).
 
 1. Call \`define_question\` with \`ad\` or \`creator\` grain and native default window (Meta \`last_7d\` unless specified).
-2. Query the ad platform (and creator platform + workspace docs when targets, briefs, or creator output are involved). Read ALL of any spooled ad output via \`read_tool_result\` before counting or grouping — never invent an "other" bucket and count every row by its actual \`business_line\` field (including retargeting). Separate **active** vs **paused/rejected** counts explicitly.
-3. Report all returned contrasts (launched vs target AND exact gap; top-concentrated concepts' spend, share, and frequency vs other concepts' frequency) and exact entity IDs. Never state an attribution window unless returned by the tool or ontology.
-4. Close with concrete entity-named recommendations (concepts/ads/creators to launch, rotate, scale, or pause).`,
+2. Query the ad platform / warehouse (\`meta__ad_insights\`, \`meta__creative_enrichments\`, \`meta__raw_creatives\`) plus creator platform and workspace docs when targets or briefs apply. Read ALL of any spooled ad output via \`read_tool_result\` before counting or grouping — never invent an "other" bucket and count every row by its actual \`business_line\` field (including retargeting). Separate **active** vs **paused/rejected** counts explicitly.
+3. Evaluate creative health across three axes (**Concept × Angle × Awareness Stage**):
+   - **Andromeda diversity**: near-duplicate variants (>60% similar) collapse into one concept and cannibalize reach — report distinct concepts and spend concentration, not just raw ad counts.
+   - **Creative funnel**: separate Attention (Hook/3s rate) -> Retention (Hold/ThruPlay) -> Intent (Outbound CTR) -> Post-click CVR so iterations fix the right layer (delivery-killed ads need a new hook/visual, not copy tweaks).
+   - **Fatigue & delivery**: flag high spend concentration, rising frequency + rising CPA / falling CTR, starved/zombie high-conviction variants, and Partnership/Creator vs Brand Handle mix.
+4. Report all returned contrasts (launched vs target AND exact gap; top-concentrated concepts' spend, share, and frequency vs peers) with exact entity IDs (and clickable \`ad_url\` links when present). Never state an attribution window unless returned by the tool or ontology. Close with concrete entity-named actions (concepts/ads/creators to launch, rotate, scale, or pause).`,
   },
   {
     name: "account-setup-health",
-    description: "Audit exclusions, targeting, grouping, holds and tracking health",
-    body: `Use this for setup, exclusion, policy, targeting, grouping, or account-health questions.
+    description: "Exclusions, grouping, tracking/CAPI, negatives, holds & hygiene",
+    body: `Owns: audience exclusions, campaign/business-line grouping, held-product spend leaks, conversion tracking/Pixel/CAPI/UTM hygiene, and Google/Meta structural settings.
+Not here -> diagnosing performance drops (\`performance-diagnosis\`), shifting spend (\`budget-allocation\`), funnel-theme capital share (\`funnel-analysis\`).
 
-1. Read Brand Ontology and workspace docs first for documented policies (buyer/member exclusions, product holds, naming/grouping rules); call \`define_question\`.
+1. Read Brand Ontology and workspace docs first for documented policies (buyer/member exclusions, product holds, naming/grouping rules, canonical conversion events); call \`define_question\`.
 2. Inspect all relevant structural views:
-   - Meta Ads: audiences/exclusions on prospecting campaigns, campaign-to-ad grouping, active spend on held products.
-   - Google Ads: budget-limited high-intent campaigns, low Quality Score ad groups, brand vs non-brand split, CPC outliers.
+   - **Meta Ads**: warm/buyer/member exclusions on prospecting campaigns, campaign-to-ad business-line grouping, active spend on held products, attribution window governance, Pixel/CAPI vs PostHog conversion alignment.
+   - **Google Ads**: brand vs non-brand separation (own budgets + brand as negative in non-brand), Search Partners/Display off unless proven, Presence-only geo targeting, Broad Match / AI Max gated behind 30+ conv/mo + smart bidding + tight negatives, PMax brand exclusions, budget-limited high-intent campaigns, low Quality Score ad groups, and macro-only conversion optimization.
 3. Report pass/fail per policy with exact entity IDs, spend at risk, and prioritized read-only remediation steps (propose fixes for approval; never mutate unapproved).`,
   },
   {
     name: "funnel-analysis",
-    description: "Compare step-by-step conversion funnels by product against baseline",
-    body: `Use this for checkout, signup, booking, conversion-rate, or drop-off questions.
+    description: "Funnel themes, destination capital share, LP CVR & step drop-offs",
+    body: `Owns: (A) funnel-specific & thematic funnel capital absorption ("which funnel theme is absorbing the most capital?"), destination URL / landing-page spend & efficiency comparisons, and (B) step-by-step conversion funnel & landing-page CRO diagnostics.
+Not here -> pure channel pacing without funnel grouping (\`budget-allocation\`), creative format/hook counts (\`creative-inventory\`), tracking/exclusion setup (\`account-setup-health\`).
 
-1. Check Brand Ontology for canonical conversion events and product mapping; call \`define_question\`.
-2. Query PostHog funnel for BOTH the specific product/business line AND \`all\` (and compare \`last_7d\` vs \`prior_30d\` when evaluating whether a rate is normal or degraded).
-3. Show exact step counts, step conversion rates, end-to-end conversion rate, and baseline delta. Recheck any lost-order arithmetic directly from the step counts.
-4. Check workspace docs for recent page, verification, or tracking changes. Keep verified PostHog conversions separate from ad-platform conversions, and recommend specific step-level checks.`,
+1. Check Brand Ontology (including saved \`funnel\` entities in \`space_ontology_manage\`) for canonical conversion events, product/business-line rules, and funnel mappings; call \`define_question\`.
+2. **Funnel-Theme Capital Absorption Protocol** (whenever asked which funnel / funnel theme absorbs the most capital or how funnels compare):
+   - NEVER dump 80–97% of spend into a lazy "General" or "Other" bucket, and NEVER treat a 2-row "General vs Retargeting" split as a funnel-theme answer.
+   - Inspect ALL available funnel signals across connected ad platforms: destination \`landing_page\` / \`link_url\` paths and query params (in \`meta__ad_insights\`, \`meta__raw_creatives\`, and Google Ads final URLs/campaigns when connected), plus \`campaign_name\`, \`adset_name\`, \`ad_name\`, \`angle\`, and \`offer\`. If a connected ad platform (e.g. Google Ads) lacks URL-level grain or isn't in the warehouse, query its campaigns/ad groups separately or disclose the scope explicitly.
+   - Separate two orthogonal funnel axes (never conflate them):
+     (a) **Funnel Experience / Architecture Theme** — e.g. Quiz / Assessment / Intake, Advertorial / Editorial / Listicle, VSL / Video Lander, Direct PDP / Pricing / Checkout, Condition / Symptom / Use-Case Lander, Comparison / Us-vs-Them, Lead Form / Booking, Homepage / Brand Hub.
+     (b) **Product / Vertical Theme & Stage** — e.g. Diagnostics vs GLP-1 vs Peptides vs Longevity; Cold Prospecting vs Warm Retargeting (remember warm retargeting is capped demand capture, never a cold-scale destination).
+   - Pair ad spend by destination/funnel with PostHog \`posthog__landing_pages\` (\`sessions\`, \`converting_sessions\`, \`orders\`, \`session_cvr\`) and PostHog step funnels when available. Keep **Platform Click-to-Conv Rate** strictly separate from **PostHog Session CVR** and never label platform conversions as verified PostHog orders.
+   - Report per funnel theme: **Capital Absorbed ($)**, **Capital Share (%)**, **Active Ads/Campaigns**, **Funnel/Session CVR (or Platform Click-to-Conv labeled explicitly)**, **Conversions**, **CAC**, and any unmapped/unknown-URL spend share explicitly.
+   - Diagnose capital efficiency: identify which funnel theme absorbs the most capital, whether it is earning its share or leaking capital, check ad-to-landing-page message match, and propose concrete destination tests (e.g. CBO destination test holding creative constant across funnel themes).
+3. **Step-by-Step Conversion & CRO Diagnosis** (for checkout, signup, booking, or drop-off questions):
+   - Query PostHog funnel for BOTH the specific product/business line AND \`all\` (\`last_7d\` vs \`prior_30d\` for normal/stall checks).
+   - Show exact step counts, step conversion rates, end-to-end CVR, and baseline delta; recheck lost-order arithmetic directly from step counts.
+   - Check workspace docs for recent page, verification, or tracking changes, and evaluate high-impact CRO levers (5-second value-prop clarity, ad-to-headline message match, form/checkout friction, mobile vs desktop CVR gap, trust/proof near CTA).`,
+  },
+  {
+    name: "advertising-routines",
+    description: "Turn ad, funnel or pacing checks into durable recurring Slack routines",
+    body: `Owns: turning any advertising, funnel, creative, pacing, or account-health analysis into a durable recurring routine via \`schedule_create\` (and listing/updating/cancelling via \`schedule_list\`, \`schedule_update\`, \`schedule_cancel\`).
+Not here -> answering a one-off analytical question without a schedule request.
+
+1. Create a routine ONLY when the user explicitly asks to make something recurring/scheduled (e.g. "make this a routine", "every Monday at 9am", "daily pacing alert") or clicks the Slack "Make this a routine" button. Never create unsolicited routines.
+2. Match cadence to signal velocity (unless the user specifies an exact schedule):
+   - Spend anomalies, daily pacing, tracking/conversion breaks -> **Daily** (e.g. morning check).
+   - Creative fatigue, CPA drift -> **Every 2–3 days** or **2×/week**.
+   - Funnel-theme capital allocation, search-terms hygiene, executive readout -> **Weekly** (e.g. Mon 9:00 AM or Fri readout).
+3. Check \`schedule_list\` first if an identically named routine may already exist; update instead of duplicating.
+4. Call \`schedule_create\` with \`inChat: false\` (so scheduled runs post cleanly into this Slack channel without blocking live chat) and write a **self-contained \`prompt\`** that works with zero prior chat context:
+   - Exact connected sources/tools to read fresh every run (never stale memory).
+   - Exact ontology metric definitions / business-line scope / entity grain / rolling time window (e.g. \`last_7d\` or \`last_14d\` vs trailing baseline).
+   - Exact output structure (1-line verdict, compact table with entity IDs, structured HOLD/FIX/TEST/INVESTIGATE call, facts/hypotheses/missing data).
+   - Explicit silence/alert rule: for threshold alerts, instruct the routine to reply \`NO_RESPONSE\` when nothing crosses the threshold; for scheduled digests, always post the concise readout.
+   - Explicit governance line: read-only reporting by default; any live ad/budget/status change stays behind human approval.
+5. Confirm in <=3 lines: saved routine ID, routine name, cadence + timezone, next run time, and where it will post.`,
   },
 ];
 

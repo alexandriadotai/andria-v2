@@ -275,7 +275,7 @@ export async function handleSlackBlockAction(
             actor +
             " cancelled opt-in routine " +
             routineId +
-            ". If a durable child routine was created for this check, pause or disable it now and confirm in 1 line.",
+            ". Cancel or disable the durable routine using schedule_cancel (check schedule_list first if needed) and confirm the cancelled routine name/ID in 1 line.",
           mediaUrl: null,
           ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
           conversationKey: channelId,
@@ -329,7 +329,7 @@ export async function handleSlackBlockAction(
           promoted.subscription.cadence +
           ". Check prompt: " +
           promoted.subscription.prompt +
-          ". Persist this durably using create_child_routine (read-only reporting by default; any mutating actions stay behind Human Approve), then reply with the saved routine ID and next run time in <=2 lines.",
+          ". Persist this durably using schedule_create (with inChat: false and a self-contained prompt preserving the exact connected sources, ontology metric definitions, entity grain, rolling time window, and reporting format from this analysis; read-only reporting by default with any mutating actions behind Human Approve), then reply with the saved routine ID, schedule/timezone, and next run time in <=2 lines.",
         mediaUrl: null,
         ...(payload.team?.id ? { workspaceId: payload.team.id } : {}),
         conversationKey: channelId,

@@ -2,10 +2,11 @@ import type { PrismaClient } from "@rakazo/db";
 import { ensureMemberThread, isPrivateBot } from "@rakazo/db";
 
 /**
- * The thread a routine runs in when it is not the bot's own chat: the group chat it was made in,
- * while that group is not archived and the bot is still a member. Null means the bot's own thread.
- * A scheduled tick and Run now both ask this, so they always pick the same chat. A private bot's
- * shared chat is hidden, so for one only a group counts.
+ * The thread a routine runs in when it is not the bot's own chat: the group chat or connected
+ * team-chat conversation it was made in, while that group is not archived and the bot still
+ * belongs to it. Null means the bot's own thread. A scheduled tick and Run now both ask this, so
+ * they always pick the same chat. A private bot's shared chat is hidden, so for one only a group
+ * counts.
  */
 export async function routineGroupThreadId(
   prisma: Pick<PrismaClient, "thread">,
@@ -15,11 +16,12 @@ export async function routineGroupThreadId(
 ): Promise<string | null> {
   if (!routine.threadId) return null;
   const group = { group: { archivedAt: null, members: { some: { botId } } } };
+  const teamChat = { externalConversation: { botId } };
   const thread = await prisma.thread.findFirst({
     where: {
       id: routine.threadId,
       spaceId: routine.spaceId,
-      OR: privateBot ? [group] : [{ botId }, group],
+      OR: privateBot ? [group] : [{ botId }, group, teamChat],
     },
     select: { id: true },
   });

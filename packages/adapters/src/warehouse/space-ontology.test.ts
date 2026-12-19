@@ -92,6 +92,19 @@ describe("generalized space ontology (2-brand transfer & isolation)", () => {
       expect((await readSpaceOntology("brand-alpha")).goldCases).toHaveLength(1);
       expect((await readSpaceOntology("brand-beta")).goldCases).toHaveLength(0);
 
+      await upsertSpaceEntity("brand-alpha", {
+        id: "funnel-quiz-diagnostics",
+        kind: "funnel",
+        name: "Diagnostics Quiz Funnel",
+        aliases: ["/quiz/diagnostics", "biomarker quiz"],
+        owner: "growth-alpha",
+        sourceOfTruth: "posthog",
+        attributes: { funnelTheme: "Quiz / Assessment", productLine: "Diagnostics" },
+        updatedBy: "alice",
+      });
+      const resolvedFunnel = await resolveSpaceEntity("brand-alpha", "biomarker quiz", "funnel");
+      expect(resolvedFunnel?.attributes.funnelTheme).toBe("Quiz / Assessment");
+
       // Owner and sourceOfTruth unknowns are cleared after SME correction
       expect((await computeKnownUnknowns("brand-alpha")).map((u) => u.code)).toEqual([
         "missing_revenue_mapping",

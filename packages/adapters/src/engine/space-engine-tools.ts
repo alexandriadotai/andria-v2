@@ -19,12 +19,21 @@ const VALID_KINDS = new Set([
   "creator",
   "offer",
   "page",
+  "funnel",
   "owner",
   "rule",
   "source_of_truth",
 ] as const);
 
-type EntityKind = "product" | "creator" | "offer" | "page" | "owner" | "rule" | "source_of_truth";
+type EntityKind =
+  | "product"
+  | "creator"
+  | "offer"
+  | "page"
+  | "funnel"
+  | "owner"
+  | "rule"
+  | "source_of_truth";
 
 const VALID_INBOX_KINDS = new Set([
   "approval",

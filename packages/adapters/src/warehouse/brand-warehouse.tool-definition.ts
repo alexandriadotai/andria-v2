@@ -82,7 +82,7 @@ export const brandWarehouseTools: ConnectorTool[] = [
   {
     name: QUERY_BRAND_WAREHOUSE_TOOL,
     description:
-      "Query synced brand tables with read-only DuckDB SQL. Link ads via ad_url ([ad_name](ad_url)), never bare ad_id. Use metricSources + find_tool for missing fields. Null revenueProperties means unconfirmed buyer/amount/currency/scale: never use AOV/CAC as an LTV proxy or format unverified units as currency; leave unsupported cells blank.",
+      "Query synced brand tables (meta__ad_insights, meta__raw_creatives, meta__creative_enrichments, meta__account_totals, posthog__landing_pages, posthog__conversions_by_utm, etc.) with read-only DuckDB SQL; inspect availableTables rather than guessing table names. Use landing_page / link_url alongside campaign/adset/ad/angle columns for funnel-theme analysis. Link ads via ad_url ([ad_name](ad_url)), never bare ad_id. Use metricSources + find_tool for missing fields. Null revenueProperties means unconfirmed buyer/amount/currency/scale: never use AOV/CAC as an LTV proxy or format unverified units as currency; leave unsupported cells blank.",
     inputSchema: {
       type: "object",
       required: ["sql"],

@@ -9,6 +9,7 @@ type SpaceEntityKind =
   | "creator"
   | "offer"
   | "page"
+  | "funnel"
   | "owner"
   | "rule"
   | "source_of_truth";

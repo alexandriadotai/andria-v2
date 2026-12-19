@@ -184,6 +184,40 @@ describe("private task tools after shared-channel messages", () => {
     }
   });
 
+  it("allows schedule tools in shared-channel runs when spaceScopedToolsAllowed is enabled", async () => {
+    const ctx = {
+      deps: {
+        prisma: {
+          steeringMessage: { findFirst: vi.fn(async () => ({ id: "claimed" })) },
+          routine: { findMany: async () => [] },
+          bot: { findFirst: async () => ({ id: "bot-1", userId: "user-1" }) },
+          user: { findUnique: async () => ({ timezone: "UTC" }) },
+        },
+      },
+      run: { trigger: "messaging", spaceId: "space-1", userId: "user-1" },
+      bot: { id: "bot-1" },
+      thread: { id: "thread-1", groupId: null },
+      computer: { graphical: false },
+      state: {},
+      runId: "run-1",
+      source: { messagingChannelRun: true, spaceScopedToolsAllowed: true },
+    };
+    const prepared = await prepareToolRequest(
+      ctx as never,
+      {
+        name: "schedule_create",
+        args: {
+          name: "Weekly Funnel Check",
+          prompt: "Check funnels",
+          cron: "0 9 * * 1",
+          inChat: false,
+        },
+        executionId: "call-1",
+      } as unknown as ToolRequest,
+    );
+    expect(prepared).toBeUndefined();
+  });
+
   it("allows skill_read in shared-channel runs so built-in skills remain readable", async () => {
     const ctx = {
       deps: {

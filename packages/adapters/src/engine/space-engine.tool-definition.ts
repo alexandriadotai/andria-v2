@@ -8,7 +8,7 @@ export const spaceEngineTools: ConnectorTool[] = [
   {
     name: SPACE_ONTOLOGY_MANAGE_TOOL,
     description:
-      "Read, resolve, update, or record an SME correction in this space's entity ontology (products, creators, offers, pages, owners, compliance rules, sources of truth). Corrections also append gold eval cases.",
+      "Read, resolve, update, or record an SME correction in this space's entity ontology (products, creators, offers, pages, funnels, owners, compliance rules, sources of truth). Corrections also append gold eval cases.",
     inputSchema: {
       type: "object",
       required: ["action"],
@@ -20,7 +20,16 @@ export const spaceEngineTools: ConnectorTool[] = [
         query: { type: "string", description: "Name or alias to resolve (for action=resolve)." },
         kind: {
           type: "string",
-          enum: ["product", "creator", "offer", "page", "owner", "rule", "source_of_truth"],
+          enum: [
+            "product",
+            "creator",
+            "offer",
+            "page",
+            "funnel",
+            "owner",
+            "rule",
+            "source_of_truth",
+          ],
         },
         id: { type: "string", description: "Stable entity ID (for upsert/record_correction)." },
         name: { type: "string", description: "Canonical entity name." },

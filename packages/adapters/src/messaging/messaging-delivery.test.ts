@@ -161,6 +161,8 @@ function createWorld() {
         nextMessageSeq: 100,
         nextEventSeq: 100,
         conversationBotId: "bot-1",
+        conversationId: "slack:C-team-1",
+        conversationProvider: "slack",
       },
     ] as Array<{
       id: string;
@@ -169,6 +171,8 @@ function createWorld() {
       nextMessageSeq: number;
       nextEventSeq: number;
       conversationBotId?: string;
+      conversationId?: string;
+      conversationProvider?: string;
     }>,
     runs: [] as Array<{
       id: string;
@@ -332,7 +336,14 @@ function createPrisma(world: World, jobs: ReturnType<typeof createJobs>) {
           thread: {
             externalConversation: (() => {
               const thread = world.threads.find((candidate) => candidate.id === run.threadId);
-              return thread?.conversationBotId ? { botId: thread.conversationBotId } : null;
+              return thread?.conversationBotId
+                ? {
+                    id: `conv-${thread.id}`,
+                    botId: thread.conversationBotId,
+                    provider: thread.conversationProvider ?? "slack",
+                    conversationId: thread.conversationId ?? "slack:C-team-1",
+                  }
+                : null;
             })(),
           },
           externalMessage: copy(world.externalMessages.find((message) => message.runId === run.id)),
@@ -3954,5 +3965,54 @@ describe("reply-only, window, eligibility, paused sends and early receipts", () 
       deliveryTransport: "iMessage",
     });
     expect(t.world.receipts).toEqual([]);
+  });
+
+  it("delivers completed scheduled routine runs in a Slack team-chat channel and stays silent on empty routine runs", async () => {
+    const t = setup();
+    t.world.runs.push(
+      {
+        id: "run-routine-report",
+        spaceId: "space-1",
+        botId: "bot-1",
+        threadId: "thread-slack",
+        userId: "user-1",
+        trigger: "routine",
+        status: "completed",
+        sourceMessageId: null,
+        messagingMirroredAt: null,
+      },
+      {
+        id: "run-routine-silent",
+        spaceId: "space-1",
+        botId: "bot-1",
+        threadId: "thread-slack",
+        userId: "user-1",
+        trigger: "routine",
+        status: "completed",
+        sourceMessageId: null,
+        messagingMirroredAt: null,
+      },
+    );
+    t.world.messages.push({
+      id: "msg-routine-1",
+      threadId: "thread-slack",
+      runId: "run-routine-report",
+      role: "bot",
+      seq: 1,
+      clientNonce: null,
+      blocks: [{ kind: "text", text: "Weekly funnel capital readout: Quiz leads at 42% share." }],
+      replyToMessageId: null,
+    });
+
+    await t.delivery.deliverRun("run-routine-report");
+    await t.delivery.deliverRun("run-routine-report");
+    await t.delivery.deliverRun("run-routine-silent");
+
+    expect(t.sendToThread).toHaveBeenCalledTimes(1);
+    expect(t.sendToThread.mock.calls[0]?.[0]).toMatchObject({
+      threadId: "slack:C-team-1",
+      body: "Weekly funnel capital readout: Quiz leads at 42% share.",
+      idempotencyKey: "routine-run:run-routine-report",
+    });
   });
 });

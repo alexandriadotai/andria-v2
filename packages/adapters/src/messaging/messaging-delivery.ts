@@ -48,7 +48,11 @@ import type { OutboundLane, OutboundRow } from "./messaging-outbound-queue.js";
 import { lockLane, MessagingOutboundQueue } from "./messaging-outbound-queue.js";
 import { attributedReply, splitOutboundBody } from "./messaging-platforms.js";
 import type { TeamChatReply } from "./team-chat/team-chat-delivery.js";
-import { loadTeamChatReply } from "./team-chat/team-chat-delivery.js";
+import {
+  buildTeamChatOutboundRows,
+  claimPreviousReleaseRelay,
+  loadTeamChatReply,
+} from "./team-chat/team-chat-delivery.js";
 import { resolveMessagingThreadId } from "./team-chat/team-chat-messaging.js";
 import { teamChatBroadcastKeyPrefix } from "./team-chat/team-chat-tools.js";
 
@@ -89,7 +93,12 @@ export class MessagingDelivery extends MessagingOutboundQueue {
           sourceMessage: true,
           bot: { select: { name: true, conversationMode: true } },
           thread: {
-            select: { memberUserId: true, externalConversation: { select: { botId: true } } },
+            select: {
+              memberUserId: true,
+              externalConversation: {
+                select: { id: true, botId: true, provider: true, conversationId: true },
+              },
+            },
           },
           externalMessage: { include: { externalConversation: true } },
         },
@@ -213,6 +222,17 @@ export class MessagingDelivery extends MessagingOutboundQueue {
         if ((run.status === "completed" || run.status === "failed") && inTeamChat) {
           const delegated = await this.recordDelegatedReply(run);
           if (delegated) lanes.push(delegated);
+        }
+      } else if (run.trigger === "routine" && !options.progress && terminal) {
+        const conversation = run.thread.externalConversation;
+        if (
+          conversation &&
+          conversation.botId === run.botId &&
+          conversation.provider &&
+          conversation.conversationId
+        ) {
+          const lane = await this.recordTeamChatRoutineRun(run, conversation);
+          if (lane) lanes.push(lane);
         }
       }
       if (!options.progress) {
@@ -632,39 +652,22 @@ export class MessagingDelivery extends MessagingOutboundQueue {
         data: { status: "delivered" },
       });
       if (claimed.count !== 1) return false;
-      const files: OutboundRow[] = [];
-      if (
-        run.status === "completed" &&
-        reply &&
-        !ambient &&
-        this.platformFor(provider)?.capabilities.files
-      ) {
-        for (const [artifactId, sourceMessageId] of reply.files) {
-          files.push({
-            idempotencyKey: `msg:${sourceMessageId}:file:${artifactId}`,
-            kind: "team",
-            threadId: lane.threadId,
-            body: "",
-            sourceMessageId,
-          });
-        }
-      }
-      if (!body && !files.length) return false;
-      const baseKey =
-        run.status === "completed"
-          ? `external-message:${message.id}`
-          : `external-message:${message.id}:failure`;
-      const parts = body ? splitOutboundBody(this.platformFor(provider)?.outbound, body) : [];
-      await this.recordIn(tx, lane, [
-        ...parts.map((part, index) => ({
-          idempotencyKey: index === 0 ? baseKey : `${baseKey}:${index + 1}`,
-          kind: "team" as const,
-          threadId: lane.threadId,
-          body: part,
-          sourceMessageId: reply?.id ?? run.sourceMessageId,
-        })),
-        ...files,
-      ]);
+      const platform = this.platformFor(provider);
+      const built = buildTeamChatOutboundRows({
+        baseKey:
+          run.status === "completed"
+            ? `external-message:${message.id}`
+            : `external-message:${message.id}:failure`,
+        status: run.status,
+        sourceMessageId: run.sourceMessageId,
+        threadId: lane.threadId,
+        body,
+        reply,
+        filesAllowed: !ambient && Boolean(platform?.capabilities.files),
+        outbound: platform?.outbound,
+      });
+      if (!built) return false;
+      await this.recordIn(tx, lane, [...built.parts, ...built.files]);
       return true;
     });
     return recorded ? lane : undefined;
@@ -724,6 +727,41 @@ export class MessagingDelivery extends MessagingOutboundQueue {
       return true;
     });
     return recorded ? lane : undefined;
+  }
+
+  private async recordTeamChatRoutineRun(
+    run: {
+      id: string;
+      spaceId: string;
+      status: string;
+      sourceMessageId: string | null;
+      bot: { name: string };
+    },
+    conversation: { id: string; provider: string; conversationId: string },
+  ): Promise<OutboundLane | undefined> {
+    if (run.status !== "completed" && run.status !== "failed") return undefined;
+    const reply =
+      run.status === "completed" ? await loadTeamChatReply(this.deps.prisma, run.id) : undefined;
+    const body =
+      run.status === "completed"
+        ? this.teamChatReplyText(reply, run, conversation.provider, true)
+        : `${run.bot.name} could not complete a scheduled routine. Open Rakazo for details.`;
+    const platform = this.platformFor(conversation.provider);
+    const built = buildTeamChatOutboundRows({
+      baseKey:
+        run.status === "completed" ? `routine-run:${run.id}` : `routine-run:${run.id}:failure`,
+      status: run.status,
+      sourceMessageId: run.sourceMessageId,
+      threadId: conversation.conversationId,
+      body,
+      reply,
+      filesAllowed: Boolean(platform?.capabilities.files),
+      outbound: platform?.outbound,
+    });
+    if (!built) return undefined;
+    const lane = { identityId: null, threadId: conversation.conversationId };
+    await this.recordReplies(lane, [built]);
+    return lane;
   }
 
   /**
@@ -841,26 +879,6 @@ export class MessagingDelivery extends MessagingOutboundQueue {
     }
     return null;
   }
-}
-
-/**
- * The previous release relays a delegated reply with no outbound row and then marks the run, so
- * this release checks that marker and sets it in the transaction that records its own relay:
- * false when that release already posted the reply. The run's row lock keeps the column until
- * commit; its deferred drop first carries every marker into a row under the relay's key.
- */
-async function claimPreviousReleaseRelay(
-  tx: Prisma.TransactionClient,
-  runId: string,
-): Promise<boolean> {
-  const [run] = await tx.$queryRaw<Array<{ tracked: boolean; relayed: boolean }>>`
-    SELECT to_jsonb(r) ? 'teamChatMirroredAt' AS tracked,
-      (to_jsonb(r) ->> 'teamChatMirroredAt') IS NOT NULL AS relayed
-    FROM runs AS r WHERE r.id = ${runId} FOR UPDATE`;
-  if (!run?.tracked) return true;
-  if (run.relayed) return false;
-  await tx.$executeRaw`UPDATE runs SET "teamChatMirroredAt" = now() AT TIME ZONE 'UTC' WHERE id = ${runId}`;
-  return true;
 }
 
 function escapeRegExp(value: string): string {
